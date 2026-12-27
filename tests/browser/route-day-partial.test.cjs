@@ -13,12 +13,15 @@ async function fixture(t,kind){
  await page.route('**/*',r=>new URL(r.request().url()).origin===base.origin?r.continue():r.abort());
  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
  await page.route('**/api/route-estimate',r=>{
-  if(r.request().method()==='GET')return r.fulfill({json:kind==='batch'?{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}:
+  if(r.request().method()==='GET')return r.fulfill({json:['batch','partialQuota','rejected','quota','unavailable'].includes(kind)?{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}:
    {version:1,regions:[{id:'singapore-fixture',bounds:[1.15,1.52,103.6,104.12],modes:['car'],maxConcurrentLegs:1}]}});
   const input=r.request().postDataJSON(); requests.push(input);
   const route={totalSeconds:60,legs:[leg]};
-  if(kind==='batch')return r.fulfill({json:{status:'partial',coverage:'partial',routes:[],segments:Array.from({length:6},(_,index)=>index===2
+  if(['batch','partialQuota'].includes(kind)&&input.waypoints?.length)return r.fulfill({json:{status:'partial',coverage:'partial',routes:[],segments:Array.from({length:6},(_,index)=>index===2
    ?{index,status:'no_verified_route'}:{index,status:'ok',region:'singapore-fixture',route})}});
+  if(['rejected','quota','unavailable'].includes(kind)&&input.waypoints?.length)return r.fulfill({json:{status:kind==='unavailable'?'unavailable':'no_verified_route',routes:[]}});
+  if(['quota','partialQuota'].includes(kind))return r.fulfill({json:{status:'unavailable',routes:[],notice:'geoapify_daily_limit'}});
+  if(kind==='rejected'&&(Math.abs(input.destination[0]-coords[5][0])<1e-5||Math.abs(input.origin[0]-coords[5][0])<1e-5))return r.fulfill({json:{status:'no_verified_route',routes:[]}});
   return r.fulfill({json:{status:'ok',coverage:'network',region:'singapore-fixture',routes:[route]}});
  });
  await page.addInitScript(({coords,kind})=>{
@@ -55,4 +58,63 @@ test('missing Singapore pin allows only explicit checks on truly adjacent confir
  const rounded=rows=>rows.map(row=>row.map(point=>point.map(n=>Number(n.toFixed(5)))));
  assert.deepEqual(rounded(observed),rounded(verified));
  assert.equal(await page.getByText(/min total travel/).count(),0);
+});
+
+test('rejected seven-stop batch offers one explicit individual connection recovery and retains verified legs',async t=>{
+ const {page,requests}=await fixture(t,'rejected');
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText('No route could be verified for the day',{exact:true}).waitFor();
+ assert.equal(requests.length,1,'no automatic metered fan-out');
+ await page.getByRole('button',{name:'Check individual connections',exact:true}).click();
+ await page.getByText(/4 of 6 legs verified. A full-day travel time isn’t available/).waitFor();
+ assert.equal(requests.length,7,'one batch, then exactly six distinct adjacent checks');
+ assert.ok(requests.slice(1).every(x=>!x.waypoints&&x.mode==='car'));
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),4);
+ const missing=page.getByRole('list',{name:'Unverified connections'});
+ await missing.getByText('Singapore stop 5 → Singapore stop 6',{exact:true}).waitFor();
+ await missing.getByText('Singapore stop 6 → Singapore stop 7',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:/Check (remaining|individual) connections/}).count(),0,'same failure cannot cause another recovery cascade');
+ assert.equal(await page.getByText(/min total travel/).count(),0);
+});
+test('partial batch recovery checks only the one missing connection, preserving other routes',async t=>{
+ const {page,requests}=await fixture(t,'batch');
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText(/5 of 6 legs verified/).waitFor();
+ await page.getByRole('button',{name:'Check remaining connections',exact:true}).click();
+ await page.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ assert.equal(requests.length,2);
+ assert.ok(!requests[1].waypoints);
+ assert.ok(Math.abs(requests[1].origin[0]-coords[2][0])<1e-5);
+ assert.ok(Math.abs(requests[1].destination[0]-coords[3][0])<1e-5);
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),6);
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ assert.equal(requests.length,2,'recent recovered evidence is reused');
+});
+test('quota denial stops explicit recovery without sending any later legs',async t=>{
+ const {page,requests}=await fixture(t,'quota');
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Check individual connections',exact:true}).click();
+ await page.getByText('Daily routing allowance reached',{exact:true}).waitFor();
+ assert.equal(requests.length,2);
+ assert.equal(await page.getByRole('button',{name:/Check (remaining|individual) connections/}).count(),0);
+});
+test('generic service outage does not start or offer a billable connection cascade',async t=>{
+ const {page,requests}=await fixture(t,'unavailable');
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText('No route could be verified for the day',{exact:true}).waitFor();
+ assert.equal(requests.length,1);
+ assert.equal(await page.getByRole('button',{name:/Check (remaining|individual) connections/}).count(),0);
+});
+
+test('quota denial during single-gap recovery keeps the five already verified paths',async t=>{
+ const {page,requests}=await fixture(t,'partialQuota');
+ await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByText(/5 of 6 legs verified/).waitFor();
+ await page.getByRole('button',{name:'Check remaining connections',exact:true}).click();
+ await page.getByText(/5 of 6 legs verified/).waitFor();
+ assert.equal(requests.length,2);
+ assert.equal(await page.locator('path.ww-route-line-drive').count(),5);
+ assert.equal(await page.getByText(/min total travel/).count(),0);
+ assert.equal(await page.getByRole('button',{name:/Check (remaining|individual) connections/}).count(),0);
 });
