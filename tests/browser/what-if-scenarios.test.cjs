@@ -17,10 +17,11 @@ function line(points){
 }
 for(const [scenario,w,setup,removed,priceFallback] of [
  ['Bad weather',390,async()=>{},'park'],
- ['Sleep more',800,async p=>{await p.getByRole('button',{name:'1 hour',exact:true}).click();},null],
+ ['Sleep more',800,async p=>{await p.getByRole('button',{name:'1 hour',exact:true}).click();await p.getByRole('button',{name:'Preview a later start'}).click();},null],
+ ['Walk less',390,async p=>{await p.getByRole('button',{name:'Set a walking reduction goal'}).click();await p.getByRole('spinbutton',{name:'Reduce walking by (km)'}).fill('0.5');await p.getByRole('button',{name:'Compare shorter day'}).click();},'optional'],
  ['Spend less',390,async()=>{},'optional'],
  ['Spend less',390,async p=>{await p.getByRole('spinbutton',{name:'Savings goal (AUD)'}).fill('20');await p.getByText('No checked prices yet. Add one').click();await p.getByLabel('Optional, unpaid stop with a price you’ve checked').selectOption('optional');await p.getByRole('spinbutton',{name:'Checked, unpaid price (AUD)'}).fill('25');await p.getByRole('button',{name:'Preview savings'}).click();},'optional',true],
- ['Less time',390,async()=>{},'optional'],
+ ['Less time',390,async p=>{await p.getByLabel('Finish by (local time)').fill('14:00');await p.getByRole('button',{name:'Preview changes'}).click();},'optional'],
  ['Skip a stop',1360,async p=>{assert.equal(await p.getByRole('button',{name:/Fixed museum/}).count(),0);await p.getByRole('button',{name:'Kings Park',exact:true}).click();},'park'],
 ])test(scenario+(priceFallback?' with a checked price':'')+' compares, safely applies and undoes at '+w,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
@@ -66,7 +67,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await open();
  const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
- await review.getByRole('heading',{name:'Pip’s suggestion',exact:true}).waitFor();
+ await review.getByRole('heading',{name:'Recommended plan',exact:true}).waitFor();
  if(scenario==='Bad weather')assert.equal(await review.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
  assert.deepEqual(await read(),before,'preview is not a write');
  const selected=panel.getByRole('region',{name:'Choose a scenario'}).getByRole('button',{name:scenario,exact:true});
@@ -89,18 +90,20 @@ for(const [scenario,w,setup,removed,priceFallback] of [
 
  assert.ok(calls.length>=2&&calls.every(q=>q.mode==='walk'&&q.date===tripDate&&[q.origin,q.destination].every(point=>[-31.96,-31.95,-31.93].includes(point[0]))));
  if(scenario==='Bad weather')await review.getByText(/Forecast unavailable · assuming rain/).waitFor();
+ if(scenario==='Walk less')await review.getByText('0.78 km less walking',{exact:true}).waitFor();
  if(scenario==='Spend less'){
   await review.getByRole('heading',{name:/Save an estimated AUD 25\.00 by skipping Optional gallery/}).waitFor();
   const amounts=await review.locator('section.ww-walk-card dl dd').allTextContents();
   assert.deepEqual(amounts.map(text=>text.replace(/\s+/g,' ').trim()),['AUD 25.00','AUD 0.00']);
   assert.equal(await review.getByText('Estimated stop cost',{exact:true}).count(),2);
-  await review.getByText(/Only the skipped stop is priced here/).waitFor();
+  await review.getByText(/Only checked optional stop costs are priced here/).waitFor();
  }
  const apply=review.getByRole('button',{name:'Use this plan',exact:true});
- if(scenario==='Sleep more'){
+ if(scenario==='Sleep more'||scenario==='Skip a stop'){
   assert.equal(await apply.isDisabled(),true);
   await review.getByRole('checkbox',{name:/checked that the rescheduled places/}).check();
  }
+ if(await apply.isDisabled())await review.getByRole('checkbox',{name:/checked that the rescheduled places/}).check();
  await apply.click();
  await panel.getByRole('button',{name:'Undo last change'}).waitFor();
  const changed=await read();
@@ -224,6 +227,7 @@ test('all six scenes offer in-place recovery; Sleep more can apply reviewed time
  }
  assert.equal(await raw(),saved);
  await panel.getByRole('button',{name:'30 min',exact:true}).click();
+ await panel.getByRole('button',{name:'Preview a later start'}).click();
  const result=panel.getByRole('region',{name:'Timing comparison'});
  await result.getByText('Preview with draft times. My Plan is unchanged.').waitFor();
  const apply=result.getByRole('button',{name:'Use this plan'});
@@ -306,7 +310,7 @@ test('time actions stay above a short scrollable checklist on phones and desktop
   const panel=page.getByRole('region',{name:'What If?',exact:true});
   await panel.getByRole('button',{name:'Bad weather',exact:true}).click();
   const result=panel.getByRole('region',{name:'Scenario comparison'});
-  await result.getByRole('heading',{name:'Pip’s suggestion',exact:true}).waitFor();
+  await result.getByRole('heading',{name:'Recommended plan',exact:true}).waitFor();
   assert.equal(await panel.getByRole('region',{name:'Times in this comparison'}).isVisible(),false);
   await panel.locator('.ww-what-if-diagnostics > summary').click();
   const help=panel.getByRole('region',{name:'Times in this comparison'});
@@ -351,7 +355,6 @@ test('severe weather is an official-source safety stop, not a suggested indoor t
  await page.goto(base.origin+'/trip/pip/weather-risk?view=what-if&scenario=bad-weather');
  const panel=page.getByRole('region',{name:'What If?',exact:true});
  const before=await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
- await panel.getByText('Change weather condition',{exact:true}).click();
  await panel.getByLabel('Condition to simulate').selectOption('flood');
  await panel.getByRole('button',{name:'Review weather plan',exact:true}).click();
  const alert=panel.getByRole('alert');

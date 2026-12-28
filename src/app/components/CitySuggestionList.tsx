@@ -1,10 +1,10 @@
 import {useLayoutEffect,useRef} from 'react';
 import ScrollablePanel from './ScrollablePanel';
 
-type Props={id:string;active:number;options:{key:string;label:string}[];onPick:(index:number)=>void};
+type Props={id:string;active:number;options:{key:string;label:string}[];onPick:(key:string)=>void};
 
 export default function CitySuggestionList({id,active,options,onPick}:Props){
- const touchStart=useRef<{id:number;x:number;y:number}|null>(null);
+ const touchStart=useRef<{id:number;key:string;x:number;y:number}|null>(null);
  const list=useRef<HTMLUListElement>(null);
  useLayoutEffect(()=>{
   const item=list.current?.children[active];
@@ -20,15 +20,15 @@ export default function CitySuggestionList({id,active,options,onPick}:Props){
   {options.map(({key,label},index)=><li data-scroll-item role="option" aria-selected={index===active} key={key} id={id+'-'+index}
    onPointerDown={event=>{
     event.preventDefault();
-    if(event.pointerType==='touch')touchStart.current={id:event.pointerId,x:event.clientX,y:event.clientY};
+    if(event.pointerType==='touch')touchStart.current={id:event.pointerId,key,x:event.clientX,y:event.clientY};
    }}
    onPointerCancel={()=>{touchStart.current=null;}}
    onPointerUp={event=>{
     const start=touchStart.current;
     touchStart.current=null;
-    if(event.pointerType==='touch'&&start?.id===event.pointerId&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<12)onPick(index);
+    if(event.pointerType==='touch'&&start?.id===event.pointerId&&start.key===key&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<12)onPick(key);
    }}
-   onClick={()=>onPick(index)}>
+   onClick={()=>onPick(key)}>
    {label}
   </li>)}
  </ul></ScrollablePanel>;

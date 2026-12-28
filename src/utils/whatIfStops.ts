@@ -11,7 +11,7 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 type Ready={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string};
 export type WhatIfStopProposal=Ready|{status:'unavailable';reason:string};
-type RainEvidence={cityKey?:string;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];outdoorId?:string;affectedIds?:readonly string[]};
+type RainEvidence={cityKey?:string;forecast?:DecisionInput['forecast'];expenses?:readonly Expense[];outdoorId?:string;affectedIds?:readonly string[];conditionLabel?:string};
 const protectedLabel=/\b(?:reservations?|bookings?|booked|reserved|appointments?|prepaid|pre[ -]?paid|non[ -]?refundable|paid|fixed|locked|tickets?|check[ -]?in|check[ -]?out)\b/i;
 const fixedCategory=/^(?:events?|lodging|accommodation|hotels?|airport|flights?|transport)$/i;
 const meals=/^(?:breakfast|lunch|dinner|meal|food|snack|restaurant|cafe|café)$/i;
@@ -57,9 +57,9 @@ export function proposeRain(plan:SavedItinerary,life:Scope,c:SimulationContext,e
  const forecast=evidence.forecast;
  const usableForecast=forecast&&evidence.cityKey&&forecast.cityKey===evidence.cityKey&&forecast.localDate===date&&
   forecast.source.trim()&&Number.isFinite(forecast.probability)&&forecast.probability>=0&&forecast.probability<=100;
- const detailWeather=usableForecast
+ const detailWeather=evidence.conditionLabel??(usableForecast
   ?`Rain scenario · ${forecast.probability}% peak hourly chance in the destination forecast. Not a forecast for individual stops.`
-  :'Assuming rain for this scenario. No matching forecast has been verified.';
+  :'Assuming rain for this scenario. No matching forecast has been verified.');
  const knownOutdoor=day.items.filter(item=>{
   const setting=stopWeatherSetting(item.category);
   return setting==='outdoor'||(setting==='unknown'&&item.id===evidence.outdoorId&&c.movableIds.includes(item.id));
@@ -78,7 +78,7 @@ export function proposeRain(plan:SavedItinerary,life:Scope,c:SimulationContext,e
   ...(indoors.length?['Indoor stops kept: '+indoors.map(item=>item.title).join(', ')+'.']:[]),
   ...(protectedOutdoor?['Fixed outdoor stops remain. Check the conditions with the organisers.']:[]),
   'No replacement venue was added without verified opening hours.'];
- if(!retained.length)return {status:'ready',items:retained,summary:'Leave outdoor time open if it rains.',details,
+ if(!retained.length)return {status:'ready',items:retained,summary:'Leave affected outdoor time open.',details,
   previewOnly:'No indoor or fixed stops would remain. Add a confirmed indoor option in My Plan first.'};
  return {status:'ready',items:retained,
   summary:`Leave time open instead of ${countLabel(optional.length,'outdoor stop','outdoor stops')}.`,details};

@@ -77,6 +77,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const parallelButton=useRef<HTMLButtonElement>(null);
  const [scenario,setScenario]=useState<ScenarioId|null>(null);
  const [walkDailyLimit,setWalkDailyLimit]=useState(false);
+ const [walkGoalMode,setWalkGoalMode]=useState(false);
  const {search}=useLocation();
  const directWeather=new URLSearchParams(search).get('scenario')==='bad-weather';
  const pipScenario=new URLSearchParams(search).get('pipScenario');
@@ -90,7 +91,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const scenarioTitle=useRef<HTMLHeadingElement>(null),returnFocus=useRef<ScenarioId|null>(null);
  const ActiveIcon=scenarios.find(([id])=>id===scenario)?.[2];
  const choices=useRef<Partial<Record<ScenarioId,HTMLButtonElement|null>>>({});
- const choose=(next:ScenarioId,autoPreview=true)=>{if(scenario===next&&!parallel)return;returnFocus.current=next;setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview)preview();else clear();};
+ const choose=(next:ScenarioId,autoPreview=true)=>{if(scenario===next&&!parallel)return;returnFocus.current=next;setWalkGoalMode(false);setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview)preview();else clear();};
  useEffect(()=>{
   if(scenario)scenarioTitle.current?.focus();
   else if(returnFocus.current)choices.current[returnFocus.current]?.focus();
@@ -393,7 +394,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    {pinStop&&!current.context.lockedIds.includes(pinStop.id)&&renderPin(pinStop,pin=>savePin(pinStop,pin),()=>setPinId(null))}
   </div>}
   </details>}
-  {scenario==='walk'&&!walkResult&&<div className="ww-walk-setup">
+  {scenario==='walk'&&!walkGoalMode&&!walkResult&&<div className="ww-walk-setup">
     <p>Bookings and the first and last stops stay fixed.</p>
     {cached&&<><p className="ww-small">Last checked walk: {km(cached.metres)} · {min(cached.seconds)}</p>{'geoapify' in cached&&<GeoapifyAttribution/>}</>}
    {!!flexible.length&&<details className="ww-walk-detail"><summary>Keep other stops fixed <span className="ww-small">(optional)</span></summary>
@@ -407,9 +408,10 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     {walking&&<ActionButton onClick={()=>{clear();setStatus('Comparison cancelled. Your plan is unchanged.');}}>Cancel comparison</ActionButton>}
    </div>
   </div>}
+  {scenario==='walk'&&!walkGoalMode&&<div className="ww-what-if-actions"><ActionButton onClick={()=>{clear();setWalkGoalMode(true);}}>Set a walking reduction goal</ActionButton></div>}
   {walkDailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
   {walking&&<p role="status">Checking walking routes…</p>}
-  {visible&&walkResult&&<div className="ww-what-if-comparison" ref={resultRef} tabIndex={-1} role="region" aria-label="Walking comparison">
+  {visible&&!walkGoalMode&&walkResult&&<div className="ww-what-if-comparison" ref={resultRef} tabIndex={-1} role="region" aria-label="Walking comparison">
    <h4>{pipSuggestion}</h4>
    {walkResult.status==='ready'&&comparison&&<WalkComparison review={walkResult} items={comparison.items} city={plan.destination} currency={plan.currency} fixed={comparison.fixed}
     draftPreview={Object.keys(draft).length>0||!!comparison.estimated} stay={stay} onApply={()=>apply(walkResult)} onKeep={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}/>}
@@ -429,7 +431,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    </>}
    <div className="ww-what-if-actions"><ActionButton onClick={showHelp}>Review schedule details</ActionButton>{walkResult.status==='unavailable'&&walkResult.reason==='coverage'&&<ActionButton onClick={preview}>Retry route check</ActionButton>}{!!flexible.length&&<ActionButton onClick={clear}>Change which stops stay fixed</ActionButton>}</div>
   </div>}
-  {!sample&&visible&&scenario&&scenario!=='walk'&&<ScenarioStage key={scenario+':'+day.id+':'+JSON.stringify([day.items.map(i=>[i.time,i.place]),draft,accommodationStamp])} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} staySelection={staySelection} openHelp={showHelp} helpVisible={helpVisible} autoPreview={autoScenarioPreview}
+  {!sample&&visible&&scenario&&(scenario!=='walk'||walkGoalMode)&&<ScenarioStage key={scenario+':'+day.id+':'+JSON.stringify([day.items.map(i=>[i.time,i.place]),draft,accommodationStamp])} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} staySelection={staySelection} openHelp={showHelp} helpVisible={helpVisible} autoPreview={autoScenarioPreview}
     onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setDraft({});setUndo(rollback);setScenario(null);setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
   {!sample&&!scenario&&!parallel&&later.length>0&&<LaterStops stops={later} actions={id=>{
    const entry=later.find(item=>item.stop.id===id)!;

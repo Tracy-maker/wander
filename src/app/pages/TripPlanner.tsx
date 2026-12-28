@@ -26,6 +26,7 @@ import {currencyDecimals,EXPENSE_TYPES,expenseTypeName} from '../../utils/tripCu
 import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import type {FormEvent} from 'react';
 import {reviseExpense} from '../../utils/expenseMutation';
+import {lifecycleEvent,lifecycleKeyPrefix} from '../../utils/tripLifecycle';
 import type {Expense,ExpenseCategory} from '../../utils/tripPlan.mjs';
 const TripSync=lazy(()=>import('../components/TripSync'));
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
@@ -90,13 +91,15 @@ export default function TripPlanner(){
  const [attemptLink,setAttemptLink]=useState(false),[receiptDetailsOpen,setReceiptDetailsOpen]=useState(Boolean(explicitExpenseTrip));
  useEffect(()=>{if(explicitExpenseTrip)setReceiptDetailsOpen(true);},[explicitExpenseTrip]);
  const itineraries=storedPlans.plans;
+ const activeCount=activeJourneyCount(itineraries);
  const {candidates:tripCandidates,selection:expensePlanId,needsChoice:needsTripChoice,automatic:autoTrip}=expenseAttribution(itineraries,day,expenseLink?.date===day?expenseLink.id:null,!storedPlans.unreadable);
  const otherTrips=itineraries.filter(plan=>!tripCandidates.some(match=>match.id===plan.id));
  function selectDay(next:string){if(next!==day){setExpenseLink(null);setAttemptLink(false);setAttemptExpense(false);setMessage('');}setDay(next);}
  useEffect(()=>{
-  const refreshPlans=(e: Event)=>{if((e as StorageEvent).type!=='storage'||workspaceStorageEventKey(e as StorageEvent)===null||workspaceStorageEventKey(e as StorageEvent)===itineraryKey)setStoredPlans(inspectSavedItineraries());};
+  const refreshPlans=(e: Event)=>{const key=e.type==='storage'?workspaceStorageEventKey(e as StorageEvent):null;if(key===null||key===itineraryKey||key?.startsWith(lifecycleKeyPrefix))setStoredPlans(inspectSavedItineraries());};
   window.addEventListener(itinerariesChanged,refreshPlans);window.addEventListener('storage',refreshPlans);
-  return()=>{window.removeEventListener(itinerariesChanged,refreshPlans);window.removeEventListener('storage',refreshPlans);};
+  window.addEventListener(lifecycleEvent,refreshPlans);
+  return()=>{window.removeEventListener(itinerariesChanged,refreshPlans);window.removeEventListener('storage',refreshPlans);window.removeEventListener(lifecycleEvent,refreshPlans);};
  },[]);
  const [currencyChoice,setCurrencyChoice]=useState<{date:string;code:string}|null>(null),[dismissedDays,setDismissedDays]=useState<string[]>(()=>{
   try{const days=JSON.parse(sessionStorage.getItem('wander.fx-reminder.days')||'[]');return Array.isArray(days)?days.filter(x=>typeof x==='string'):[];}catch{return [];}
@@ -273,14 +276,14 @@ export default function TripPlanner(){
  <section id="trip-plans" aria-labelledby="trip-plans-title" tabIndex={-1} hidden={active!=='plans'}>
   <section className="ww-trip-start" aria-label="Ways to plan your trip">
    <div className="ww-trip-start-copy"><h2 id="trip-plans-title" className="ww-section-title">{storedPlans.unreadable?'Saved trips':itineraries.length?'Your trips':'Plan your first trip'}</h2><p>{storedPlans.unreadable?'Some plans could not be loaded.':itineraries.length?'Pick up where you left off.':'Pick your dates and places, or ask Pip for ideas.'}</p></div>
-   {!storedPlans.unreadable&&activeJourneyCount(itineraries)<ACTIVE_JOURNEY_LIMIT&&<div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip',trigger:event.currentTarget}}))}>Ask Pip to plan</button></div>}
+   {!storedPlans.unreadable&&activeCount<ACTIVE_JOURNEY_LIMIT&&<div className="ww-trip-start-actions"><Link to="/trip#trip-starter" className="ww-link-button" aria-controls="trip-starter" aria-expanded={route.hash==='#trip-starter'}>Make a trip</Link><button type="button" className="ww-secondary" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{intent:'plan-new-trip',trigger:event.currentTarget}}))}>Ask Pip to plan</button></div>}
   </section>
   {storedPlans.unreadable&&<p role="alert">This browser couldn’t read all saved trips. Nothing was deleted. Check the original browser and website address before clearing or restoring any data.</p>}
-  {active==='plans'&&activeJourneyCount(itineraries)===0&&<figure className="ww-trip-companions" aria-label="Two travel stories, one companion">
+  {active==='plans'&&activeCount===0&&<figure className="ww-trip-companions" aria-label="Two travel stories, one companion">
    <div className="ww-companion-art"><PublicArtwork src="/guide/my-trip-companions.webp" alt="Two separate travel scenes: a woman raises her camera at an old-city viewpoint on the left and a man looks over the coast on the right" width={1600} height={600} loading="lazy" decoding="async"/>
 </div><figcaption>Different journeys. One little travel companion.</figcaption>
   </figure>}
-  <StarterTrip key={(discoveryStart?route.key:'manual')+':'+starterVersion} currency={currencyReady?currency:''} onCancel={()=>setStarterVersion(value=>value+1)}/>
+  <StarterTrip key={(discoveryStart?route.key:'manual')+':'+starterVersion} currency={currencyReady?currency:''} savedPlans={itineraries} activeLimitReached={activeCount>=ACTIVE_JOURNEY_LIMIT} onCancel={()=>setStarterVersion(value=>value+1)}/>
   {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
   <PipDraftList/>
   <TripHistoryInsights plans={itineraries}/>

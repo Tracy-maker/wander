@@ -14,6 +14,19 @@ export const CITY_STORAGE = 'wanderwhiz.clock.preferences.v1';
 
 const DEFAULT_FAVORITES = ['London', 'Tokyo', 'New York'];
 
+// Validating the same named timezone across saved cities and autocomplete
+// results should not repeatedly allocate native formatters on mobile Safari.
+const checkedZones = new Map<string,boolean>();
+function isSupportedZone(zone:string){
+  if(zone.length>180)return false;
+  if(checkedZones.has(zone))return checkedZones.get(zone)!;
+  let valid=true;
+  try{new Intl.DateTimeFormat('en',{timeZone:zone}).format();}catch{valid=false;}
+  if(checkedZones.size>=128)checkedZones.delete(checkedZones.keys().next().value!);
+  checkedZones.set(zone,valid);
+  return valid;
+}
+
 export function cityKey(c: ClockCity): string;
 export function cityKey(c: ClockCity | null | undefined): string | null;
 export function cityKey(c: ClockCity | null | undefined) {
@@ -31,11 +44,7 @@ export function validCity(input: unknown) : ClockCity | null {
   const position = coordinate(city.lat, city.lng);
   if (!position) return null;
 
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: city.zone }).format();
-  } catch {
-    return null;
-  }
+  if(!isSupportedZone(city.zone))return null;
 
   return { ...position, name: city.name.trim(), zone: city.zone,...(typeof city.country==='string'&&/^[A-Z]{2}$/.test(city.country)?{country:city.country}:{}) };
 }
