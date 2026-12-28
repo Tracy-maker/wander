@@ -6,6 +6,7 @@ assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
 test('My Journeys caps new active trips at three without discarding any saved trip',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date('2027-01-15T00:00:00Z'));
  const key='wander.pip.itineraries.v1';
  const trips=['Perth, Australia','Tokyo, Japan','Melbourne, Australia'].map((destination,i)=>({
   id:'journey-'+i,name:'Trip '+i,destination,startDate:'2027-0'+(i+2)+'-10',currency:'AUD',budget:0,source:'manual',days:[{id:'d1',day:1,items:[]}]
@@ -42,4 +43,34 @@ test('My Journeys caps new active trips at three without discarding any saved tr
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),trips);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+});
+
+for(const width of [390,1440])test('legacy journeys and history have a three-row scroll viewport at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+ await page.clock.setFixedTime(new Date('2027-01-15T00:00:00Z'));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===base.origin&&!r.request().url().includes('/api/')?r.continue():r.abort());
+ await page.addInitScript(()=>{
+  const plans=Array.from({length:8},(_,i)=>({id:'scroll-'+i,name:'Scroll trip '+i,destination:'Perth, Australia',startDate:(i<4?'2027-02-':'2026-12-')+String(i+10),currency:'AUD',budget:0,source:'manual',days:[{id:'day',day:1,items:[]}]}));
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify(plans));
+ });
+ await page.goto(base.origin+'/trip');
+ await page.getByRole('status').filter({hasText:'4 past trips have moved to your trip history'}).waitFor();
+ const assertScroll=async(label)=>{
+  const viewport=page.getByRole('region',{name:label,exact:true});
+  await viewport.waitFor();
+  await page.waitForFunction(label=>{
+   const el=document.querySelector('[aria-label="'+label+'"]');
+   if(!el)return false;
+   const rows=el.querySelectorAll('[data-scroll-item]');
+   return rows.length===4&&el.scrollHeight>el.clientHeight+1&&rows[3].getBoundingClientRect().top>=el.getBoundingClientRect().bottom-2;
+  },label);
+  await viewport.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  assert.ok(await viewport.evaluate(el=>{const row=el.querySelectorAll('[data-scroll-item]')[3],r=row.getBoundingClientRect();return el.scrollTop>0&&r.bottom<=el.getBoundingClientRect().bottom+3;}));
+ };
+ await assertScroll('Saved trips list');
+ await page.getByRole('button',{name:'View history',exact:true}).click();
+ await assertScroll('Archived trips list');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')).length),8);
+ assert.equal(await page.getByRole('link',{name:'Make a trip',exact:true}).count(),0);
 });

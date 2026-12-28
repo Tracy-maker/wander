@@ -11,6 +11,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile});
  const page=await context.newPage();
  page.setDefaultTimeout(8000);
+ await page.clock.setFixedTime(new Date('2025-11-16T12:00:00Z')); // Last local travel day in Osaka.
  await page.route(/^https:\/\/(tile\.openstreetmap\.org|fonts\.googleapis\.com|fonts\.gstatic\.com)\//,r=>r.abort());
  await page.addInitScript(()=>{
   if(localStorage.getItem('wander.pip.itineraries.v1'))return;
