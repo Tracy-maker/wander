@@ -124,6 +124,11 @@ export default function StarterTrip({currency,onCancel,savedPlans,activeLimitRea
  useEffect(()=>()=>discoveryRequest.current?.abort(),[]);
  useEffect(()=>{
   if(isOpen)return;
+  // Format manual text only after leaving the visible form. Doing this on
+  // blur can shift the suggestion list during a mobile tap. Keep confirmed
+  // provider labels and identities exactly as selected.
+  if(!departureLocation)setDepartureCity(formatTripCity);
+  if(!confirmedCity)setDestination(formatTripCity);
   // My Trip keeps this form mounted when the hash changes. Stop background
   // lookups on navigation without clearing the user's existing form values.
   if(departureRequest.current){departureRequest.current.abort();departureRequest.current=null;setDepartureStatus('');}
