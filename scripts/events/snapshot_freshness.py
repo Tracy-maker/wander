@@ -31,20 +31,52 @@ def last_listing_day(row):
     return civil_date(row.get("date") or row["end"])
 
 
+def australian_reviewed_window(data, checked, expiry):
+    # The reviewed AU adapter groups records by locality; each entry declares
+    # its exact published civil dates, rather than an uninterrupted date span.
+    # Match its runtime expiration constraints without treating a future local
+    # check day (e.g. Sydney already tomorrow in UTC) as malformed metadata.
+    cities = data.get("cities")
+    if not isinstance(cities, list) or not 1 <= len(cities) <= 40:
+        raise ValueError("Missing or oversized Australian reviewed localities")
+    if not timedelta(0) <= expiry - checked <= timedelta(days=14):
+        raise ValueError("Invalid Australian review window")
+    rows = []
+    last = None
+    for city in cities:
+        entries = city.get("entries")
+        if not isinstance(entries, list) or not 1 <= len(entries) <= 50:
+            raise ValueError("Missing or oversized Australian reviewed entries")
+        for entry in entries:
+            raw = entry.get("dates")
+            if not isinstance(raw, list) or not raw:
+                raise ValueError("Missing Australian reviewed listing dates")
+            days = [civil_date(day) for day in raw]
+            if days != sorted(set(days)) or any(day < checked or day > expiry for day in days):
+                raise ValueError("Invalid Australian reviewed listing dates")
+            rows.append(entry)
+            last = days[-1] if last is None else max(last, days[-1])
+    return rows, last
+
+
 def checked_in_snapshot(path, today):
     data = json.loads(path.read_text(encoding="utf-8"))
     checked = civil_date(data["checkedOn"])
-    rows = data.get("entries", data.get("events"))
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("Missing event rows")
-    if path.name == "estonia-open.json":
-        # This monthly adapter drops unreviewed data 35 days after the
-        # recorded source check; the runtime rule lives in estonia-open.mts.
-        expiry = checked + timedelta(days=35)
-        last = estonia_last_day(rows)
-    else:
+    if path.name == "australia-reviewed-events.json":
         expiry = civil_date(data["expiresOn"])
-        last = max(last_listing_day(row) for row in rows)
+        rows, last = australian_reviewed_window(data, checked, expiry)
+    else:
+        rows = data.get("entries", data.get("events"))
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("Missing event rows")
+        if path.name == "estonia-open.json":
+            # This monthly adapter drops unreviewed data 35 days after the
+            # recorded source check; the runtime rule lives in estonia-open.mts.
+            expiry = checked + timedelta(days=35)
+            last = estonia_last_day(rows)
+        else:
+            expiry = civil_date(data["expiresOn"])
+            last = max(last_listing_day(row) for row in rows)
     if expiry < checked:
         raise ValueError("Expiry predates the source check")
     deadline = min(expiry, last)
