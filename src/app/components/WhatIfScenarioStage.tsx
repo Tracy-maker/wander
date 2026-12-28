@@ -315,8 +315,8 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     </details>
    </>}
   </>}
-  {manualSkip&&<section aria-label="Manual stop removal" className="ww-what-if-note ww-what-if-manual">
-   <header className="ww-what-if-result-head"><strong>{manualSkip.review.proposal.summary}</strong><span className="ww-what-if-state" data-state="Ready">Ready · manual edit</span></header><p>Remove this stop only; all other visits keep their saved times and order. No new route or travel time is confirmed. You can undo this change.</p>
+  {manualSkip&&<section aria-label="Manual stop removal" className="ww-what-if-note ww-what-if-stage">
+   <header className="ww-what-if-head"><strong>{manualSkip.review.proposal.summary}</strong><span className="ww-card-title" data-state="Ready">Ready · manual edit</span></header><p>Remove this stop only; all other visits keep their saved times and order. No new route or travel time is confirmed. You can undo this change.</p>
    <div className="ww-what-if-actions"><ActionButton variant={result?.status==='ready'&&!result.block?'secondary':'primary'} onClick={()=>apply(manualSkip.review,true)}>Remove stop only</ActionButton>
    {!loading&&<ActionButton onClick={()=>{const id=manualSkip.review.original.find(i=>!manualSkip.review.suggested.some(s=>s.id===i.id))?.id;if(id)void compare({type:'skip',id});}}>Optimize remaining route</ActionButton>}</div>
   </section>}
@@ -350,7 +350,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     <p className="ww-small">{weather.note}</p>
     <a href={weather.official.url} target="_blank" rel="noreferrer">{weather.official.label}</a>
    </div>}
-   <header className="ww-what-if-result-head"><h4>Recommended plan</h4>{stateLabel&&<span className="ww-what-if-state" data-state={stateLabel}>{stateLabel}</span>}</header>
+   <header className="ww-what-if-head"><h4>Recommended plan</h4>{stateLabel&&<span className="ww-card-title" data-state={stateLabel}>{stateLabel}</span>}</header>
    {result.status==='unavailable'?<>
     <p>{severe?'Keep your plan unchanged for now.':chooseOutdoor?'Keep your plan for now, or pick an outdoor stop to see what could change.':result.reason}</p>
     {chooseOutdoor&&<details className="ww-walk-detail"><summary>Which stop is outdoors?</summary>

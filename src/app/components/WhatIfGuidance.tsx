@@ -9,5 +9,5 @@ export const scenarioGuidance={
 } as const;
 export type GuidanceKind=keyof typeof scenarioGuidance;
 export function WhatHappensNext({kind}:{kind:GuidanceKind}){
- return <div className="ww-what-if-next"><strong>What happens next?</strong><p>{scenarioGuidance[kind].next}</p></div>;
+ return <div className="ww-reading-note"><strong>What happens next?</strong><p>{scenarioGuidance[kind].next}</p></div>;
 }

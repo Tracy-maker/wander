@@ -17,8 +17,8 @@ try{
  const tripKey='wander.pip.itineraries.v1',ledger='wanderwhiz.trip.v1',trip={id:'legacy',name:'Guest legacy trip',destination:'Osaka',startDate:'2030-01-01',currency:'JPY',budget:1000,days:[{id:'d1',items:[]}]};
  // Hold the identity callback only in the test fixture, so the actual
  // opening screen can be exercised without a real Firebase request.
- for(const [width,reducedMotion] of [[320,'reduce'],[390,'no-preference'],[1440,'no-preference']]){
-  const ctx=await browser.newContext({viewport:{width,height:850},reducedMotion});
+ for(const [width,reducedMotion,height=850] of [[320,'reduce'],[390,'no-preference'],[1440,'no-preference'],[1366,'reduce',620],[844,'reduce',390]]){
+  const ctx=await browser.newContext({viewport:{width,height},reducedMotion});
   await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await ctx.addInitScript(()=>sessionStorage.setItem('__fixtureHoldAuth','1'));
   const page=await ctx.newPage();await page.goto(origin+'/trip');
@@ -27,6 +27,9 @@ try{
   assert.equal(await opening.locator('svg[aria-hidden="true"]').count(),1);
   assert.equal(await opening.locator('animate,animateTransform').count(),reducedMotion==='reduce'?0:2);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  const coverage=await opening.evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:innerWidth,height:innerHeight,background:getComputedStyle(el).backgroundColor};});
+  assert.ok(coverage.left<=.5&&coverage.top<=.5&&coverage.right>=coverage.width-.5&&coverage.bottom>=coverage.height-.5,'The opening background must reach every viewport edge');
+  assert.notEqual(coverage.background,'rgba(0, 0, 0, 0)');
   if(reducedMotion==='no-preference'){
    const pipFlight=opening.locator('animateTransform[type="translate"]');
    assert.equal(await opening.locator('animateTransform[type="rotate"]').count(),0);

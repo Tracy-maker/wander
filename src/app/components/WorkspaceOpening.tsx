@@ -9,7 +9,7 @@ export default function WorkspaceOpening(){
   preference.addEventListener('change',change);change();
   return()=>preference.removeEventListener('change',change);
  },[]);
- return <main className="ww-page" data-ww-route-loading>
+ return <main className="ww-page ww-workspace-opening" data-ww-route-loading>
   <div className="ww-balance ww-story-opening" role="status" aria-live="polite">
    <svg viewBox="0 0 560 300" width="100%" aria-hidden="true" focusable="false">
     <defs>

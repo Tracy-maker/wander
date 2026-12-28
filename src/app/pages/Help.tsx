@@ -352,10 +352,10 @@ export default function Help(){
     <figure><GuideIllustration id={guide.id}/><figcaption>{guide.example}</figcaption></figure>
     <div><h2 id="guide-current">{guide.title}</h2><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>
     {guide.tip&&<p className="ww-small">{guide.tip}</p>}
-    {guide.id==='what-if'&&<section className="ww-adaptive-guide" aria-labelledby="adaptive-guide-title">
+    {guide.id==='what-if'&&<section className="ww-guide-details" aria-labelledby="adaptive-guide-title">
      <h3 id="adaptive-guide-title">Adaptive Travel Planning — What If</h3>
      <p>Plans change. Your trip can too. Try a scenario for the selected day, review its comparison, then apply or keep the original.</p>
-     <dl>{(['rain','sleep','walk','spend','time','skip'] as const).map(id=><div key={id}><dt>{storyScenes.find(scene=>scene.id===id)?.title}</dt><dd>{scenarioGuidance[id].example}</dd></div>)}</dl>
+     <ol aria-label="Six scenario examples">{(['rain','sleep','walk','spend','time','skip'] as const).map(id=><li key={id}><strong>{storyScenes.find(scene=>scene.id===id)?.title}: </strong>{scenarioGuidance[id].example}</li>)}</ol>
      <h4>What to check before applying</h4>
      <ul><li>Visit lengths may be estimated; opening hours and missing route legs remain unverified. Review times or map pins in the scenario, or set flexible visits aside.</li>
      <li>Fixed reservations, paid or started activities and protected stops are preserved. Estimates are not actual spending; unknown prices are not free.</li>

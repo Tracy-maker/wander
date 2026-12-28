@@ -224,11 +224,3 @@ html:has(.ww-quick-start) .pip-greeting{display:none}
 .ww-journey-story .ww-guide-eyebrow p{min-inline-size:0;overflow-wrap:anywhere}
 .ww-page .ww-guide-pip{max-inline-size:100%;white-space:normal;text-align:start}
 .ww-guide-pip img{flex:none}
-
-.ww-adaptive-guide{margin-block:1rem;padding-block:.75rem;border-block-start:1px solid var(--ww-line);font-size:.9rem}
-.ww-adaptive-guide h3{font-size:1.05rem;margin:.25rem 0 .5rem}
-.ww-adaptive-guide h4{font-size:.95rem;margin:.8rem 0 .25rem}
-.ww-adaptive-guide dl{display:grid;gap:.5rem;margin:.65rem 0}
-.ww-adaptive-guide dt{font-weight:650;color:var(--ww-dark)}
-.ww-adaptive-guide dd{margin:.15rem 0 0;line-height:1.45}
-.ww-adaptive-guide ul{padding-inline-start:1.15rem;margin-block:.35rem}

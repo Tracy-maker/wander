@@ -322,11 +322,11 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  return <section id="trip-workspace-what-if" hidden={!visible} className="ww-panel ww-workspace-card ww-workspace-what-if ww-what-if" aria-labelledby="trip-workspace-what-if-heading">
   <header className="ww-what-if-head">
    <div><h2 ref={workspaceHeading} id="trip-workspace-what-if-heading" data-workspace-heading={visible?true:undefined} tabIndex={-1}>What If?</h2>
-    <p className="ww-what-if-tagline">Plans change. Your trip can too.</p>
+    <p className="ww-card-title">Plans change. Your trip can too.</p>
     <p className="ww-small">{plan.destination} · <time dateTime={date}>{dateLabel.format(new Date(date+'T12:00:00Z'))}</time></p>
    </div><ActionButton variant="text" className="ww-what-if-how" aria-expanded={showHow} aria-controls="ww-what-if-how-steps" onClick={()=>setShowHow(v=>!v)}>How it works</ActionButton>
   </header>
-  {showHow&&<section id="ww-what-if-how-steps" className="ww-what-if-help" aria-label="How it works"><ol><li>Choose a scenario</li><li>Review your new plan</li><li>Apply your changes</li></ol><p className="ww-small">Keep your original if you prefer. Undo is available after applying. <Link to="/help?tool=what-if">See examples in the User Guide</Link>.</p></section>}
+  {showHow&&<section id="ww-what-if-how-steps" className="ww-walk-card" aria-label="How it works"><ol className="ww-what-if-actions"><li>Choose a scenario</li><li>Review your new plan</li><li>Apply your changes</li></ol><p className="ww-small">Keep your original if you prefer. Undo is available after applying. <Link to="/help?tool=what-if">See examples in the User Guide</Link>.</p></section>}
   {sample&&<p className="ww-what-if-note">This sample is read-only. Open one of your trips to try a comparison.</p>}
   {!sample&&stay?.uncertain&&<p className="ww-small" role="status">You can compare your ideas. Confirm the hotel's location or selected endpoint in My Plan before saving a change that needs hotel-route evidence.</p>}
   {!sample&&!stay?.uncertain&&(stay?.start||stay?.return)&&<p className="ww-small">{[stay.start&&'Depart from '+stay.start.name,stay.return&&'Return to '+stay.return.name].filter(Boolean).join(' · ')}. Hotel reservations and payments are unchanged.</p>}
@@ -359,7 +359,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     <ActionButton onClick={()=>{clear();setHelp(false);setPinId(null);setScenario(null);}}><FiArrowLeft aria-hidden="true"/> Back to scenarios</ActionButton>
     <h3 ref={scenarioTitle} tabIndex={-1}>{ActiveIcon&&<ActiveIcon aria-hidden="true"/>}{scenarios.find(([id])=>id===scenario)?.[1]}</h3>
    </div>
-   <p className="ww-what-if-scenario-intro">{scenarioGuidance[scenario].purpose}</p>
+   <p className="ww-reading-note">{scenarioGuidance[scenario].purpose}</p>
    {!walkResult&&plan.days.length>1&&<label className="ww-what-if-day">Day to compare
     <select value={dayIndex} onChange={e=>{clear();onDayChange(Number(e.target.value));}}>
      {plan.days.map((d,i)=><option key={d.id} value={i}>Day {i+1} · {tripDate(plan.startDate,i)}</option>)}
@@ -421,7 +421,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   {walking&&<p role="status">Checking walking routes…</p>}
   {visible&&!walkGoalMode&&walkResult&&<WhatHappensNext kind="walk"/>}
   {visible&&!walkGoalMode&&walkResult&&<div className="ww-what-if-comparison" ref={resultRef} tabIndex={-1} role="region" aria-label="Walking comparison">
-   <header className="ww-what-if-result-head"><h4>{pipSuggestion}</h4><span className="ww-what-if-state" data-state={walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}>{walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}</span></header>
+   <header className="ww-what-if-head"><h4>{pipSuggestion}</h4><span className="ww-card-title" data-state={walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}>{walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}</span></header>
    {walkResult.status==='ready'&&comparison&&<WalkComparison review={walkResult} items={comparison.items} city={plan.destination} currency={plan.currency} fixed={comparison.fixed}
     draftPreview={Object.keys(draft).length>0||!!comparison.estimated} stay={stay} onApply={()=>apply(walkResult)} onKeep={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}/>}
    {walkResult.status==='unavailable'&&<><h3>Keep the current walk for now</h3><p>{walkResult.reason==='select-stops'||walkResult.reason==='accommodation'?walkUnavailable[walkResult.reason]:'I couldn’t verify a shorter walk without risking your plans.'} Your plan is unchanged.</p>
