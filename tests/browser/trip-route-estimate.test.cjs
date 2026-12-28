@@ -56,7 +56,8 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(seen.length,0);
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Route could not be confirmed'});
-  await page.getByText('Route unavailable: no reliable route found.',{exact:false}).waitFor();
+  await page.getByText('We couldn’t confirm public transport for your selected date and time.',{exact:false}).waitFor();
+  await page.getByText('Set the date and departure time there.',{exact:false}).waitFor();
   const direct=page.getByRole('link',{name:'Check in Google Maps',exact:true});
   await direct.waitFor();
   assert.match(await direct.getAttribute('href'),/travelmode=transit/);
@@ -265,6 +266,46 @@ test('international stops expose per-mode external directions without inventing 
   assert.equal(requests,0);
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
   assert.equal(await page.getByRole('button',{name:'Show route',exact:true}).count(),1);
+ }
+});
+
+test('Australian public transport unavailable still exposes official operator and correct first connection',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
+ const places=[
+  ['Sydney, Australia',-33.87,151.21,'https://transportnsw.info/trip',false],
+  ['Perth, Australia',-31.95,115.86,'https://www.transperth.wa.gov.au/Journey-Planner/JourneyPlanner',true],
+  ['Darwin, Australia',-12.46,130.84,'https://nt.gov.au/driving/public-transport-cycling/public-buses/online-journey-planner',false],
+  ['Melbourne, Australia',-37.81,144.96,'https://transport.vic.gov.au/journey',true],
+  ['Adelaide, Australia',-34.92,138.60,'https://www.adelaidemetro.com.au/plan-a-trip/plan-my-journey',false],
+  ['Brisbane, Australia',-27.47,153.02,'https://jp.translink.com.au/plan-your-journey/journey-planner',false],
+ ];
+ for(const width of [390,1280])for(const [city,lat,lng,official,configured] of places){
+  const page=await browser.newPage({viewport:{width,height:844}});try{
+   await isolateForecast(page);
+   let post=0;
+   await page.route('**/api/route-estimate',r=>{
+    if(r.request().method()==='GET')return r.fulfill({json:{version:1,regions:configured?[{id:'test-metro',bounds:[lat-.1,lat+.1,lng-.1,lng+.1],modes:['transit']}]:[]}});
+    post++; assert.equal(r.request().postDataJSON().mode,'transit'); return r.fulfill({json:{status:'no_verified_route',routes:[]}});
+   });
+   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+   await page.addInitScript(({city,lat,lng})=>{
+    const items=[0,1,2].map(i=>({id:'p'+i,title:'Test place '+i,time:['10:00','12:00','14:00'][i],estimate:null,place:{id:'p'+i,name:'Test place '+i,latitude:lat+.002*i,longitude:lng+.002*i}}));
+    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'au-transit',destination:city,currency:'AUD',budget:500,startDate:'2026-12-29',days:[{items}]}]));
+   },{city,lat,lng});
+   await page.goto(base+'/trip/pip/au-transit');
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+   await page.getByRole('button',{name:'Show route',exact:true}).click();
+   const info=page.getByRole('link',{name:'Official transport information',exact:true}).first();
+   await info.waitFor(); assert.equal(await info.getAttribute('href'),official,city);
+   await page.getByText('Set the date and departure time there.',{exact:false}).first().waitFor();
+   const link=new URL(await page.getByRole('link',{name:'Check in Google Maps',exact:true}).first().getAttribute('href'));
+   assert.equal(link.searchParams.get('travelmode'),'transit');
+   assert.ok(Math.abs(Number(link.searchParams.get('origin').split(',')[0])-lat)<.00001);
+   assert.ok(Math.abs(Number(link.searchParams.get('destination').split(',')[0])-(lat+.002))<.00001);
+   assert.equal(await page.locator('path.ww-route-line-transit').count(),0);
+   assert.equal(await page.getByText(/About \d+ min total travel/).count(),0);
+   assert.equal(post>0,configured,city);
+  }finally{await page.close();}
  }
 });
 

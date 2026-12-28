@@ -15,7 +15,7 @@ test('a traveller page matches exact geography with city, region and national pr
   [{name:'Buenos Aires, Argentina',country:'AR'},'turismo.buenosaires.gob.ar'],
   [{name:'New York, United States',country:'US'},'www.mta.info'],
   [{name:'Helsingfors',country:'FI'},'www.hel.fi'],
-  [{name:'Adelaide',country:'AU',point:[-34.93,138.60]},'www.sa.gov.au'],
+  [{name:'Adelaide',country:'AU',point:[-34.93,138.60]},'www.adelaidemetro.com.au'],
   [{name:'Gungahlin',country:'AU',subdivision:'AU-ACT'},'www.transport.act.gov.au'],
   [{name:'Launceston',country:'AU',point:[-41.44,147.14]},'www.metrotas.com.au'],
   [{name:'Mparntwe',country:'AU',point:[-23.7,133.88]},'nt.gov.au'],
@@ -43,4 +43,18 @@ test('a similar name, shared time zone or unknown geography cannot invent a loca
  assert.equal(officialTransport({name:'Vienna',country:'US',point:[38.9,-77.26]}),null);
  assert.equal(officialTransport({name:'Ushuaia',country:'AR'}),null);
  assert.equal(officialTransport({name:'Osaka',point:[43.06,141.35],country:'JP'})?.authority,'Japan National Tourism Organization');
+});
+
+test('Australia: all six priority metros resolve to operators and suburbs do not require matching city names',()=>{
+ const samples:([TransportLocation,string])[]=[
+  [{name:'Sydney',country:'AU',point:[-33.87,151.21]},'https://transportnsw.info/trip'],
+  [{name:'Northbridge',country:'AU',point:[-31.95,115.86]},'https://www.transperth.wa.gov.au/Journey-Planner/JourneyPlanner'],
+  [{name:'Palmerston',country:'AU',point:[-12.48,130.98]},'https://nt.gov.au/driving/public-transport-cycling/public-buses/online-journey-planner'],
+  [{name:'Richmond',country:'AU',point:[-37.82,145.0]},'https://transport.vic.gov.au/journey'],
+  [{name:'North Adelaide',country:'AU',point:[-34.90,138.60]},'https://www.adelaidemetro.com.au/plan-a-trip/plan-my-journey'],
+  [{name:'South Brisbane',country:'AU',point:[-27.47,153.02]},'https://jp.translink.com.au/plan-your-journey/journey-planner'],
+ ];
+ for(const [location,href] of samples){const item=officialTransport(location);assert.ok(item);assert.equal(item.href,href);}
+ assert.equal(officialTransport({name:'Remote NT',country:'AU',point:[-19.7,134.2]}),null);
+ assert.equal(officialTransport({name:'Perth',country:'GB',point:[-31.95,115.86]}),null);
 });

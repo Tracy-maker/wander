@@ -13,6 +13,7 @@ export default function EventCard({event,city,date}: {event: EventListing; city:
   publisher=safeLink(event.publisherWebsite),
   venueWebsite=regionalProvider?detailsUrl:safeLink(event.venueWebsite),website=venueWebsite||publisher,dates=eventDatesLabel(event);
  const visitHours=eventHoursForDate(event,date);
+ const reviewedAustralian=event.source==='Reviewed Australian event listings';
  const websiteLabel=regionalProvider?'Organiser':!venueWebsite&&publisher?'Tourism office':'Website';
  const venue=event.venue||city.name;
  const address=event.address&&event.address!==event.venue&&!String(event.venue||'').includes(event.address)?event.address:'';
@@ -29,17 +30,18 @@ export default function EventCard({event,city,date}: {event: EventListing; city:
    </div>
    <div className="ww-event-tags"><span>{event.category||'Event'}</span>{event.cost==='paid'?<span className="ww-paid" aria-label="Paid admission">🎟 Paid{event.price?' · '+event.price:''}</span>:event.cost==='free'?<span>Free</span>:<span>Check admission</span>}</div>
   </div>
+  {reviewedAustralian&&event.caution&&<p className="ww-small ww-event-caution">{event.caution}</p>}
   <div className="ww-event-actions ww-card-action-row" role="group" aria-label="Event actions">
    <button type="button" aria-label={'Details for '+event.title} aria-expanded={detailsOpen} aria-controls={detailsId}
     onClick={()=>setDetailsOpen(open=>!open)}><FiInfo aria-hidden="true"/><span>Details</span></button>
-   {website?<a href={website} target="_blank" rel="noreferrer" aria-label={websiteLabel==='Website'?'Visit website':websiteLabel+' website'}><FiGlobe aria-hidden="true"/><span>{websiteLabel}</span></a>
+   {reviewedAustralian&&detailsUrl?<a href={detailsUrl} target="_blank" rel="noreferrer" aria-label="Open official event listing"><FiGlobe aria-hidden="true"/><span>Listing</span></a>:website?<a href={website} target="_blank" rel="noreferrer" aria-label={websiteLabel==='Website'?'Visit website':websiteLabel+' website'}><FiGlobe aria-hidden="true"/><span>{websiteLabel}</span></a>
     :<button type="button" aria-label="Website unavailable" title="No website listed" disabled><FiGlobe aria-hidden="true"/><span>Website</span></button>}
    <a href={directions} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/><span>Directions</span></a>
    <SavePlace item={item}/>
   </div>
   <div id={detailsId} className="ww-agenda-details" hidden={!detailsOpen}>
    {detailsOpen&&visitHours&&event.verifiedSchedule&&<p className="ww-small"><a href={event.verifiedSchedule.sourceUrl} target="_blank" rel="noreferrer">Verified opening hours</a> · checked {event.verifiedSchedule.checkedOn}</p>}
-   {detailsOpen&&event.caution&&<p className="ww-event-caution">{event.caution}</p>}
+   {detailsOpen&&!reviewedAustralian&&event.caution&&<p className="ww-event-caution">{event.caution}</p>}
    {detailsOpen&&typeof event.source==='string'&&event.source.trim()&&<p className="ww-small">Listing source: {event.source}</p>}
    {detailsOpen&&<a className="ww-agenda-details-link" href={detailsUrl||eventSearchUrl(city,date,date)} target="_blank" rel="noreferrer" aria-label={detailsUrl?'View event details':'Search for event'}>{detailsUrl?'View the listing':'Look up this event'} <span aria-hidden="true">↗</span></a>}
   </div>

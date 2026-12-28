@@ -195,7 +195,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  // identical endpoints at the hotel). Link to the first unresolved leg instead.
  const fallbackHref=mode!=='transit'&&wholeExternal?.includesAll?wholeExternal.href:mapsDirections(firstMissing.from.point,firstMissing.to.point,mode);
  const fallbackLink=<a href={fallbackHref} target="_blank" rel="noopener noreferrer">{mode!=='transit'&&wholeExternal?.includesAll&&totalStops>2?'Open whole route in Google Maps':'Check in Google Maps'}</a>;
- const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='configuration_error'?failureText.configuration_error:reason==='route_rate_limited'?failureText.route_rate_limited:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='same_location'?'These stops share the same map pin; no street route was requested.':reason==='no_verified_route'?'Route unavailable: no reliable route found. Check the map pins or try another mode.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
+ // External planners do not inherit WanderWhiz's requested date or time.
+ const transitFallbackNote=mode==='transit'&&<p className="ww-route-caption">{confirm?'Open '+confirm.authority+' or Google Maps':'Open Google Maps'} to check the connection for your travel date and time. Set the date and departure time there. Your trip stays unchanged.</p>;
+ const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='configuration_error'?failureText.configuration_error:reason==='route_rate_limited'?failureText.route_rate_limited:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='same_location'?'These stops share the same map pin; no street route was requested.':reason==='no_verified_route'?(mode==='transit'?'We couldn’t confirm public transport for your selected date and time. Services may still be running. Check the official planner.':'Route unavailable: no reliable route found. Check the map pins or try another mode.'):reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
 
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
@@ -510,11 +512,12 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     </details>}
     {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
     {expanded&&!canEstimate&&!loadingCoverage&&!dayBusy&&!dayEstimate&&!hiddenStops&&candidates.length<=maxDayLegs&&<div className="ww-route-external">{coverage
-     ?<p>{mode==='transit'?'Public transport routing isn’t available for these stops.':dock?modeName+' isn’t covered for these stops.':coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'}{confirm?' Check the official planner for routes and timetables.':' No verified route is drawn.'}</p>
+     ?<p>{mode==='transit'?'Public transport routing isn’t available for these stops.':dock?modeName+' isn’t covered for these stops.':coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'}{confirm?' Check '+confirm.authority+' for routes and timetables.':' No verified route is drawn.'}</p>
      :<><p>Route service temporarily unavailable. Try again or use external directions.</p>
       {!dock&&<ActionButton onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</ActionButton>}</>}
      {fallbackLink}
-     {confirm&&<details><summary>Local transport information</summary>{officialLink}</details>}
+     {confirm&&officialLink}
+     {transitFallbackNote}
     </div>}
     {!dayEstimate&&!dayBusy&&!loadingCoverage&&(hiddenStops||exceedsDayLimit||expanded&&!canEstimate)&&externalPairs}
     {!dock&&(!loadingCoverage&&hiddenStops||checked&&!dayEstimate&&!estimate)&&
@@ -540,11 +543,11 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
       <span>{from.title} → {to.title}</span><span>{label}</span>
      </li>)}
     </ul>}
-    {dayEstimate.checked<dayEstimate.expected&&confirm&&!noDayRoute&&officialLink}
+    {dayEstimate.checked<dayEstimate.expected&&confirm&&officialLink}
+    {dayEstimate.checked<dayEstimate.expected&&mode==='transit'&&transitFallbackNote}
    </div>}
    {dayEstimate&&<details className="ww-route-options">
     <summary>{mode==='transit'?'Directions and transfers':'Route details'}</summary>
-    {noDayRoute&&confirm&&officialLink}
     {noDayRoute&&!(mode==='car'&&hasDrivingGap&&!mayRecover&&!drivingServiceIssue)&&unverified.length>0&&<ul className="ww-route-missing ww-reading-note" aria-label="Unverified connections">{unverified.map(({from,to,label})=><li key={routeLegKey(from,to)}><span>{from.title} → {to.title}</span><span>{label}</span></li>)}</ul>}
     <ol className="ww-route-day-details">
      {candidates.map(({from,to},i)=>{
@@ -588,7 +591,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      {mode==='transit'&&estimate.source!=='geoapify'&&source&&<RouteSource source={source}/>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}{l.transitInstructions?.length?<ul>{l.transitInstructions.map((step,i)=><li key={i}>{step}</li>)}</ul>:null}</li>)}</ul></details>
     </div>}
-    {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result ww-reading-note" role="status">{fallbackReason(failure)} {fallbackLink}</p>}
+    {checked&&!estimate&&!dayEstimate&&<><p className="ww-route-no-result ww-reading-note" role="status">{fallbackReason(failure)} {fallbackLink} {officialLink}</p>{transitFallbackNote}</>}
     {checked&&!dayEstimate&&<ActionButton onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</ActionButton>}
    </div>
   </>}
