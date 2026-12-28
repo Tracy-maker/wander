@@ -24,7 +24,7 @@ const guides=[
  {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Is it too late to call someone back home?',steps:['Add the city you want to keep an eye on in My city clocks.','Pick a city and see what time it is there, and whether the sun is up.','Keep the cities that matter to you. They won’t change your trip destination.']},
  {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Wondering what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)?',steps:['Start with the price you’re looking at.','Open From or To and search by country, currency name or code. Choose a currency from each list.','See what it’s worth in the other currency and when the rate was updated. Remember, your bank or exchange counter may charge fees.'],tip:'The currency converter gives you an estimate. It does not exchange money or change your My Trip budget.'},
  {id:'budget',label:'My Trip',title:'Build your plan and log what you spend',to:'/trip',action:'Open My Trip',example:'A weekend away, a lovely lunch, and no need to remember the receipt later.',steps:['In Trips, choose Make a trip. Where are you leaving from, where are you heading, and when?','Choose Free activities only, Decide later, or I have a budget. Review the plan, then choose Save to My Trip.','Remember those places you saved? They’re in Favorites. Add a stop to whichever day feels right.','When you pay for something, jot it down in Spending. Tap a date to see what you paid; totals stay separate by currency.'],tip:'Plans and expenses stay in this browser until you choose to back them up. Signing in alone does not move or update a trip.'},
- {id:'what-if',label:'What If',title:'Try a different plan without losing the original',to:'/trip',action:'Open My Trip to try What If',example:'Rain in Melbourne? Your day can still be lovely.',steps:['Open your trip in My Trip, choose the day that’s changing, then tap What If.','Choose one change: Bad weather, Sleep more, Walk less, Spend less, Less time or Skip a stop.','See Original and Suggested side by side. Like your old plan better? Keep original. If Use this plan is available, you can choose it for your own trip or Undo afterward.'],tip:'Open any of your saved trips to try it. Ready means the recommended change is checked. Needs review offers estimates, missing details or partial routes; No suitable alternative explains why. Skip a stop can remove a flexible visit on its own without changing the rest of the schedule. Route optimization is a separate, checked option; Undo restores the prior plan.'},
+ {id:'what-if',label:'What If',title:'Try a different plan without losing the original',to:'/trip',action:'Open My Trip to try What If',example:'Rain in Melbourne? Your day can still be lovely.',steps:['Open a saved trip in My Trip and select a day.','Tap What If and choose what you want to change.','Compare Original and Suggested. Apply a checked plan, or keep the original. You can undo an applied change.'],tip:'Open any of your saved trips to try it. Ready means the recommended change is checked. Needs review offers estimates, missing details or partial routes; No suitable alternative explains why. Skip a stop can remove a flexible visit on its own without changing the rest of the schedule. Route optimization is a separate, checked option; Undo restores the prior plan.'},
  {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Two days away, with a little help from Pip.',steps:['Not sure where to begin? In My Trip → Trips, choose Ask Pip to plan, then tell Pip where you’re leaving from and where you’re going.','Take it one question at a time: destination, start date, trip length and budget. Custom dates or a free trip are fine too.','Have a look at the draft, and choose Save to My Trip only when it’s ready. You can always edit it later in Trips.'],tip:'You can plan without Pip: use Make a trip in My Trip. The sample below is only an example and doesn’t send an AI request.'}
 ];
 
@@ -69,6 +69,37 @@ const storyScenes=[
  {id:'skip',example:'Not feeling that extra detour? See what the rest of the day could look like without it.',title:'Skip a stop',line:'“Let’s keep going and skip the detour.”',image:'/guide/user-guide/skip.webp',alt:'A woman holding a camera notices a small ginger cat at a cobblestone street fork with Pip nearby',Icon:FiMapPin}
 ] as const;
 type StorySceneId=typeof storyScenes[number]['id'];
+function WhatIfScenarioGuide(){
+ const [page,setPage]=useState(0);
+ const scenario=storyScenes[page],guidance=scenarioGuidance[scenario.id],Icon=scenario.Icon;
+ return <section className="ww-whatif-guide" aria-labelledby="adaptive-guide-title">
+  <header className="ww-whatif-guide-header">
+   <div><h3 id="adaptive-guide-title">Adaptive Travel Planning — What If</h3><p>Plans change. Your trip can too.</p></div>
+   <span className="ww-whatif-guide-count" aria-live="polite">Scenario {page+1} of {storyScenes.length}</span>
+  </header>
+  <div className="ww-whatif-guide-tabs" role="group" aria-label="Choose a scenario example">
+   {storyScenes.map(({id,title,Icon:SceneIcon},index)=><button key={id} type="button" aria-pressed={index===page} aria-controls="ww-whatif-guide-page" onClick={()=>setPage(index)}><SceneIcon aria-hidden="true"/><span>{title}</span></button>)}
+  </div>
+  <article id="ww-whatif-guide-page" className="ww-whatif-guide-page" aria-labelledby="ww-whatif-guide-scenario" aria-live="polite">
+   <div className="ww-whatif-guide-page-title"><Icon aria-hidden="true"/><div><h4 id="ww-whatif-guide-scenario">{scenario.title}</h4><p>{guidance.purpose}</p></div></div>
+   <ol aria-label="How to use this scenario">{guidance.steps.map(step=><li key={step}>{step}</li>)}</ol>
+   <p className="ww-whatif-guide-example"><strong>Example: </strong>{guidance.example}</p>
+  </article>
+  <div className="ww-whatif-guide-pager" aria-label="Scenario pages">
+   <button type="button" disabled={page===0} onClick={()=>setPage(x=>Math.max(0,x-1))}>‹ Previous</button>
+   <span aria-hidden="true">{page+1} / {storyScenes.length}</span>
+   <button type="button" disabled={page===storyScenes.length-1} onClick={()=>setPage(x=>Math.min(storyScenes.length-1,x+1))}>Next ›</button>
+  </div>
+  <details className="ww-whatif-guide-checks">
+   <summary>What to check before applying</summary>
+   <ul><li>Visit lengths may be estimated; opening hours and missing route legs remain unverified. Review times or map pins in the scenario, or set flexible visits aside.</li>
+   <li>Fixed reservations, paid or started activities and protected stops are preserved. Estimates are not actual spending; unknown prices are not free.</li>
+   <li>Ready: apply the checked proposal. Needs review: check the missing information or adjust preferences. No suitable alternative: keep the original and try different limits.</li>
+   <li>Use this plan saves the checked change. Keep original writes nothing. Undo last change restores the previous day if it has not since changed. Manual stop removal is independent of route verification.</li></ul>
+  </details>
+ </section>;
+}
+
 const chapterTitles=['Check the weather.','Find places to explore.','See what’s on.','Plan your day, your way.','Check exchange rates.'];
 const journeyChapters:TravelChapter[]=stations.map((station,index)=>{
  const guide=guides.find(item=>item.id===station.tool)!;
@@ -350,26 +381,17 @@ export default function Help(){
    <summary ref={guideSummary}>How to use each tool</summary>
    <h2 id="explore-guide">What do you want to do?</h2>
    <nav className="ww-guide-nav" aria-label="Guide topics">{visibleGuides.map(g=><button type="button" key={g.id} aria-pressed={active===g.id} aria-controls="guide-panel" onClick={()=>setActive(g.id)}>{g.label}</button>)}</nav>
-   <section className="ww-panel ww-guide-section" id="guide-panel" aria-labelledby="guide-current">
+   <section className="ww-panel ww-guide-section" data-topic={guide.id} id="guide-panel" aria-labelledby="guide-current">
     <figure><GuideIllustration id={guide.id}/><figcaption>{guide.example}</figcaption></figure>
-    <div><h2 id="guide-current">{guide.title}</h2><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>
-    {guide.tip&&<p className="ww-small">{guide.tip}</p>}
-    {guide.id==='what-if'&&<section className="ww-guide-details" aria-labelledby="adaptive-guide-title">
-     <h3 id="adaptive-guide-title">Adaptive Travel Planning — What If</h3>
-     <p>Plans change. Your trip can too. Try a scenario for the selected day, review its comparison, then apply or keep the original.</p>
-     <ol aria-label="Six scenario examples">{(['rain','sleep','walk','spend','time','skip'] as const).map(id=><li key={id}><strong>{storyScenes.find(scene=>scene.id===id)?.title}: </strong>{scenarioGuidance[id].example}</li>)}</ol>
-     <h4>What to check before applying</h4>
-     <ul><li>Visit lengths may be estimated; opening hours and missing route legs remain unverified. Review times or map pins in the scenario, or set flexible visits aside.</li>
-     <li>Fixed reservations, paid or started activities and protected stops are preserved. Estimates are not actual spending; unknown prices are not free.</li>
-     <li>Ready: apply the checked proposal. Needs review: check the missing information or adjust preferences. No suitable alternative: keep the original and try different limits.</li>
-     <li>Use this plan saves the checked change. Keep original writes nothing. Undo last change restores the previous day if it has not since changed. Manual stop removal is independent of route verification.</li></ul>
-    </section>}
+    <div><h2 id="guide-current">{guide.title}</h2>{guide.id==='what-if'?<details className="ww-whatif-guide-intro"><summary>How it works</summary><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol></details>:<ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>}
+    {guide.tip&&guide.id!=='what-if'&&<p className="ww-small">{guide.tip}</p>}
     {tripSyncEnabled&&guide.id==='budget'&&<p className="ww-small">To move your trips to another device, back them up on the first device. On the other device, sign in to the same account and copy the missing trips. This is a manual copy, not automatic sync.</p>}
     <div className="ww-guide-links"><Link to={guide.to}>{guide.action}</Link>
      {tripSyncEnabled&&guide.id==='budget'&&<Link to="/trip#trip-sync">Backup and copying options</Link>}
      {guide.id==='budget'&&<Link to="/privacy">How travel data is stored</Link>}
      {guide.id==='pip'&&<Link to="/trip">Open My Trip to ask Pip</Link>}
     </div></div>
+    {guide.id==='what-if'&&<WhatIfScenarioGuide/>}
    </section>
   </details>}
   <TravelStory id="guide-travel-story" title="A little help along the way." intro="Take your time, or jump right to whatever is on your mind today." chapters={journeyChapters}/>
