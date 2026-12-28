@@ -48,3 +48,6 @@
 
 /* Shared travel opening: guide introduction and the identity-check illustration. */
 .ww-story-opening{text-align:center;margin-bottom:18px}
+
+/* No shared footer while account identity is being checked. */
+.ww-page.ww-workspace-opening{min-height:100vh;min-height:100dvh}

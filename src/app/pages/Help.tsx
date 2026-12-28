@@ -7,6 +7,7 @@ import {FiClock,FiCloudLightning,FiDollarSign,FiMapPin,FiMoon,FiNavigation,FiX} 
 import {cityNearPoint} from '../../utils/eventCities.mjs';
 import {coordinate} from '../../utils/mapData.mjs';
 import './help.css';
+import {scenarioGuidance} from '../components/WhatIfGuidance';
 import TravelStory from './TravelStory';
 import type {TravelChapter} from './TravelStory';
 
@@ -23,7 +24,7 @@ const guides=[
  {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Is it too late to call someone back home?',steps:['Add the city you want to keep an eye on in My city clocks.','Pick a city and see what time it is there, and whether the sun is up.','Keep the cities that matter to you. They won’t change your trip destination.']},
  {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Wondering what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)?',steps:['Start with the price you’re looking at.','Open From or To and search by country, currency name or code. Choose a currency from each list.','See what it’s worth in the other currency and when the rate was updated. Remember, your bank or exchange counter may charge fees.'],tip:'The currency converter gives you an estimate. It does not exchange money or change your My Trip budget.'},
  {id:'budget',label:'My Trip',title:'Build your plan and log what you spend',to:'/trip',action:'Open My Trip',example:'A weekend away, a lovely lunch, and no need to remember the receipt later.',steps:['In Trips, choose Make a trip. Where are you leaving from, where are you heading, and when?','Choose Free activities only, Decide later, or I have a budget. Review the plan, then choose Save to My Trip.','Remember those places you saved? They’re in Favorites. Add a stop to whichever day feels right.','When you pay for something, jot it down in Spending. Tap a date to see what you paid; totals stay separate by currency.'],tip:'Plans and expenses stay in this browser until you choose to back them up. Signing in alone does not move or update a trip.'},
- {id:'what-if',label:'What If',title:'Try a different plan without losing the original',to:'/trip',action:'Open My Trip to try What If',example:'Rain in Melbourne? Your day can still be lovely.',steps:['Open your trip in My Trip, choose the day that’s changing, then tap What If.','Choose one change: Bad weather, Sleep more, Walk less, Spend less, Less time or Skip a stop.','See Original and Suggested side by side. Like your old plan better? Keep original. If Use this plan is available, you can choose it for your own trip or Undo afterward.'],tip:'Open any of your saved trips to try it. Some changes need checked routes, times or prices before they can be applied.'},
+ {id:'what-if',label:'What If',title:'Try a different plan without losing the original',to:'/trip',action:'Open My Trip to try What If',example:'Rain in Melbourne? Your day can still be lovely.',steps:['Open your trip in My Trip, choose the day that’s changing, then tap What If.','Choose one change: Bad weather, Sleep more, Walk less, Spend less, Less time or Skip a stop.','See Original and Suggested side by side. Like your old plan better? Keep original. If Use this plan is available, you can choose it for your own trip or Undo afterward.'],tip:'Open any of your saved trips to try it. Ready means the recommended change is checked. Needs review offers estimates, missing details or partial routes; No suitable alternative explains why. Skip a stop can remove a flexible visit on its own without changing the rest of the schedule. Route optimization is a separate, checked option; Undo restores the prior plan.'},
  {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Two days away, with a little help from Pip.',steps:['Not sure where to begin? In My Trip → Trips, choose Ask Pip to plan, then tell Pip where you’re leaving from and where you’re going.','Take it one question at a time: destination, start date, trip length and budget. Custom dates or a free trip are fine too.','Have a look at the draft, and choose Save to My Trip only when it’s ready. You can always edit it later in Trips.'],tip:'You can plan without Pip: use Make a trip in My Trip. The sample below is only an example and doesn’t send an AI request.'}
 ];
 
@@ -327,7 +328,9 @@ export default function Help(){
       <GuideVoice label="My Trip · What If"/>
       <h2>{selectedStory.title}</h2>
       <p className="ww-whatif-example-line">{selectedStory.line}</p>
-      <p className="ww-story-intro">{selectedStory.example}</p>
+      <p className="ww-story-intro">In your saved trip, choose a day and open What If.</p>
+      <ol className="ww-landing-steps" aria-label={selectedStory.title+' instructions'}>{scenarioGuidance[selectedStory.id].steps.map(step=><li key={step}><span>{step}</span></li>)}</ol>
+      <p className="ww-small">Nothing changes until you confirm. Undo is available after applying.</p>
       <div className="ww-whatif-example-links"><Link className="ww-secondary" to="/trip#trip-plans">Try What If</Link>{selectedStory.id==='rain'&&<Link to="/weather" aria-label="Check the weather">Weather</Link>}</div>
      </div>:<>
      <GuideVoice label={stationGuide!.label}/>
@@ -351,6 +354,16 @@ export default function Help(){
     <figure><GuideIllustration id={guide.id}/><figcaption>{guide.example}</figcaption></figure>
     <div><h2 id="guide-current">{guide.title}</h2><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>
     {guide.tip&&<p className="ww-small">{guide.tip}</p>}
+    {guide.id==='what-if'&&<section className="ww-guide-details" aria-labelledby="adaptive-guide-title">
+     <h3 id="adaptive-guide-title">Adaptive Travel Planning — What If</h3>
+     <p>Plans change. Your trip can too. Try a scenario for the selected day, review its comparison, then apply or keep the original.</p>
+     <ol aria-label="Six scenario examples">{(['rain','sleep','walk','spend','time','skip'] as const).map(id=><li key={id}><strong>{storyScenes.find(scene=>scene.id===id)?.title}: </strong>{scenarioGuidance[id].example}</li>)}</ol>
+     <h4>What to check before applying</h4>
+     <ul><li>Visit lengths may be estimated; opening hours and missing route legs remain unverified. Review times or map pins in the scenario, or set flexible visits aside.</li>
+     <li>Fixed reservations, paid or started activities and protected stops are preserved. Estimates are not actual spending; unknown prices are not free.</li>
+     <li>Ready: apply the checked proposal. Needs review: check the missing information or adjust preferences. No suitable alternative: keep the original and try different limits.</li>
+     <li>Use this plan saves the checked change. Keep original writes nothing. Undo last change restores the previous day if it has not since changed. Manual stop removal is independent of route verification.</li></ul>
+    </section>}
     {tripSyncEnabled&&guide.id==='budget'&&<p className="ww-small">To move your trips to another device, back them up on the first device. On the other device, sign in to the same account and copy the missing trips. This is a manual copy, not automatic sync.</p>}
     <div className="ww-guide-links"><Link to={guide.to}>{guide.action}</Link>
      {tripSyncEnabled&&guide.id==='budget'&&<Link to="/trip#trip-sync">Backup and copying options</Link>}

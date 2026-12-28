@@ -197,6 +197,10 @@ for(const width of [390,1280])test('My Trip is the main home feature and User Gu
  await page.goBack();
  await feature.getByRole('link',{name:'See What If',exact:true}).click();
  await page.getByRole('heading',{name:'Try a different plan without losing the original'}).waitFor();
+ const adaptiveGuide=page.getByRole('region',{name:'Adaptive Travel Planning — What If'});
+ await adaptiveGuide.waitFor();
+ assert.equal(await adaptiveGuide.getByRole('list',{name:'Six scenario examples'}).locator('li').count(),6);
+ await adaptiveGuide.getByText(/Manual stop removal is independent of route verification/).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
  await page.goBack();
  await feature.getByRole('link',{name:'Plan your first trip',exact:true}).click();

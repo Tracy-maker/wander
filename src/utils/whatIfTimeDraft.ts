@@ -112,3 +112,41 @@ export async function suggestTimes(plan:SavedItinerary,life:Life,c:SimulationCon
  }
  return {edits,issues,...(usesGeoapify?{geoapify:true}:{})};
 }
+
+/** Draft duration suggestions do not require a road provider. They describe
+ * time to spend at a visit, not opening hours, departure/arrival guarantees or
+ * travel durations. Saved starts, existing complete slots and protected visits
+ * remain untouched; the scenario review must separately verify connections. */
+export function provisionalVisitTimes(plan:SavedItinerary,life:Life,c:SimulationContext,edits:TimeEdits={},start=540):TimeEdits{
+ const selected=whatIfDay(plan,life,c); if(!selected)return {};
+ const {day,date}=selected;
+ const initial=withDraftTimes(plan,day.id,edits).days.find(d=>d.id===day.id)!.items;
+ const result:Record<string,string>={...edits};
+ const arrival=plan.arrival?.date===date&&plan.arrival.planThatDay?dayTimeSlot(plan.arrival.time??''):undefined;
+ if(arrival===null)return result;
+ let previousEnd=Math.max(arrival?.until??0,date===c.localToday?(c.localMinute??1439)+1:0);
+ for(const [index,item] of initial.entries()){
+  const slot=itinerarySlot(item);
+  if(slot&&slot.until>slot.from){previousEnd=Math.max(previousEnd,slot.until);continue;}
+  if(stopChangeProtection(day.items[index],life,c,plan,date)||isUnpinnedMealSlot(item))continue;
+  const nextStart=initial.slice(index+1).map(itinerarySlot).find(Boolean)?.from??1439;
+  const from=slot?.from??Math.max(previousEnd,index===0?start:0),until=from+visitMinutes(item.category);
+  if(from<previousEnd||until>nextStart||until>1439)continue;
+  result[item.id]=localClock(from)+'–'+localClock(until);previousEnd=until;
+ }
+ return result;
+}
+
+/** Only future, flexible missing-time visits may be set aside. Do not
+ * reinterpret a point-only meal break as an untimed sightseeing visit. */
+export function untimedFlexibleVisits(plan:SavedItinerary,life:Life,c:SimulationContext){
+ const selected=whatIfDay(plan,life,c);if(!selected)return [];
+ return selected.day.items.filter(item=>{
+  const slot=itinerarySlot(item);
+  return (!slot||slot.from===slot.until)&&!stopChangeProtection(item,life,c,plan,selected.date)&&!isUnpinnedMealSlot(item);
+ });
+}
+export function withDeferredTimingVisits(plan:SavedItinerary,dayId:string,ids:readonly string[]){
+ const omitted=new Set(ids);
+ return {...plan,days:plan.days.map(day=>day.id===dayId?{...day,items:day.items.filter(i=>!omitted.has(i.id))}:day)};
+}

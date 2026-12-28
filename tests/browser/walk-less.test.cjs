@@ -64,16 +64,16 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  assert.equal(await panel.getByRole('list',{name:'Original Plan activity order'}).count(),0);
  assert.equal(calls.length,0,'opening What If must not fetch walking legs');
  const columns=()=>page.locator('.ww-what-if-scenarios').evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length);
- assert.equal(await columns(),width===1440?6:width>360?3:2);
+ assert.equal(await columns(),width===1440?6:2);
  if(width===320){
   await page.setViewportSize({width:844,height:390});
   assert.equal(await columns(),2,'mobile landscape still uses two scenario columns');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.setViewportSize({width,height:900});
   await walk.focus();await page.keyboard.press('Enter');
-  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Walk less');
+  assert.equal(await page.evaluate(()=>(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent)),'Walk less');
   await panel.getByRole('button',{name:'Back to scenarios'}).press('Enter');
-  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Walk less');
+  assert.equal(await page.evaluate(()=>(document.activeElement.getAttribute('aria-label')||document.activeElement.textContent)),'Walk less');
   assert.deepEqual(await read(),before);
  }
  if(width===1440){
@@ -220,15 +220,18 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  const before=await read();
  await panel.getByRole('button',{name:'30 min',exact:true}).waitFor();
  assert.equal(await preview.count(),1,'explicit preview follows the preset and finish-time choice');
- assert.equal(await preview.isDisabled(),true);
+ // A valid saved finish now enables the deliberate, non-writing one-hour default.
+ assert.equal(await panel.getByRole('button',{name:'1 hour',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await preview.isEnabled(),true);
+ assert.equal(routeCalls,0,'showing a default must not automatically call the routing provider');
+ assert.deepEqual(await read(),before,'showing a default must not write the original plan');
  assert.equal(await panel.getByLabel('Start no earlier than (local time)').count(),0);
  assert.equal(await panel.getByRole('checkbox',{name:/Museum booking/}).count(),0);
  await panel.getByRole('button',{name:'1 hour',exact:true}).click();
  await preview.click();
  const schedule= comparison.getByText('Suggested itinerary',{exact:true});
  await schedule.waitFor();
- assert.equal(await schedule.evaluate(el=>el.parentElement.open),false,'suggested schedule stays collapsed until requested');
- await schedule.click();
+ assert.equal(await schedule.evaluate(el=>el.parentElement.open),true,'recommended schedule is directly visible');
  await comparison.getByRole('region',{name:'Suggested stops'}).getByText('Breakfast walk · 09:00–09:30',{exact:true}).waitFor();
  await comparison.getByText('Schedule and calculation details',{exact:true}).click();
  await comparison.getByText('08:00–08:30 · Breakfast walk',{exact:true}).waitFor();
@@ -238,8 +241,7 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  await panel.getByLabel('Start no earlier than (local time)').fill('10:15');
  await preview.click();
  await schedule.waitFor();
- assert.equal(await schedule.evaluate(el=>el.parentElement.open),false,'new comparison resets the schedule detail');
- await schedule.click();
+ assert.equal(await schedule.evaluate(el=>el.parentElement.open),true,'new comparison shows recommended schedule');
  await comparison.getByRole('region',{name:'Suggested stops'}).getByText('Breakfast walk · 10:15–10:45',{exact:true}).waitFor();
  await comparison.getByRole('button',{name:'Adjust preferences',exact:true}).click();
  await panel.getByLabel('Start no earlier than (local time)').fill('11:01');

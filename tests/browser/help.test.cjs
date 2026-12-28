@@ -606,6 +606,13 @@ test('the My Trip painting opens all six What If scenes in place and restores fo
     assert.equal(await button.getAttribute('aria-pressed'),'true');
     assert.equal(await card.getByRole('heading',{name:label,exact:true}).count(),1);
     assert.ok(await card.locator('.ww-whatif-example-line').isVisible());
+    const instructions=card.getByRole('list',{name:label+' instructions'});
+    assert.equal(await instructions.getByRole('listitem').count(),3,label+' has three practical steps');
+    assert.ok(await instructions.isVisible());
+    const instructionText=await instructions.innerText();
+    const distinct={ 'Bad weather':'destination forecast','Sleep more':'when to finish','Walk less':'reduction goal','Spend less':'savings goal','Less time':'finish time','Skip a stop':'Remove stop only'};
+    assert.ok(instructionText.includes(distinct[label]),label+' shows its own actual controls');
+    assert.ok(await card.getByText('Nothing changes until you confirm. Undo is available after applying.').isVisible());
     assert.equal(await stage.locator('.ww-whatif-scene .ww-hiker-pose').count(),0,'all six What If figures are part of the painting, without a duplicate sprite');
     await checkGuidePip();
     paths.add(await stage.locator('.ww-whatif-scene img').evaluate(async img=>{await img.decode();return img.getAttribute('src');}));
