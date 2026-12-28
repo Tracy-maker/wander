@@ -4,6 +4,7 @@ import {journeyChanges} from '../../utils/whatIfPresentation';
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import ScrollablePanel from './ScrollablePanel';
 import {ActionButton} from '../design/ActionButton';
+import {WhatHappensNext} from './WhatIfGuidance';
 import {LaterStops,SuggestedDay,SuggestedLayout} from './WhatIfRecommendation';
 import {ScenarioComparison} from './WhatIfComparison';
 import {whatIfWeather,weatherScenarios,type WeatherConditionId,type WhatIfWeather} from '../../utils/whatIfWeather';
@@ -200,6 +201,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   }
  }
  useEffect(()=>{
+  if(kind==='sleep'){setOffset(support(60)?60:support(30)?30:null);}
   if(kind==='rain'&&autoPreview)void compare({type:'rain'},true);
   if(kind==='spend'&&hasSavedPrices){
    const smallest=Math.min(...savedPrices.map(price=>price.amount));
@@ -262,7 +264,8 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
      <option value="flexible">Flexible finish</option>
     </select>
    </label>
-   {(finishMode==='custom'||finishMode==='original'&&knownFinish===undefined)&&<label className="ww-what-if-day">Finish by (local time)<input type="time" value={finishTime} onChange={e=>{setFinishTime(e.target.value);clear();}}/></label>}
+   {(finishMode==='custom'||finishMode==='original'&&knownFinish===undefined)&&<label className="ww-what-if-day">Finish by (local time)<input type="time" value={finishTime} onChange={e=>{setFinishTime(e.target.value);clear();}}/>{knownFinish===undefined&&<small>No saved finish time. Choose a finish time, or select Flexible finish.</small>}</label>}
+   <WhatHappensNext kind="sleep"/>
    <div className="ww-what-if-actions"><ActionButton variant="primary"
     disabled={offset===null||offset==='custom'&&(start===undefined||savedStart!==undefined&&start<=savedStart)||finishMode!=='flexible'&&(finishMode==='original'?knownFinish??explicitFinish:explicitFinish)===undefined}
     onClick={()=>{if(offset!==null)void compare({type:'sleep',...(offset==='custom'?{minute:start}:{delay:offset}),flexibleEnd:finishMode==='flexible',finishBy:finishMode==='original'?knownFinish??explicitFinish:explicitFinish});}}>Preview a later start</ActionButton></div>
@@ -271,23 +274,26 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
    <label className="ww-what-if-day">Finish by (local time)<input type="time" value={custom} onChange={e=>setValue(e.target.value)}/></label>
    {end!==undefined&&<p className="ww-small">Saved finish: {clockLabel(end)}</p>}
    {staySelection.stay?.return&&<label className="ww-what-if-day"><input type="checkbox" checked={returnToStay} onChange={e=>{setReturnToStay(e.target.checked);clear();}}/> Include the return to accommodation before this time</label>}
+   <WhatHappensNext kind="time"/>
    <div className="ww-what-if-actions"><ActionButton variant="primary" disabled={!custom||dayTimeSlot(custom)===null} onClick={()=>{const t=dayTimeSlot(custom);if(t)void compare({type:'time',minute:t.from,returnToStay});}}>Preview changes</ActionButton></div>
   </>}
   {hasForm&&kind==='walk'&&<>
-   <p>Set a walking reduction goal. I’ll compare verified shorter routes and may suggest saving a flexible stop for later. Your transport mode stays unchanged.</p>
+   <p className="ww-small">Choose a reduction goal by distance or walking time.</p>
    <label className="ww-what-if-day">Goal by<select value={walkUnit} onChange={e=>{setWalkUnit(e.target.value as typeof walkUnit);setWalkAmount(e.target.value==='min'?'15':'1');clear();}}><option value="km">Distance (km)</option><option value="min">Walking time (minutes)</option></select></label>
    <label className="ww-what-if-day">Reduce walking by ({walkUnit})<input type="number" inputMode="decimal" min="0.1" step="any" value={walkAmount} onChange={e=>{setWalkAmount(e.target.value);clear();}}/></label>
+   <WhatHappensNext kind="walk"/>
    <div className="ww-what-if-actions"><ActionButton variant="primary" disabled={!Number.isFinite(Number(walkAmount))||Number(walkAmount)<=0} onClick={()=>void compare({type:'walk',metres:walkUnit==='km'?Number(walkAmount)*1000:0,...(walkUnit==='min'?{minutes:Number(walkAmount)}:{})})}>Compare shorter day</ActionButton></div>
   </>}
   {hasForm&&kind==='skip'&&<>
    <p>Which stop would you skip?</p>
+   <WhatHappensNext kind="skip"/>
    {base&&remaining.some(item=>!isOpenMeal(item))?<ChoiceList label="Stops you can skip">{remaining.filter(item=>!isOpenMeal(item)).map(item=>
     <ActionButton key={item.id} data-scroll-item onClick={()=>chooseManualSkip(item.id)}>{item.title}</ActionButton>)}
    </ChoiceList>:<p>There isn’t a flexible stop to set aside on this day.</p>}
   </>}
   {kind==='spend'&&staySelection.stay?.structured&&<p className="ww-small">Accommodation stays unchanged: {hotelEstimates.length?hotelEstimates.join(' · '):'No confirmed estimate'}. Accommodation charges and payments are not counted as savings.</p>}
   {hasForm&&kind==='spend'&&<>
-   {eligible.length===0?<p>No stop on this day can be safely removed to save money. Fixed and paid stops stay in your plan.</p>:<>
+   {eligible.length===0?<><p>No stop on this day can be safely removed to save money. Fixed and paid stops stay in your plan.</p><WhatHappensNext kind="spend"/><ActionButton onClick={onKeep}>Keep original</ActionButton></>:<>
     <p>Compare checked, optional costs only. Unknown prices and past payments are excluded.</p>
     {plan.budget>0&&<p className="ww-small">Trip budget: {amountLabel(plan.budget,plan.currency)}. This comparison does not change your budget or spending.</p>}
     {!hasSavedPrices&&eligible.some(i=>typeof i.estimate==='number'&&i.estimate>0)&&<p className="ww-small">Saved estimates are available below. Confirm an unpaid cost to compare without re-entering it.</p>}
@@ -296,6 +302,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
      {spendMode==='saving'&&[10,25,50].map(value=><ActionButton key={value} aria-pressed={target===String(value)} onClick={()=>{setTarget(String(value));clear();}}>{amountLabel(value,plan.currency)}</ActionButton>)}
     </div>
     <label className="ww-what-if-day">{spendMode==='saving'?'Savings goal':'Known cost limit'} ({plan.currency})<input type="number" min="0" inputMode="decimal" step="any" value={target} onChange={e=>{setTarget(e.target.value);clear();}}/></label>
+    <WhatHappensNext kind="spend"/>
     {hasSavedPrices&&<div className="ww-what-if-actions"><ActionButton variant="primary" disabled={!target.trim()||!Number.isFinite(targetValue)||(spendMode==='saving'?targetValue<=0:targetValue<0)} onClick={()=>void compare({type:'spend',target:targetValue,...(spendMode==='ceiling'?{ceiling:targetValue}:{})})}>Preview savings</ActionButton></div>}
     <details open={!hasSavedPrices&&eligible.some(i=>typeof i.estimate==='number'&&i.estimate>0)||undefined}>
     <summary>{hasSavedPrices?'Check another optional price':'No checked prices yet. Add one'}</summary>
@@ -313,6 +320,8 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
    <div className="ww-what-if-actions"><ActionButton variant={result?.status==='ready'&&!result.block?'secondary':'primary'} onClick={()=>apply(manualSkip.review,true)}>Remove stop only</ActionButton>
    {!loading&&<ActionButton onClick={()=>{const id=manualSkip.review.original.find(i=>!manualSkip.review.suggested.some(s=>s.id===i.id))?.id;if(id)void compare({type:'skip',id});}}>Optimize remaining route</ActionButton>}</div>
   </section>}
+  {(loading||result?.status==='ready')&&kind!=='rain'&&<WhatHappensNext kind={kind}/>}
+  {loading&&kind==='rain'&&<WhatHappensNext kind="rain"/>}
   {loading&&<div className="ww-what-if-pending"><p role="status">Pip is checking your plan…</p><ActionButton onClick={cancel}>Cancel comparison</ActionButton></div>}
   {dailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
   {hasMissing&&!loading&&!severe&&<section className="ww-what-if-note" aria-label="Missing visit times">
@@ -320,20 +329,20 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
    {untimed.length>0&&<><p className="ww-small">{untimed.map(i=>i.title).join(', ')}</p><div className="ww-what-if-actions">
     <ActionButton aria-pressed={timingChoice==='estimate'} onClick={()=>{setTimingChoice('estimate');if(lastRequest.current)void compare(lastRequest.current,false,'estimate');}}>Suggest visit times</ActionButton>
     <ActionButton aria-pressed={timingChoice==='defer'} onClick={()=>{setTimingChoice('defer');if(lastRequest.current)void compare(lastRequest.current,false,'defer');}}>Set untimed visits aside</ActionButton>
-   </div></>}
+   </div>{!lastRequest.current&&<p className="ww-small" role="status">{timingChoice==='estimate'?'The next comparison will suggest visit times.':'The next comparison will try setting untimed flexible visits aside.'}</p>}</>}
    <ActionButton onClick={openHelp}>Review or enter times here</ActionButton>
   </section>}
   {notice&&<p role={notice==='Original plan kept.'?'status':'alert'}>{notice}</p>}
   {kind==='rain'&&!loading&&<div className="ww-what-if-stage">
 
-   <div className="ww-what-if-actions"><label className="ww-what-if-day">Condition to simulate
+   <label className="ww-what-if-day">Condition to simulate
     <select value={override??''} onChange={e=>setOverride(e.target.value as WeatherConditionId||undefined)}>
      <option value="">Use destination forecast</option>
      {weatherScenarios.map(([id,label])=><option key={id} value={id}>{label}</option>)}
     </select>
-   </label><ActionButton onClick={()=>void compare({type:'rain',override})}>Review weather plan</ActionButton></div>
+   </label><WhatHappensNext kind="rain"/><div className="ww-what-if-actions"><ActionButton variant="primary" onClick={()=>void compare({type:'rain',override})}>Review weather plan</ActionButton></div>
   </div>}
-  {!loading&&!result&&kind==='rain'&&<div className="ww-what-if-actions"><ActionButton onClick={()=>void compare({type:'rain'})}>Preview changes</ActionButton></div>}
+
   {result&&<section ref={resultRef} tabIndex={-1} className="ww-what-if-comparison" aria-label={kind==='sleep'?'Timing comparison':'Scenario comparison'}>
    {severe&&weather&&<div role="alert" className="ww-what-if-note">
     <strong>{weather.label}{weather.source==='scenario'?' (simulation)':' may affect travel'}</strong>

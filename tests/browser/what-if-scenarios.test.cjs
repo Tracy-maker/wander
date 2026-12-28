@@ -65,6 +65,8 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  assert.equal(calls.length,0);
  const open=async()=>{await panel.getByRole('button',{name:scenario,exact:true}).click();await setup(panel);};
  await open();
+ await panel.getByText('What happens next?',{exact:true}).first().waitFor();
+ assert.equal(await panel.getByText('Plans change. Your trip can too.',{exact:true}).count(),1);
  const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
  await review.getByRole('heading',{name:'Recommended plan',exact:true}).waitFor();
@@ -474,7 +476,7 @@ for(const optimizeFirst of [false,true])test('manual Skip removes a flexible res
  },{name,tripDate,optimizeFirst});
  await page.goto(base.origin+'/trip/pip/manual-skip?view=what-if');const panel=page.getByRole('region',{name:'What If?',exact:true});
  const snapshot=()=>page.evaluate(()=>[JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')),localStorage.getItem('wanderwhiz.trip.v1')]);
- const before=await snapshot();await panel.getByRole('button',{name:'How it works'}).click();await panel.getByText('Choose what you want to change.').waitFor();await panel.getByRole('button',{name:'How it works'}).click();
+ const before=await snapshot();await panel.getByRole('button',{name:'How it works'}).click();await panel.getByText('Choose a scenario',{exact:true}).waitFor();await panel.getByRole('button',{name:'How it works'}).click();
  await panel.getByRole('button',{name:'Skip a stop',exact:true}).click();assert.equal(await panel.getByRole('button',{name:'Booked museum',exact:true}).count(),0);
  await panel.getByRole('button',{name:'Optional restaurant',exact:true}).click();const manual=panel.getByRole('region',{name:'Manual stop removal'});await manual.getByRole('button',{name:'Remove stop only'}).waitFor();assert.deepEqual(await snapshot(),before);assert.equal(calls,0);
  if(optimizeFirst){await manual.getByRole('button',{name:'Optimize remaining route'}).click();const comparison=panel.getByRole('region',{name:'Scenario comparison'});await comparison.getByText('Needs review',{exact:true}).waitFor();assert.equal(await comparison.getByRole('button',{name:'Use this plan'}).count(),0);assert.ok(calls>0);assert.deepEqual(await snapshot(),before);}
