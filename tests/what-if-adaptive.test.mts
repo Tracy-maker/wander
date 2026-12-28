@@ -103,3 +103,29 @@ test('spend ceiling combines checked costs without treating unknown prices or pa
  assert.ok(out.items.some(i=>i.id==='optional shops'));
  assert.equal(p.days[0].items.length,5);
 });
+
+import {provisionalVisitTimes,untimedFlexibleVisits,withDraftTimes,withDeferredTimingVisits} from '../src/utils/whatIfTimeDraft.ts';
+test('missing visit times are provisional, do not mutate saved data and preserve reservations',async()=>{
+ const p=base(),c=ctx(p);p.days[0].items[1].time='';p.days[0].items[4].time='';
+ const original=structuredClone(p);
+ const edits=provisionalVisitTimes(p,life,c);
+ assert.equal(edits['favorite gallery'],'10:15–11:00');assert.equal(edits['optional shops'],'13:45–14:30');
+ assert.equal(Object.hasOwn(edits,'reservation'),false);assert.deepEqual(p,original);
+ const working=withDraftTimes(p,'day',edits);
+ const proposal=await proposeAdaptiveDay(working,life,c,{kind:'sleep',start:9*60+30,finishBy:16*60},route,signal);
+ assert.equal(proposal.status,'ready'); if(proposal.status!=='ready')return;
+ const review=await reviewScenario(p,life,c,proposal,async()=>null,signal);
+ assert.equal(review.status,'ready');if(review.status==='ready'){assert.ok(review.block);assert.equal(confirmScenario(p,life,c,review,true,true),null);}
+ assert.deepEqual(p,original);
+});
+test('defer only flexible future incomplete visits, never paid/booked/must-do or unknown past',()=>{
+ const p=base();p.days[0].items[0].time='';p.days[0].items[1].time='';p.days[0].items[2].time='';p.days[0].items[4].time='15:00';
+ const c={...ctx(p),lockedIds:['favorite gallery']};
+ assert.deepEqual(untimedFlexibleVisits(p,life,c).map(i=>i.id),['optional park','optional shops']);
+ const next=withDeferredTimingVisits(p,'day',untimedFlexibleVisits(p,life,c).map(i=>i.id));
+ assert.deepEqual(next.days[0].items.map(i=>i.id),['favorite gallery','reservation','meal']);
+ assert.equal(p.days[0].items.length,5);
+ const active={...c,localToday:'2027-01-01',localMinute:14*60};
+ assert.deepEqual(untimedFlexibleVisits(p,life,active).map(i=>i.id),['optional shops']);
+ assert.equal(Object.hasOwn(provisionalVisitTimes(p,life,active),'optional park'),false);
+});

@@ -410,3 +410,52 @@ test('Confirmed hotel transfer keeps all six scenarios available, checks both ho
  await undo.click();assert.deepEqual((await read()).trips[0].days,before.trips[0].days);
  assert.equal((await read()).stays,before.stays);
 });
+
+// An optional POI with no saved time is a recoverable planning input, not a
+// reason to end any of the six decisions. No live supplier is called here.
+for(const scenario of ['Bad weather','Sleep more','Walk less','Spend less','Less time','Skip a stop'])test('missing visit time gives actionable recovery in '+scenario,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);
+ await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());if(url.origin!==base.origin)return route.abort();
+  if(url.pathname==='/api/route-estimate'){
+   const q=route.request().postDataJSON();return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:300,arriveAt:q.date+'T09:05:00',legs:[{mode:'WALK',distance:500,geometrySource:'street_network',legGeometry:{points:line([q.origin,q.destination])}}]}]}});
+  }
+  return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(({name,tripDate})=>{
+  const make=(id,title,time,category,latitude)=>({id,title,time,category,estimate:null,place:{id:'qa-'+id,name:title,latitude,longitude:115.86}});
+  const items=[make('a','Morning park','08:00–08:30','Outdoor',-31.96),make('b','Untimed visit','','Sightseeing',-31.955),make('c','Booked museum','11:30–12:00','Reservation',-31.95),{...make('d','Optional gallery','15:00–16:00','Indoor',-31.945),estimate:25,optionalUnpaidEstimateCurrency:'AUD'}];
+  const trip={id:'missing',name:'Missing time QA',destination:name,startDate:tripDate,currency:'AUD',budget:100,source:'manual',days:[{id:'d1',day:1,items},{id:'d2',day:2,items:[]}]};
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([trip]));localStorage.setItem('wander.trip.map-city.v1.missing',JSON.stringify({destination:name,city:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[]}));
+ },{name,tripDate});
+ const read=()=>page.evaluate(()=>[localStorage.getItem('wander.pip.itineraries.v1'),localStorage.getItem('wanderwhiz.trip.v1')]);
+ await page.goto(base.origin+'/trip/pip/missing?view=what-if');const panel=page.getByRole('region',{name:'What If?',exact:true});
+ const before=await read();await panel.getByRole('button',{name:scenario,exact:true}).click();
+ if(scenario==='Walk less')await panel.getByRole('button',{name:'Resolve missing times and compare'}).click();
+ const help=panel.getByRole('region',{name:'Missing visit times'});
+ // Use the accessible label on the section; all controls remain in What If.
+ await help.getByRole('button',{name:'Suggest visit times',exact:true}).waitFor();
+ await help.getByRole('button',{name:'Set untimed visits aside',exact:true}).click();
+ if(scenario==='Sleep more'){await panel.getByRole('button',{name:'2 hours',exact:true}).click();await panel.getByRole('button',{name:'Preview a later start'}).click();}
+ if(scenario==='Walk less'){await panel.getByRole('spinbutton',{name:'Reduce walking by (km)'}).fill('0.1');await panel.getByRole('button',{name:'Compare shorter day'}).click();}
+ if(scenario==='Less time'){await panel.getByLabel('Finish by (local time)').fill('14:40');await panel.getByRole('button',{name:'Preview changes'}).click();}
+ if(scenario==='Skip a stop')await panel.getByRole('button',{name:'Morning park',exact:true}).click();
+ const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
+ await review.getByRole('heading',{name:'Recommended plan',exact:true}).waitFor();
+ assert.deepEqual(await read(),before,'no write during recovery');
+ const use=review.getByRole('button',{name:'Use this plan',exact:true});
+ await use.waitFor(); // with verified fixture routes and a flexible untimed visit, a saveable plan must exist
+ if(await use.count()){
+  if(await use.isDisabled())await review.getByRole('checkbox',{name:/checked that/}).check();
+  await use.click();await panel.getByRole('button',{name:'Undo last change'}).waitFor();
+  const after=JSON.parse((await read())[0])[0];assert.ok(!after.days[0].items.some(i=>i.id==='b'));assert.ok(after.days[0].items.some(i=>i.id==='c'));assert.ok(after.whatIfDeferred.some(i=>i.stop.id==='b'));
+  await panel.getByRole('button',{name:'Undo last change'}).click();await panel.getByText('Original plan restored.').waitFor();
+  assert.deepEqual(JSON.parse((await read())[0])[0].days,JSON.parse(before[0])[0].days);
+ }else{
+  // A genuinely unverified result is preview-only, but still exposes a repair.
+  await help.getByRole('button',{name:'Review or enter times here'}).waitFor();
+ }
+});

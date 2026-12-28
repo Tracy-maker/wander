@@ -8,7 +8,7 @@ import {LaterStops,SuggestedDay,SuggestedLayout} from './WhatIfRecommendation';
 import {ScenarioComparison} from './WhatIfComparison';
 import {whatIfWeather,weatherScenarios,type WeatherConditionId,type WhatIfWeather} from '../../utils/whatIfWeather';
 import {isUnpinnedMealSlot,mealDetourNote} from '../../utils/whatIfMealWindows';
-import {suggestTimes,timeIssues,withDraftTimes,type TimeEdits} from '../../utils/whatIfTimeDraft';
+import {suggestTimes,timeIssues,withDraftTimes,provisionalVisitTimes,untimedFlexibleVisits,withDeferredTimingVisits,type TimeEdits} from '../../utils/whatIfTimeDraft';
 import {favoriteTripCity} from '../../utils/itineraryFavorites';
 import {updateItinerary,type SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {dayTimeSlot} from '../../utils/tripClockTime';
@@ -46,6 +46,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const lastRequest=useRef<Request|null>(null),automatic=useRef(false);
  const weatherSnapshot=useRef<Awaited<ReturnType<typeof fetchWeather>>|undefined>();
  const [autoEstimates,setAutoEstimates]=useState(false);
+ const [timingChoice,setTimingChoice]=useState<'estimate'|'defer'>('estimate');
  const [result,setResult]=useState<ScenarioReview|null>(null),[notice,setNotice]=useState(''),[loading,setLoading]=useState(false),[hours,setHours]=useState(false);
  const [dailyLimit,setDailyLimit]=useState(false);
  const pending=useRef<AbortController|null>(null),proof=useRef<{raw:string|null;ledger:string|null;selection:Selection;draftOnly:boolean}|null>(null);
@@ -60,6 +61,8 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   try{return freshContext(plan,{dayId:day.id,movableIds:[],userLocks,...staySelection},localStorage);}catch{return null;}
  },[plan,day.id,userLocks]);
  const nextStop=base&&working.find(item=>!isOpenMeal(item)&&!whatIfStopStarted(item,date,base.context));
+ const untimed=base?untimedFlexibleVisits(plan,base.life,base.context):[];
+ const hasMissing=working.some(item=>!isOpenMeal(item)&&(!dayTimeSlot(item.time)||dayTimeSlot(item.time)!.from===dayTimeSlot(item.time)!.until));
  const savedStart=nextStop?dayTimeSlot(nextStop.time)?.from:undefined;
  const setValue=(value:string)=>{setCustom(value);setResult(null);setNotice('');};
  const support=(delay:number)=>savedStart===undefined||savedStart+delay<1440;
@@ -74,9 +77,9 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const checkedAmount=chosen?.estimate??Number(checkedPrice);
  const clear=()=>{setResult(null);setHours(false);setNotice('');setDailyLimit(false);proof.current=null;};
  const cancel=()=>{const controller=pending.current;pending.current=null;controller?.abort();onKeep();};
- async function compare(req:Request,auto=false){
+ async function compare(req:Request,auto=false,timing=timingChoice){
   if(pending.current)return;
-  lastRequest.current=req;automatic.current=auto;
+  lastRequest.current=req;automatic.current=auto;setTimingChoice(timing);
   clear();setRainPreview(req.type==='rain'&&!!req.outdoor);
   const controller=new AbortController();
   pending.current=controller;setLoading(true);
@@ -93,14 +96,19 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
    const preferredIds=original.items.filter(item=>item.place&&savedPins.has(item.place.id)).map(item=>item.id);
    let inferred:TimeEdits={};
    let working=withDraftTimes(s.latest,day.id,draft);
+   const timingDeferred=timing==='defer'?untimedFlexibleVisits(working,s.life,context).filter(i=>req.type!=='skip'||i.id!==req.id):[];
    async function inferTimes(){
-    if(!timeIssues(original!.items).length||Object.keys(draft).length)return;
-    try{inferred=(await suggestTimes(s.latest,s.life,context,540,{},lookup,controller.signal)).edits;}
+    if(timingDeferred.length)working=withDeferredTimingVisits(working,day.id,timingDeferred.map(i=>i.id));
+    if(!timeIssues(working.days.find(row=>row.id===day.id)!.items).length)return;
+    // A missing route must not prevent a visit-duration suggestion. Actual
+    // routes and time gaps are validated independently by reviewScenario.
+    try{inferred=(await suggestTimes(working,s.life,context,540,{},lookup,controller.signal)).edits;}
     catch(err){if(controller.signal.aborted)throw err;}
-    working=withDraftTimes(s.latest,day.id,inferred);
+    inferred=provisionalVisitTimes(working,s.life,context,inferred,540);
+    working=withDraftTimes(working,day.id,inferred);
    }
    if(req.type!=='rain')await inferTimes();
-   const proposal=await (async()=>{
+   let proposal=await (async()=>{
     if(req.type==='rain'){
      let rawWeather=weatherSnapshot.current;
      if(city&&inTripForecastWindow(city,date,date)&&!req.override){
@@ -150,7 +158,18 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     }
     return {status:'unavailable',reason:'Choose a scenario.'} as const;
    })();
-   const draftOnly=Object.keys({...inferred,...draft}).length>0&&proposal.status==='ready'&&proposal.items.some(item=>!original.items.some(before=>before.id===item.id));
+   // When timing is still incomplete, retain a useful draft and explain
+   // exactly what is missing. Do not treat a partial plan as safe to apply.
+   const candidateItems=working.days.find(row=>row.id===day.id)?.items??original.items;
+   const canOfferRecovery=!(req.type==='rain'&&proposal.status==='unavailable'&&proposal.reason.startsWith('Pause affected travel'));
+   if(proposal.status==='unavailable'&&canOfferRecovery&&timingDeferred.length&&candidateItems.length&&candidateItems.some(i=>!isOpenMeal(i))){
+    proposal={status:'ready',items:candidateItems,summary:'Keep the timed visits and set aside the untimed ones.',details:[proposal.reason,'Set aside: '+timingDeferred.map(i=>i.title).join(', ')+'.','Your original scenario goal has not been verified. This option only sets the untimed visits aside.']};
+   }
+   if(proposal.status==='unavailable'&&canOfferRecovery&&Object.keys(inferred).length&&candidateItems.length){
+    proposal={status:'ready',items:candidateItems,summary:'Review suggested visit times before replanning.',details:[proposal.reason,'These are estimated visit lengths, not opening hours or verified travel times.'],previewOnly:'The scenario goal is not verified. Adjust preferences or review the times and try again.'};
+   }
+   if(proposal.status==='ready'&&timingDeferred.length)proposal={...proposal,details:[...(proposal.details??[]),'Untimed visits set aside: '+timingDeferred.map(i=>i.title).join(', ')+'.']};
+   const draftOnly=(Object.keys({...inferred,...draft}).length>0||timingDeferred.length>0)&&proposal.status==='ready'&&proposal.items.some(item=>!original.items.some(before=>before.id===item.id));
    const review=await reviewScenario(draftOnly?working:s.latest,s.life,context,proposal,lookup,controller.signal);
    if(!controller.signal.aborted){proof.current={raw:s.raw,ledger:s.ledger,selection,draftOnly};setAutoEstimates(Object.keys(inferred).length>0);setResult(review);}
   }catch(error){
@@ -265,6 +284,14 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   </>}
   {loading&&<div className="ww-what-if-pending"><p role="status">Pip is checking your plan…</p><ActionButton onClick={cancel}>Cancel comparison</ActionButton></div>}
   {dailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
+  {hasMissing&&!loading&&!severe&&<section className="ww-what-if-note" aria-label="Missing visit times">
+   <strong>Some visits need times</strong><p>Suggested visit lengths are estimates, not opening hours. We check routes separately. Fixed and already-started stops stay protected.</p>
+   {untimed.length>0&&<><p className="ww-small">{untimed.map(i=>i.title).join(', ')}</p><div className="ww-what-if-actions">
+    <ActionButton aria-pressed={timingChoice==='estimate'} onClick={()=>{setTimingChoice('estimate');if(lastRequest.current)void compare(lastRequest.current,false,'estimate');}}>Suggest visit times</ActionButton>
+    <ActionButton aria-pressed={timingChoice==='defer'} onClick={()=>{setTimingChoice('defer');if(lastRequest.current)void compare(lastRequest.current,false,'defer');}}>Set untimed visits aside</ActionButton>
+   </div></>}
+   <ActionButton onClick={openHelp}>Review or enter times here</ActionButton>
+  </section>}
   {notice&&<p role={notice==='Original plan kept.'?'status':'alert'}>{notice}</p>}
   {kind==='rain'&&!loading&&<div className="ww-what-if-stage">
 
@@ -294,12 +321,12 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
     <p className="ww-small"><strong>{changes?.kept}</strong> kept · <strong>{changes?.changed.size}</strong> adjusted · <strong>{changes?.skipped.size}</strong> set aside{changes?.added.size?<> · <strong>{changes.added.size}</strong> added</>:null}</p>
     {kind==='rain'&&<p className="ww-small"><strong>Kept:</strong> {result.suggested.filter(i=>result.original.some(j=>j.id===i.id)).map(i=>i.title).join(', ')||'None'}.</p>}
-    {kind==='rain'&&result.proposal.details?.slice(1,3).map(line=><p key={line} className="ww-small">{line}</p>)}
+    {(kind==='rain'||hasMissing)&&result.proposal.details?.slice(1,4).map(line=><p key={line} className="ww-small">{line}</p>)}
     {result.mealDetourUnverified&&<p className="ww-small">{mealDetourNote}</p>}
     {weather&&kind==='rain'&&<p className="ww-small">{weather.source==='scenario'?weather.label+' · simulation':weather.source==='forecast'?weather.label+' · destination forecast':'Forecast unavailable · assuming rain for this preview'}{weather.windows[0]?' from about '+clockLabel(weather.windows[0].start):''}</p>}
     {kind==='rain'&&result.proposal.details?.[0]&&weather?.source!=='forecast'&&<p className="ww-small">{result.proposal.details[0]}</p>}
     {kind==='rain'&&weather?.risk===2&&<p>Check <a href={weather.official.url} target="_blank" rel="noreferrer">official warnings</a> and local closures before travelling. The route is not a safety clearance.</p>}
-    {hasDraft&&<p className="ww-small">Preview with draft times. My Plan is unchanged.</p>}
+    {hasDraft&&<><p className="ww-small">Preview with draft times. My Plan is unchanged.</p><p className="ww-small">Suggested visit lengths are estimates, not verified opening hours.</p></>}
     {result.block&&<p>I can show this idea, but I can’t verify it well enough to save.</p>}
     {draftOnly&&<p>Check and save the reviewed times before applying a replacement venue.</p>}
     {!result.block&&!draftOnly&&result.hoursNeeded&&<div className="ww-what-if-stops"><label><input type="checkbox" checked={hours} onChange={e=>setHours(e.target.checked)}/>

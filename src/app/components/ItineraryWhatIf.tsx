@@ -9,7 +9,7 @@ import {whatIfWeather,type WhatIfWeather} from '../../utils/whatIfWeather';
 import ScrollablePanel from './ScrollablePanel';
 import WhatIfTimeHelp from './WhatIfTimeHelp';
 import GeoapifyAttribution from './GeoapifyAttribution';
-import {suggestTimes,timeIssues,withDraftTimes,type TimeEdits} from '../../utils/whatIfTimeDraft';
+import {suggestTimes,timeIssues,withDraftTimes,provisionalVisitTimes,type TimeEdits} from '../../utils/whatIfTimeDraft';
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {useLocation} from 'react-router-dom';
 import {ActionButton} from '../design/ActionButton';
@@ -174,6 +174,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     if(day.items.filter(item=>!isUnpinnedMealSlot(item)).length>=4&&timeIssues(day.items).length&&!Object.keys(draft).length){
      try{inferred=(await suggestTimes(latest,life,context,540,{},check,controller.signal)).edits;}catch(e){if(controller.signal.aborted)throw e;}
     }
+    inferred=provisionalVisitTimes(latest,life,context,inferred);
     const working=withDraftTimes(latest,day.id,{...inferred,...draft});
     const result=await simulateWalkLess(working,life,context,check,controller.signal);
     return {result,items:working.days.find(candidate=>candidate.id===selection.dayId)?.items??[],fixed,source:{raw,ledger},estimated:Object.keys(inferred).length>0};
@@ -365,7 +366,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    <WhatIfTimeHelp key={day.id} items={day.items} locked={current?.context.lockedIds??day.items.map(item=>item.id)} edits={draft}
     savedStart={dayTimeSlot(day.items[0]?.time??'')?.from??(plan.arrival?.date===date&&plan.arrival.planThatDay?dayTimeSlot(plan.arrival.time??'')?.until:undefined)}
     showAll={help} canSave={!!current}
-    estimate={(start,manual,signal)=>{const s=readForReview(plan,{dayId:day.id,movableIds:[],userLocks:locked,...staySelection},localStorage);return suggestTimes(s.latest,s.life,s.context,start,manual,comparisonLookup(),signal);}}
+    estimate={async(start,manual,signal)=>{const s=readForReview(plan,{dayId:day.id,movableIds:[],userLocks:locked,...staySelection},localStorage);const result=await suggestTimes(s.latest,s.life,s.context,start,manual,comparisonLookup(),signal);return {...result,edits:provisionalVisitTimes(s.latest,s.life,s.context,result.edits,start)};}}
     onPreview={edits=>{clear();setDraft(edits);}}
     onSave={async(edits,signal)=>{
      const selection={dayId:day.id,userLocks:locked,...staySelection,movableIds:day.items.filter(item=>!current?.context.lockedIds.includes(item.id)).map(item=>item.id)};
@@ -408,6 +409,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     {walking&&<ActionButton onClick={()=>{clear();setStatus('Comparison cancelled. Your plan is unchanged.');}}>Cancel comparison</ActionButton>}
    </div>
   </div>}
+  {scenario==='walk'&&!walkGoalMode&&helpVisible&&<div className="ww-what-if-note"><p>Some visits need times. You can estimate visit lengths or set aside flexible untimed visits before comparing shorter walks.</p><ActionButton onClick={()=>{clear();setWalkGoalMode(true);}}>Resolve missing times and compare</ActionButton></div>}
   {scenario==='walk'&&!walkGoalMode&&<div className="ww-what-if-actions"><ActionButton onClick={()=>{clear();setWalkGoalMode(true);}}>Set a walking reduction goal</ActionButton></div>}
   {walkDailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
   {walking&&<p role="status">Checking walking routes…</p>}
