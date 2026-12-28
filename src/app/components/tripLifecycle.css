@@ -61,7 +61,3 @@
 .ww-memory-rows li:last-child{border-bottom:0}
 .ww-memory-rows strong{font-weight:550}
 .ww-memory-rows p{white-space:pre-wrap;margin-top:4px}
-
-.ww-journey-history-notice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--ww-line);border-radius:8px;background:#eef5ef;color:var(--ww-dark)}
-.ww-journey-history-notice p{flex:1 1 16rem;margin:0;font-size:.9rem;line-height:1.45}
-.ww-journey-history-notice button{flex:none;min-height:44px}

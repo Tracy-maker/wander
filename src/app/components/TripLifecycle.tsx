@@ -269,7 +269,7 @@ export function TripPlanList({plans,dateAt,now}:{
   </article>;
  };
  return <>
-  {pastCount>0&&<div className="ww-journey-history-notice"><p role="status">{pastCount} past {pastCount===1?'trip has':'trips have'} moved to your trip history. Your plans, memories and spending records are kept.</p><button type="button" className="ww-secondary" onClick={()=>{if(history.current){history.current.open=true;history.current.querySelector('summary')?.focus();}}}>View history</button></div>}
+  {pastCount>0&&<div className="ww-panel ww-trip-lifecycle ww-trip-lifecycle-header"><p className="ww-small" role="status">{pastCount} past {pastCount===1?'trip has':'trips have'} moved to your trip history. Your plans, memories and spending records are kept.</p><button type="button" className="ww-secondary" onClick={()=>{if(history.current){history.current.open=true;history.current.querySelector('summary')?.focus();}}}>View history</button></div>}
   {active.length>0&&<ScrollablePanel label="Saved trips list" initialItems={3} mobileItems={3} compactOnMobile><section className="ww-saved-trips" aria-label="Saved itineraries">{active.map((plan,index)=>card(plan,index===0))}</section></ScrollablePanel>}
   {atLimit&&<p className="ww-small">{activeJourneyLimitMessage()}</p>}
   {archived.length>0&&<details className="ww-panel ww-trip-archive" ref={history}>
