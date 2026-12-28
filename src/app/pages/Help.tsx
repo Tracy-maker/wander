@@ -72,27 +72,27 @@ type StorySceneId=typeof storyScenes[number]['id'];
 function WhatIfScenarioGuide(){
  const [page,setPage]=useState(0);
  const scenario=storyScenes[page],guidance=scenarioGuidance[scenario.id],Icon=scenario.Icon;
- return <section className="ww-whatif-guide" aria-labelledby="adaptive-guide-title">
-  <header className="ww-whatif-guide-header">
-   <div><h3 id="adaptive-guide-title">Choose what you want to change</h3><p>Plans change. Your trip can too.</p></div>
+ return <section className="ww-whatif-guide" style={{gridColumn:"1/-1",borderTop:"1px solid #d4e2d7",paddingTop:12}} aria-labelledby="adaptive-guide-title">
+  <header className="ww-whatif-guide-header" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:7,flexWrap:"wrap"}}>
+   <div><h3 id="adaptive-guide-title" style={{fontWeight:700}}>Choose what you want to change</h3><p>Plans change. Your trip can too.</p></div>
    <span className="ww-whatif-guide-count" aria-live="polite">Scenario {page+1} of {storyScenes.length}</span>
   </header>
-  <div className="ww-whatif-guide-tabs" role="group" aria-label="Choose a scenario example">
-   {storyScenes.map(({id,title,Icon:SceneIcon},index)=><button key={id} type="button" aria-pressed={index===page} aria-controls="ww-whatif-guide-page" onClick={()=>setPage(index)}><SceneIcon aria-hidden="true"/><span>{title}</span></button>)}
+  <div className="ww-guide-nav ww-whatif-guide-tabs" style={{marginTop:10}} role="group" aria-label="Choose a scenario example">
+   {storyScenes.map(({id,title,Icon:SceneIcon},index)=><button key={id} type="button" aria-pressed={index===page} aria-controls="ww-whatif-guide-page" style={{gap:6,minHeight:44,flex:"1 0 125px",justifyContent:"center"}} onClick={()=>setPage(index)}><SceneIcon aria-hidden="true"/><span>{title}</span></button>)}
   </div>
-  <article id="ww-whatif-guide-page" className="ww-whatif-guide-page" aria-labelledby="ww-whatif-guide-scenario" aria-live="polite">
-   <div className="ww-whatif-guide-page-title"><Icon aria-hidden="true"/><div><h4 id="ww-whatif-guide-scenario">{scenario.title}</h4><p>{guidance.purpose}</p></div></div>
-   <ol aria-label="How to use this scenario">{guidance.steps.map(step=><li key={step}>{step}</li>)}</ol>
-   <p className="ww-whatif-guide-example"><strong>Example: </strong>{guidance.example}</p>
+  <article id="ww-whatif-guide-page" className="ww-whatif-guide-page" style={{background:"#f7faf4",border:"1px solid #d4e2d7",borderRadius:12,padding:12}} aria-labelledby="ww-whatif-guide-scenario" aria-live="polite">
+   <div className="ww-whatif-guide-page-title" style={{display:"flex",gap:8,marginBottom:8}}><Icon aria-hidden="true" style={{flex:"none",marginTop:4,color:"#276a65"}}/><div><h4 id="ww-whatif-guide-scenario" style={{fontWeight:700,color:"#245e57"}}>{scenario.title}</h4><p>{guidance.purpose}</p></div></div>
+   <ol aria-label="How to use this scenario" style={{listStyle:"decimal"}}>{guidance.steps.map(step=><li key={step}>{step}</li>)}</ol>
+   <p className="ww-reading-note ww-whatif-guide-example" style={{background:"#fffaf0",padding:8,borderLeft:"3px solid #d7a26f"}}><strong>Example: </strong>{guidance.example}</p>
   </article>
-  <div className="ww-whatif-guide-pager" aria-label="Scenario pages">
-   <button type="button" disabled={page===0} onClick={()=>setPage(x=>Math.max(0,x-1))}>‹ Previous</button>
+  <div className="ww-journey-pager ww-whatif-guide-pager" style={{justifyContent:"space-between"}} aria-label="Scenario pages">
+   <button type="button" disabled={page===0} style={{minHeight:44}} onClick={()=>setPage(x=>Math.max(0,x-1))}>‹ Previous</button>
    <span aria-hidden="true">{page+1} / {storyScenes.length}</span>
-   <button type="button" disabled={page===storyScenes.length-1} onClick={()=>setPage(x=>Math.min(storyScenes.length-1,x+1))}>Next ›</button>
+   <button type="button" disabled={page===storyScenes.length-1} style={{minHeight:44}} onClick={()=>setPage(x=>Math.min(storyScenes.length-1,x+1))}>Next ›</button>
   </div>
-  <details className="ww-whatif-guide-checks">
+  <details className="ww-guide-details ww-whatif-guide-checks">
    <summary>What to check before applying</summary>
-   <ul><li>Some visit times are estimates. Check unknown opening hours and missing routes. You can leave a flexible stop for another day.</li>
+   <ul style={{listStyle:"disc",paddingLeft:20}}><li>Some visit times are estimates. Check unknown opening hours and missing routes. You can leave a flexible stop for another day.</li>
    <li>Bookings, paid activities, activities already started and must-keep stops stay protected. Unknown prices are not free.</li>
    <li>Ready: use the new plan. Needs review: check the details or change your choices. No suitable alternative: keep the original or try again.</li>
    <li>Use this plan saves your changes. Keep original leaves your trip as it was. Undo restores the previous day if you have not changed it again. You can remove a flexible stop even if its new route cannot be checked.</li></ul>
@@ -381,10 +381,10 @@ export default function Help(){
    <summary ref={guideSummary}>How to use each tool</summary>
    <h2 id="explore-guide">What do you want to do?</h2>
    <nav className="ww-guide-nav" aria-label="Guide topics">{visibleGuides.map(g=><button type="button" key={g.id} aria-pressed={active===g.id} aria-controls="guide-panel" onClick={()=>setActive(g.id)}>{g.label}</button>)}</nav>
-   <section className="ww-panel ww-guide-section" data-topic={guide.id} id="guide-panel" aria-labelledby="guide-current">
+   <section className="ww-panel ww-guide-section" data-topic={guide.id} style={guide.id==='what-if'?{gridTemplateColumns:"minmax(95px,min(23%,180px)) minmax(0,1fr)",gap:12}:undefined} id="guide-panel" aria-labelledby="guide-current">
     <figure><GuideIllustration id={guide.id}/><figcaption>{guide.example}</figcaption></figure>
-    <div><h2 id="guide-current">{guide.title}</h2>{guide.id==='what-if'?<details className="ww-whatif-guide-intro"><summary>How it works</summary><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol></details>:<ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>}
-    {guide.tip&&<details className="ww-guide-important"><summary>Good to know</summary><p>{guide.tip}</p>{tripSyncEnabled&&guide.id==='budget'&&<p>Back up your trips on the first device. On the other device, sign in to the same account and copy missing trips. This is a manual copy, not automatic sync.</p>}</details>}
+    <div><h2 id="guide-current">{guide.title}</h2>{guide.id==='what-if'?<details className="ww-guide-details ww-whatif-guide-intro"><summary>How it works</summary><ol style={{listStyle:"decimal"}}>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol></details>:<ol style={{listStyle:"decimal"}}>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>}
+    {guide.tip&&<details className="ww-guide-details ww-guide-important"><summary>Good to know</summary><p>{guide.tip}</p>{tripSyncEnabled&&guide.id==='budget'&&<p>Back up your trips on the first device. On the other device, sign in to the same account and copy missing trips. This is a manual copy, not automatic sync.</p>}</details>}
     <div className="ww-guide-links"><Link to={guide.to}>{guide.action}</Link>
      {tripSyncEnabled&&guide.id==='budget'&&<Link to="/trip#trip-sync">Backup and copying options</Link>}
      {guide.id==='budget'&&<Link to="/privacy">How travel data is stored</Link>}
