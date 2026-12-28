@@ -367,6 +367,7 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    await nav.waitFor(); await support.waitFor();
    assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','My Trip']);
    assert.deepEqual(await support.getByRole('link').allTextContents(),['User Guide','Data Privacy Notice','Report a security issue']);
+   assert.deepEqual(await footer.getByRole('navigation',{name:'Travel information'}).getByRole('link').allTextContents(),['Data Sources','Price Transparency','Terms of Use']);
    const tagline=footer.getByText(width<=640?'Plan trips and track spending.':'Plan your days and keep track of what you spend.',{exact:true});
    await tagline.waitFor();
    assert.equal(await tagline.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length;}),1,'the visible tagline fits one line');

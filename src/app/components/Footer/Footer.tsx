@@ -36,11 +36,17 @@ export default function Footer(){
      <strong><span aria-hidden="true">✦ </span>WanderWhiz</strong>
      <p className="ww-footer-tagline"><span className="ww-footer-tagline-long">Plan your days and keep track of what you spend.</span><span className="ww-footer-tagline-short">Plan trips and track spending.</span></p>
     </div>
-    <nav aria-label="Travel tools">
+    <div><nav aria-label="Travel tools">
      <strong aria-hidden="true">Travel tools</strong>
      <Link to="/attractions">Explore</Link>
      <Link to="/trip">My Trip</Link>
     </nav>
+    <nav aria-label="Travel information">
+     <strong aria-hidden="true">Travel information</strong>
+     <Link to="/data-sources">Data Sources</Link>
+     <Link to="/price-transparency">Price Transparency</Link>
+     <Link to="/terms">Terms of Use</Link>
+    </nav></div>
     <nav aria-label="Help and policies">
      <strong aria-hidden="true">Help &amp; policies</strong>
      <Link to="/help">User Guide</Link>
