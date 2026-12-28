@@ -328,7 +328,9 @@ export default function Help(){
       <GuideVoice label="My Trip · What If"/>
       <h2>{selectedStory.title}</h2>
       <p className="ww-whatif-example-line">{selectedStory.line}</p>
-      <p className="ww-story-intro">{selectedStory.example}</p>
+      <p className="ww-story-intro">In your saved trip, choose a day and open What If.</p>
+      <ol className="ww-landing-steps" aria-label={selectedStory.title+' instructions'}>{scenarioGuidance[selectedStory.id].steps.map(step=><li key={step}><span>{step}</span></li>)}</ol>
+      <p className="ww-small">Nothing changes until you confirm. Undo is available after applying.</p>
       <div className="ww-whatif-example-links"><Link className="ww-secondary" to="/trip#trip-plans">Try What If</Link>{selectedStory.id==='rain'&&<Link to="/weather" aria-label="Check the weather">Weather</Link>}</div>
      </div>:<>
      <GuideVoice label={stationGuide!.label}/>

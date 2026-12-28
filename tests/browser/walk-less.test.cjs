@@ -220,7 +220,11 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  const before=await read();
  await panel.getByRole('button',{name:'30 min',exact:true}).waitFor();
  assert.equal(await preview.count(),1,'explicit preview follows the preset and finish-time choice');
- assert.equal(await preview.isDisabled(),true);
+ // A valid saved finish now enables the deliberate, non-writing one-hour default.
+ assert.equal(await panel.getByRole('button',{name:'1 hour',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await preview.isEnabled(),true);
+ assert.equal(routeCalls,0,'showing a default must not automatically call the routing provider');
+ assert.deepEqual(await read(),before,'showing a default must not write the original plan');
  assert.equal(await panel.getByLabel('Start no earlier than (local time)').count(),0);
  assert.equal(await panel.getByRole('checkbox',{name:/Museum booking/}).count(),0);
  await panel.getByRole('button',{name:'1 hour',exact:true}).click();
