@@ -18,14 +18,14 @@ type TrailPoint = {x: number; y: number};
 type TrailStage = {at: number; to: number; phase: 'walking' | 'folding'} | {at: number; to: null; phase: 'dock' | 'revealing' | 'landed'};
 const tripSyncEnabled=process.env.REACT_APP_TRIP_SYNC_ENABLED==='true';
 const guides=[
- {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Somewhere to sleep, a good meal, or a little shop you hadn’t planned to find.',steps:['Where are you heading? Search a city, or use your current location. On your phone, tap Filters to see the categories.','Choose Sightseeing, Food & Drink, Stays, Transport or Travel Essentials, depending on what you’re in the mood for. Use Stays for accommodation and Travel Essentials for things like supermarkets.','In Food & drink, pick a cuisine. Under Filters, sort by Recommended or Nearest first.','Found somewhere you like? Open it for directions, or save it to My Trip → Favorites. You can decide which day to go later.']},
- {id:'events',label:AGENDA_LABEL,title:'See local events and holidays',to:AGENDA_PATH,action:'Open '+AGENDA_LABEL,example:'A spare afternoon on the 14th? See what’s happening nearby.',steps:['Start with the city you’re visiting, then choose Set travel city.','Pick a day and see what’s on, including public holidays. There may be more events if you scroll inside the list.','Open Details to check the organiser’s time and price. Save an event to Favorites. To schedule it, open your plan in My Trip, choose a listed date, then select Add to day under Saved events.']},
- {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Would you pack a rain jacket or leave it behind?',steps:['Tell us where you’re going, or tap the location icon in the search bar.','Check today, or pick one of the next seven days if you’re planning ahead.','Just below the forecast, Dress and pack for your day offers a few ideas for what to bring.']},
- {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Is it too late to call someone back home?',steps:['Add the city you want to keep an eye on in My city clocks.','Pick a city and see what time it is there, and whether the sun is up.','Keep the cities that matter to you. They won’t change your trip destination.']},
- {id:'currency',label:'Currency',title:'Compare exchange rates',to:'/currency',action:'Open Currency converter',example:'Wondering what 1,000 Russian rubles (RUB) is worth in Australian dollars (AUD)?',steps:['Start with the price you’re looking at.','Open From or To and search by country, currency name or code. Choose a currency from each list.','See what it’s worth in the other currency and when the rate was updated. Remember, your bank or exchange counter may charge fees.'],tip:'The currency converter gives you an estimate. It does not exchange money or change your My Trip budget.'},
- {id:'budget',label:'My Trip',title:'Build your plan and log what you spend',to:'/trip',action:'Open My Trip',example:'A weekend away, a lovely lunch, and no need to remember the receipt later.',steps:['In Trips, choose Make a trip. Where are you leaving from, where are you heading, and when?','Choose Free activities only, Decide later, or I have a budget. Review the plan, then choose Save to My Trip.','Remember those places you saved? They’re in Favorites. Add a stop to whichever day feels right.','When you pay for something, jot it down in Spending. Tap a date to see what you paid; totals stay separate by currency.'],tip:'Plans and expenses stay in this browser until you choose to back them up. Signing in alone does not move or update a trip.'},
- {id:'what-if',label:'What If',title:'Try a different plan without losing the original',to:'/trip',action:'Open My Trip to try What If',example:'Rain in Melbourne? Your day can still be lovely.',steps:['Open a saved trip in My Trip and select a day.','Tap What If and choose what you want to change.','Compare Original and Suggested. Apply a checked plan, or keep the original. You can undo an applied change.'],tip:'Open any of your saved trips to try it. Ready means the recommended change is checked. Needs review offers estimates, missing details or partial routes; No suitable alternative explains why. Skip a stop can remove a flexible visit on its own without changing the rest of the schedule. Route optimization is a separate, checked option; Undo restores the prior plan.'},
- {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Two days away, with a little help from Pip.',steps:['Not sure where to begin? In My Trip → Trips, choose Ask Pip to plan, then tell Pip where you’re leaving from and where you’re going.','Take it one question at a time: destination, start date, trip length and budget. Custom dates or a free trip are fine too.','Have a look at the draft, and choose Save to My Trip only when it’s ready. You can always edit it later in Trips.'],tip:'You can plan without Pip: use Make a trip in My Trip. The sample below is only an example and doesn’t send an AI request.'}
+ {id:'sights',label:'Explore',title:'Find places near you',to:'/attractions',action:'Open Explore',example:'Find a café, museum or hotel in your next city.',steps:['Search a city or use your location.','Choose a category. Use Stays for accommodation; use Filters for cuisine, distance or sorting.','Open a place for directions, or save it to My Trip → Favorites.'],tip:'Some places may have missing opening hours, prices or directions. Check with the venue before you go.'},
+ {id:'events',label:AGENDA_LABEL,title:'Find events and holidays',to:AGENDA_PATH,action:'Open '+AGENDA_LABEL,example:'Find something to do on a free afternoon.',steps:['Choose a city and tap Set travel city.','Pick a date to see events and public holidays.','Open Details, check the time and price, then save an event to Favorites. In My Trip, choose Add to day under Saved events.'],tip:'Events and holidays may be missing or change. Check the organiser’s website before booking.'},
+ {id:'weather',label:'Weather',title:'Check what to wear',to:'/weather',action:'Open Weather',example:'Do you need a rain jacket today?',steps:['Search a city or use your location.','Check today’s weather or pick one of the next seven days.','Open Dress and pack for ideas on what to bring.'],tip:'Forecasts can change. Follow local official warnings in dangerous weather.'},
+ {id:'clock',label:'World clock',title:'Check the time in another city',to:'/time',action:'Open World clock',example:'Is it a good time to call home?',steps:['Add a city in My city clocks.','Select the city to see its local time.','Keep the cities you need.'],tip:'Adding a clock does not change your trip destination.'},
+ {id:'currency',label:'Currency',title:'See what something costs in your currency',to:'/currency',action:'Open Currency converter',example:'How much is 1,000 RUB in AUD?',steps:['Enter the amount.','Choose the From and To currencies.','See the estimated amount and when the rate was updated.'],tip:'This is a guide rate, not an exchange. Your bank may charge fees. It does not change your trip budget.'},
+ {id:'budget',label:'My Trip',title:'Plan your trip and track spending',to:'/trip',action:'Open My Trip',example:'Plan a weekend away and remember what you spent.',steps:['Tap Make a trip. Choose your cities, dates and budget: Free activities only, Decide later or I have a budget.','Review and Save to My Trip. Add places from Favorites to any day.','Record payments in Spending; view your daily costs in each currency.'],tip:'Your plans and spending stay in this browser unless you back them up. Signing in alone does not move or update a trip.'},
+ {id:'what-if',label:'What If',title:'Try a different plan without losing the original',to:'/trip',action:'Open My Trip to try What If',example:'Rain in Melbourne? Change today’s plans.',steps:['Open a saved trip and choose a day.','Tap What If and choose one change.','Review the new plan. Apply it if ready, keep the original, or Undo afterward.']},
+ {id:'pip',label:'Pip',title:'Make a trip with Pip, one question at a time',to:'/trip/pip/preview',action:'See a sample plan',example:'Let Pip help plan a two-day trip.',steps:['In My Trip → Trips, tap Ask Pip to plan.','Tell Pip where, when and your budget. A free trip or no budget is fine.','Review the draft and choose Save to My Trip only when it’s ready.'],tip:'You can also make a trip yourself. The example is not a live AI request.'}
 ];
 
 function GuideIllustration({id}: {id: string}){
@@ -74,7 +74,7 @@ function WhatIfScenarioGuide(){
  const scenario=storyScenes[page],guidance=scenarioGuidance[scenario.id],Icon=scenario.Icon;
  return <section className="ww-whatif-guide" aria-labelledby="adaptive-guide-title">
   <header className="ww-whatif-guide-header">
-   <div><h3 id="adaptive-guide-title">Adaptive Travel Planning — What If</h3><p>Plans change. Your trip can too.</p></div>
+   <div><h3 id="adaptive-guide-title">Choose what you want to change</h3><p>Plans change. Your trip can too.</p></div>
    <span className="ww-whatif-guide-count" aria-live="polite">Scenario {page+1} of {storyScenes.length}</span>
   </header>
   <div className="ww-whatif-guide-tabs" role="group" aria-label="Choose a scenario example">
@@ -92,10 +92,10 @@ function WhatIfScenarioGuide(){
   </div>
   <details className="ww-whatif-guide-checks">
    <summary>What to check before applying</summary>
-   <ul><li>Visit lengths may be estimated; opening hours and missing route legs remain unverified. Review times or map pins in the scenario, or set flexible visits aside.</li>
-   <li>Fixed reservations, paid or started activities and protected stops are preserved. Estimates are not actual spending; unknown prices are not free.</li>
-   <li>Ready: apply the checked proposal. Needs review: check the missing information or adjust preferences. No suitable alternative: keep the original and try different limits.</li>
-   <li>Use this plan saves the checked change. Keep original writes nothing. Undo last change restores the previous day if it has not since changed. Manual stop removal is independent of route verification.</li></ul>
+   <ul><li>Some visit times are estimates. Check unknown opening hours and missing routes. You can leave a flexible stop for another day.</li>
+   <li>Bookings, paid activities, activities already started and must-keep stops stay protected. Unknown prices are not free.</li>
+   <li>Ready: use the new plan. Needs review: check the details or change your choices. No suitable alternative: keep the original or try again.</li>
+   <li>Use this plan saves your changes. Keep original leaves your trip as it was. Undo restores the previous day if you have not changed it again. You can remove a flexible stop even if its new route cannot be checked.</li></ul>
   </details>
  </section>;
 }
@@ -324,16 +324,16 @@ export default function Help(){
  },[stage]);
  return <main className="ww-page ww-quick-start"><div className="ww-shell">
   <header className="ww-home-hero ww-guide-cover" data-cinema-cover><div><span className="ww-kicker">EXPLORE YOUR WAY</span><h1>User Guide</h1><h2>Plan your first trip.</h2>
-   <p>Somewhere new on your mind? Let’s start with the places you’d love to visit and make a trip that feels like yours.</p>
+   <p>Find places, plan your days and keep track of your trip. Start wherever you like.</p>
    <a className="ww-story-jump" href="#guide-travel-story">Browse the illustrated guide <span aria-hidden="true">↓</span></a>
   </div><PublicArtwork className="ww-home-hero-art" src="/guide/user-guide/trip.webp" alt="" aria-hidden="true" loading="eager"/></header>
   <section className="ww-first-trip-guide" aria-labelledby="ww-first-trip-guide-title">
    <h2 id="ww-first-trip-guide-title">How it works</h2>
    <div className="ww-first-trip-actions"><Link to="/attractions">Start with Explore <span aria-hidden="true">→</span></Link><Link to="/trip#trip-starter">Make a trip instead</Link><Link to="/trip/pip/preview">Open the Melbourne example</Link></div>
    <ol>
-    <li><span aria-hidden="true">01</span><div><h3>Save places</h3><p>Found somewhere you’d love to go? Choose Save in Explore to keep it for later, or Add to trip when you know which day.</p></div></li>
-    <li><span aria-hidden="true">02</span><div><h3>Plan each day</h3><p>Pick a city and a date. Add a few places you’re excited about, or ask Pip for ideas if you need a little inspiration.</p></div></li>
-    <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Keep your daily map handy, and jot down what you spend along the way.</p></div></li>
+    <li><span aria-hidden="true">01</span><div><h3>Save places</h3><p>Save a place in Explore, or add it to a day in your trip.</p></div></li>
+    <li><span aria-hidden="true">02</span><div><h3>Plan each day</h3><p>Choose your city and dates. Add places yourself or ask Pip for ideas.</p></div></li>
+    <li><span aria-hidden="true">03</span><div><h3>Track your trip</h3><p>Check your daily map and record what you spend.</p></div></li>
    </ol>
   </section>
   <section className="ww-journey" aria-label="Interactive tool trail">
@@ -348,7 +348,7 @@ export default function Help(){
     {stage.phase==='dock'&&<div className="ww-dock-entry">
      <GuideVoice label="Interactive tool trail"/>
      <h2>Choose your first tool</h2>
-     <p className="ww-story-intro">Come for a little walk with us, or jump straight to whatever you need. This is an illustrated example, not a real road route.</p>
+     <p className="ww-story-intro">Choose a tool on the map, or skip to the guide. This is an example, not a real route.</p>
      <button className="ww-secondary" type="button" onClick={e=>goTo(0,true,e.detail===0)}>Start the trail</button>
      <button className="ww-guide-skip" type="button" onClick={()=>openToolGuide()}>Skip to the tool guide</button>
     </div>}
@@ -384,8 +384,7 @@ export default function Help(){
    <section className="ww-panel ww-guide-section" data-topic={guide.id} id="guide-panel" aria-labelledby="guide-current">
     <figure><GuideIllustration id={guide.id}/><figcaption>{guide.example}</figcaption></figure>
     <div><h2 id="guide-current">{guide.title}</h2>{guide.id==='what-if'?<details className="ww-whatif-guide-intro"><summary>How it works</summary><ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol></details>:<ol>{guide.steps.map(s=><li key={s}>{s}</li>)}</ol>}
-    {guide.tip&&guide.id!=='what-if'&&<p className="ww-small">{guide.tip}</p>}
-    {tripSyncEnabled&&guide.id==='budget'&&<p className="ww-small">To move your trips to another device, back them up on the first device. On the other device, sign in to the same account and copy the missing trips. This is a manual copy, not automatic sync.</p>}
+    {guide.tip&&<details className="ww-guide-important"><summary>Good to know</summary><p>{guide.tip}</p>{tripSyncEnabled&&guide.id==='budget'&&<p>Back up your trips on the first device. On the other device, sign in to the same account and copy missing trips. This is a manual copy, not automatic sync.</p>}</details>}
     <div className="ww-guide-links"><Link to={guide.to}>{guide.action}</Link>
      {tripSyncEnabled&&guide.id==='budget'&&<Link to="/trip#trip-sync">Backup and copying options</Link>}
      {guide.id==='budget'&&<Link to="/privacy">How travel data is stored</Link>}

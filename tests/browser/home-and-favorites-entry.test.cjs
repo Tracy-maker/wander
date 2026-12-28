@@ -197,7 +197,7 @@ for(const width of [390,1280])test('My Trip is the main home feature and User Gu
  await page.goBack();
  await feature.getByRole('link',{name:'See What If',exact:true}).click();
  await page.getByRole('heading',{name:'Try a different plan without losing the original'}).waitFor();
- const adaptiveGuide=page.getByRole('region',{name:'Adaptive Travel Planning — What If'});
+ const adaptiveGuide=page.getByRole('region',{name:'Choose what you want to change'});
  await adaptiveGuide.waitFor();
  const scenarios=adaptiveGuide.getByRole('group',{name:'Choose a scenario example'});
  const names=['Bad weather','Sleep more','Walk less','Spend less','Less time','Skip a stop'];
@@ -215,7 +215,7 @@ for(const width of [390,1280])test('My Trip is the main home feature and User Gu
  await adaptiveGuide.getByRole('button',{name:'‹ Previous'}).click();
  await adaptiveGuide.getByRole('heading',{name:'Less time',exact:true}).waitFor();
  await adaptiveGuide.getByText('What to check before applying',{exact:true}).click();
- await adaptiveGuide.getByText(/Manual stop removal is independent of route verification/).waitFor();
+ await adaptiveGuide.getByText(/You can remove a flexible stop even if its new route cannot be checked/).waitFor();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),tripKey),null);
  await page.goBack();
  await feature.getByRole('link',{name:'Plan your first trip',exact:true}).click();
