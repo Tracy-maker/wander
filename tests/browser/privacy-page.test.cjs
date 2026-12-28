@@ -31,8 +31,8 @@ test('footer privacy notice explains backup and removal without sign-in',async t
  assert.equal(await page.getByRole('button',{name:'Meet your travel buddy',exact:true}).count(),0);
  await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();
  assert.equal(await footer.locator('a[href$="/issues"]').count(),0);
- await footer.getByRole('link',{name:'Report a security issue',exact:true}).waitFor();
- await footer.getByRole('link',{name:'Data Privacy Notice',exact:true}).click();
+ await footer.getByRole('link',{name:'Security',exact:true}).waitFor();
+ await footer.getByRole('link',{name:'Privacy Policy',exact:true}).click();
  await page.waitForURL('**/privacy');
  await page.getByRole('heading',{name:'Data Privacy Notice',exact:true}).waitFor();
  await page.getByText(/Signing in does not upload your trips or spending/).waitFor();
@@ -141,7 +141,7 @@ for(const width of [390,1280])test('security reporting page provides private no-
  await page.getByRole('heading',{name:'Location and browser permission',exact:true}).waitFor();
  await page.getByText(/may request your location when opened/).waitFor();
  await page.getByRole('button',{name:'Download device copy',exact:true}).waitFor();
- const footer=page.getByRole('contentinfo'),link=footer.getByRole('link',{name:'Report a security issue',exact:true});
+ const footer=page.getByRole('contentinfo'),link=footer.getByRole('link',{name:'Security',exact:true});
  assert.equal(await link.getAttribute('href'),'/security');await link.focus();await page.keyboard.press('Enter');await page.waitForURL('**/security');
  const h1=page.getByRole('heading',{name:'Report a security issue',exact:true});await h1.waitFor();
  await page.waitForFunction(()=>document.activeElement?.textContent==='Report a security issue');

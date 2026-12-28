@@ -44,7 +44,7 @@ const information={
 export default function TravelInformation({topic}:{topic:Topic}){
  const {title,kicker,intro,Content}=information[topic];
  return <main className="ww-page ww-privacy"><div className="ww-privacy-shell">
-  <header className="ww-privacy-intro"><span className="ww-kicker">{kicker}</span><h1>{title}</h1><p>{intro}</p></header>
+  <header className="ww-privacy-intro"><span className="ww-kicker">{kicker}</span><h1>{title}</h1><p>{intro}</p>{topic==='sources'&&<p><Link className="underline" to="/price-transparency">Price Transparency</Link> · How we distinguish estimates, reference rates and actual spending.</p>}</header>
   <div className="ww-privacy-card"><Content/></div>
  </div></main>;
 }

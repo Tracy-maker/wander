@@ -363,11 +363,10 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
   for(const [width,year] of [[390,2026],[1280,2028]]){
    await page.clock.setFixedTime(new Date(year,5,15,12));
    await page.setViewportSize({width,height:840});await page.goto(base);
-   const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Travel tools'}),support=footer.getByRole('navigation',{name:'Help and policies'});
+   const footer=page.getByRole('contentinfo'),nav=footer.getByRole('navigation',{name:'Trust and policies'}),support=footer.getByRole('navigation',{name:'Help and information'});
    await nav.waitFor(); await support.waitFor();
-   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Explore','My Trip']);
-   assert.deepEqual(await support.getByRole('link').allTextContents(),['User Guide','Data Privacy Notice','Report a security issue']);
-   assert.deepEqual(await footer.getByRole('navigation',{name:'Travel information'}).getByRole('link').allTextContents(),['Data Sources','Price Transparency','Terms of Use']);
+   assert.deepEqual(await nav.getByRole('link').allTextContents(),['Privacy Policy','Security','Terms of Use']);
+   assert.deepEqual(await support.getByRole('link').allTextContents(),['User Guide','Data & pricing']);
    const tagline=footer.getByText(width<=640?'Plan trips and track spending.':'Plan your days and keep track of what you spend.',{exact:true});
    await tagline.waitFor();
    assert.equal(await tagline.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length;}),1,'the visible tagline fits one line');
@@ -390,12 +389,12 @@ test('the compact footer keeps essentials and uses one font size on mobile and d
    await page.keyboard.press('Escape');
    await dialog.waitFor({state:'hidden'});
    assert.equal(await opener.evaluate(button=>document.activeElement===button),true);
-   await support.getByRole('link',{name:'Data Privacy Notice',exact:true}).click();
+   await nav.getByRole('link',{name:'Privacy Policy',exact:true}).click();
    await page.waitForURL('**/privacy');
    assert.equal(await version.textContent(),versionText,'the release number is the same on other pages');
    assert.equal(await footer.getByText(/my own travel experiences/).count(),0);
    assert.equal(await footer.getByRole('link',{name:/Feedback on GitHub/i}).count(),0);
-   assert.equal(await footer.getByRole('link',{name:'Report a security issue',exact:true}).getAttribute('href'),'/security');
+   assert.equal(await footer.getByRole('link',{name:'Security',exact:true}).getAttribute('href'),'/security');
    await footer.getByRole('link',{name:/Open-Meteo/}).waitFor();
    await footer.getByRole('link',{name:/OpenStreetMap/}).waitFor();
    const sizes=await footer.locator('strong,p,a').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fontSize));
