@@ -16,6 +16,9 @@ const publicPages:Record<string,[string,string]>={
  '/currency':['Currency','Check exchange rates and compare currencies.'],
  '/privacy':['Data Privacy Notice','See what stays on your device, what you share with travel services, and how to manage your data.'],
  '/security':['Report a security issue','Tell us privately if you notice a security or privacy concern while using WanderWhiz.'],
+ '/data-sources':['Data Sources','Understand travel information providers, coverage, freshness and verification limits.'],
+ '/price-transparency':['Price Transparency','Distinguish budgets, estimates, published prices, actual payments and reference exchange rates.'],
+ '/terms':['Terms of Use','Read the draft terms of use for WanderWhiz, pending owner and legal review.'],
  '/help':['User Guide','Learn how to explore places, build an itinerary and log expenses.'],
 };
 export default function TravelPageMetadata(){

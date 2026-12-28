@@ -36,29 +36,28 @@ export default function Footer(){
      <strong><span aria-hidden="true">✦ </span>WanderWhiz</strong>
      <p className="ww-footer-tagline"><span className="ww-footer-tagline-long">Plan your days and keep track of what you spend.</span><span className="ww-footer-tagline-short">Plan trips and track spending.</span></p>
     </div>
-    <nav aria-label="Travel tools">
-     <strong aria-hidden="true">Travel tools</strong>
-     <Link to="/attractions">Explore</Link>
-     <Link to="/trip">My Trip</Link>
-    </nav>
-    <nav aria-label="Help and policies">
-     <strong aria-hidden="true">Help &amp; policies</strong>
+    <nav aria-label="Help and information">
+     <strong aria-hidden="true">Help &amp; information</strong>
      <Link to="/help">User Guide</Link>
      <button ref={opener} type="button" className="ww-site-footer-about" aria-haspopup="dialog" aria-controls="ww-about-dialog" onClick={openAbout}>About WanderWhiz</button>
-     <Link to="/privacy">Data Privacy Notice</Link>
-     <Link to="/security">Report a security issue</Link>
+     <Link to="/data-sources">Data &amp; pricing</Link>
+    </nav>
+    <nav aria-label="Trust and policies">
+     <strong aria-hidden="true">Trust &amp; policies</strong>
+     <Link to="/privacy">Privacy Policy</Link>
+     <Link to="/security">Security</Link>
+     <Link to="/terms">Terms of Use</Link>
     </nav>
    </div>
    <div className="ww-site-footer-meta">
     <p>© {new Date().getFullYear()} WanderWhiz. All rights reserved.</p>
     <div className="ww-site-footer-credits">
-     <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather: Open-Meteo</a>
-     <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">Location data: GeoNames</a>
+     <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" aria-label="Weather: Open-Meteo">Open-Meteo</a>
+     <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" aria-label="Location data: GeoNames">GeoNames</a>
      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
     </div>
     <span className="ww-site-footer-version">{releaseLabel}</span>
    </div>
-   <div className="mt-2"><p><small>Free data sources may have gaps. If results don’t load, try again later.</small></p></div>
   </div>
  </footer>
  <dialog ref={dialog} id="ww-about-dialog" className="ww-about-dialog" aria-labelledby="ww-about-title" onClose={onAboutClose}

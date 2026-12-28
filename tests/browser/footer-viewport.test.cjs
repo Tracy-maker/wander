@@ -32,7 +32,9 @@ for(const [label,engine,width,height,mobile,path] of cases){
   // Wait for its real content before scrolling against the document height.
   if(path==='/help')await page.getByRole('heading',{name:'Plan your first trip.',exact:true}).waitFor();
   const footer=page.getByRole('contentinfo');
-  await footer.getByRole('link',{name:'Explore',exact:true}).waitFor();
+  await footer.getByRole('link',{name:'Data & pricing',exact:true}).waitFor();
+  await footer.getByRole('link',{name:'Privacy Policy',exact:true}).waitFor();
+  assert.equal(await footer.getByRole('link',{name:'Explore',exact:true}).count(),0,'Explore remains in the primary navigation, not duplicated in the footer');
   await page.getByRole('button',{name:'Ask Pip',exact:true}).waitFor();
   if(path==='/help')await page.getByRole('button',{name:'Ask Pip about this tool',exact:true}).waitFor();
   await page.evaluate(()=>window.scrollTo(0,document.scrollingElement.scrollHeight));
@@ -69,5 +71,13 @@ for(const [label,engine,width,height,mobile,path] of cases){
   await dialog.getByRole('button',{name:'Close About WanderWhiz'}).click();
   await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(()=>document.activeElement?.textContent==='About WanderWhiz');
+  // Removing duplicate footer shortcuts must not remove the actual navigation.
+  const menu=page.getByRole('button',{name:'Open navigation',exact:true});
+  if(await menu.isVisible())await menu.click();
+  const nav=page.getByRole('navigation',{name:'Main navigation'});
+  for(const [name,href] of [['Explore','/attractions'],['My trip','/trip']]){
+   const link=nav.getByRole('link',{name,exact:true});await link.waitFor();
+   assert.equal(await link.getAttribute('href'),href);
+  }
  });
 }
