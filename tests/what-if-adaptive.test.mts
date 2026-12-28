@@ -129,3 +129,27 @@ test('defer only flexible future incomplete visits, never paid/booked/must-do or
  assert.deepEqual(untimedFlexibleVisits(p,life,active).map(i=>i.id),['optional shops']);
  assert.equal(Object.hasOwn(provisionalVisitTimes(p,life,active),'optional park'),false);
 });
+
+import {reviewManualSkip} from '../src/utils/whatIfReview.ts';
+test('manual skip has independent snapshot proof; never changes retained activities, booking, or other days',()=>{
+ const p=base(),c=ctx(p);p.days[0].items[1].time='';p.transport='Drive';
+ const original=structuredClone(p);const review=reviewManualSkip(p,life,c,'favorite gallery');
+ assert.equal(review.status,'ready');if(review.status!=='ready')return;
+ assert.equal(review.manualOnly,true);assert.equal(review.before,null);assert.equal(review.after,null);assert.equal(review.block,null);
+ assert.deepEqual(review.suggested,p.days[0].items.filter(i=>i.id!=='favorite gallery'));
+ assert.equal(confirmScenario(p,life,c,review,false,false),null);
+ assert.equal(confirmScenario(p,life,{...c,lockedIds:['favorite gallery']},review,true,false),null);
+ assert.equal(confirmScenario({...p,budget:10},life,c,review,true,false),null);
+ const changed=confirmScenario(p,life,c,review,true,false);assert.ok(changed);
+ assert.deepEqual(changed.days[1],p.days[1]);assert.deepEqual(undoScenario({...p,days:changed.days},life,c,changed.token)?.days,p.days);
+ assert.deepEqual(p,original);
+ assert.equal(reviewManualSkip(p,life,c,'reservation').status,'unavailable');
+ assert.equal(reviewManualSkip(p,life,{...c,localToday:'2027-01-01',localMinute:540},'favorite gallery').status,'unavailable');
+});
+test('partial routes retain verified paths and cannot authorize an optimized plan',async()=>{
+ const p=base(),c=ctx(p);const next=p.days[0].items.filter(i=>i.id!=='optional shops');
+ const r=await reviewScenario(p,life,c,{status:'ready',items:next,summary:'Possible plan'},async q=>q.origin[0]===-31.960?route(q,signal):null,signal);
+ assert.equal(r.status,'ready');if(r.status!=='ready')return;
+ assert.ok(r.partialRoute?.after.paths?.length);assert.ok(r.block);assert.equal(r.after,null);
+ assert.equal(confirmScenario(p,life,c,r,true,true),null);
+});

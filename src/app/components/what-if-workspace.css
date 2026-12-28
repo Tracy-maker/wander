@@ -117,3 +117,19 @@
  .ww-parallel-switch button[aria-pressed=true]{background:var(--ww-dark);color:white}
  .ww-parallel-pair>[data-active=false]{display:none}
 }
+
+/* Small contextual guidance, not a new navigation or tutorial. */
+.ww-what-if>.ww-what-if-head{align-items:center;justify-content:space-between}
+.ww-what-if-how{margin-inline-start:auto;min-height:44px}
+.ww-what-if-help{padding:.65rem .85rem;border-inline-start:3px solid var(--ww-teal);background:#f0f6ef}
+.ww-what-if-help ol{margin:.15rem 0 .45rem;padding-inline-start:1.2rem;display:grid;gap:.3rem;font-size:.9rem}
+.ww-what-if-choice small{grid-column:2;font-size:.75rem;line-height:1.25;font-weight:400;color:inherit;opacity:.9}
+.ww-what-if-choice{grid-template-rows:auto auto;row-gap:.28rem;min-height:4.1rem;align-content:start}
+.ww-what-if-choice>svg{align-self:center;grid-row:1}
+.ww-what-if-result-head{display:flex;align-items:center;justify-content:space-between;gap:.4rem .75rem;flex-wrap:wrap}
+.ww-what-if-result-head h4{margin:0;color:var(--ww-teal)}
+.ww-what-if-state{display:inline-block;border-radius:1rem;background:#eeeae0;color:var(--ww-dark);padding:.2rem .6rem;font-size:.78rem;font-weight:650}
+.ww-what-if-state[data-state="Ready"]{background:#dcece2;color:#184f44}
+.ww-what-if-state[data-state="Needs review"]{background:#f7ebcf;color:#6e4e17}
+.ww-what-if-manual{display:grid;gap:.5rem}
+@media(max-width:620px){.ww-what-if-scenarios{grid-template-columns:repeat(2,minmax(0,1fr))}.ww-what-if-choice small{font-size:.75rem}.ww-what-if-choice{padding:.6rem;min-height:4.5rem}}

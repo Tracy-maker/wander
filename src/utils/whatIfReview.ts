@@ -2,6 +2,7 @@ import {isUnpinnedMealSlot,itinerarySlot,minutesOutsideMeals} from './whatIfMeal
 import {coordinate} from './mapData.mjs';
 import {whatIfDay,whatIfStopStarted,whatIfTransitionOpen,protectedWhatIfDay} from './whatIfDay.ts';
 import {stopChangeProtection} from './whatIfStops.ts';
+import type {Expense} from './tripPlan.mjs';
 import type {EditableActivity,SavedItinerary} from './pipItinerary.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
 import type {TripLifecycle} from './tripLifecycle.ts';
@@ -13,10 +14,10 @@ import {stayRouteRows,stayIncomplete,stayStamp} from './whatIfStayEvidence.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number}|{status:'unavailable';reason:string};
-type CheckedCoverage={legs:number;verified:number;metres:number;seconds:number};
+type CheckedCoverage={legs:number;verified:number;metres:number;seconds:number;paths?:WalkMetric['paths'];sources:WalkMetric['sources']};
 export type ReadyReview={
  status:'ready'; proposal:Extract<ScenarioProposal,{status:'ready'}>; original:EditableActivity[]; suggested:EditableActivity[];
- before:WalkMetric|null;after:WalkMetric|null;block:string|null;hoursNeeded:boolean;
+ before:WalkMetric|null;after:WalkMetric|null;block:string|null;hoursNeeded:boolean;manualOnly?:true;
  routeItems:{before:EditableActivity[];after:EditableActivity[]};partialRoute?:{before:CheckedCoverage;after:CheckedCoverage};remainingOnly:boolean;mealDetourUnverified?:boolean; accommodation?:{start?:string;return?:string;beforeDeparture?:number;afterDeparture?:number;beforeReturn?:number;afterReturn?:number;checkinAt?:number};
 };
 export type ScenarioReview=ReadyReview|Extract<ScenarioProposal,{status:'unavailable'}>;
@@ -31,6 +32,26 @@ const unavailable=(reason:string):ScenarioReview=>({status:'unavailable',reason}
 const changedOnlyInTime=(a:EditableActivity,b:EditableActivity)=>JSON.stringify({...a,time:b.time})===JSON.stringify(b);
 const exactTime=itinerarySlot;
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+
+/** Authorize exactly one traveler-selected flexible removal, independently of
+ * route optimization. No caller-supplied itinerary is accepted; every retained
+ * object and its time/order are copied from the saved snapshot. The same fresh
+ * scope, ledger, lifecycle and Undo checks apply. No provider lookup is made. */
+export function reviewManualSkip(plan:SavedItinerary,life:Scope,c:SimulationContext,id:string,expenses:readonly Expense[]=[]):ScenarioReview{
+ const selected=whatIfDay(plan,life,c);if(!selected)return unavailable(protectedWhatIfDay);
+ const {date,day}=selected,original=day.items;
+ const ids=plan.days.flatMap(d=>d.items.map(item=>item.id));
+ if(!id||new Set(ids).size!==ids.length||new Set(plan.days.map(d=>d.id)).size!==plan.days.length)return unavailable('The saved day could not be identified safely.');
+ const item=original.find(stop=>stop.id===id);
+ if(!item||!c.movableIds.includes(id)||stopChangeProtection(item,life,c,plan,date,expenses))return unavailable('That stop is fixed, booked, paid or already started. Choose another stop.');
+ const next=structuredClone(original.filter(stop=>stop.id!==id));
+ if(!whatIfTransitionOpen(plan,life,c,original,next))return unavailable('This change touches a stop that has already started.');
+ const proposal:Extract<ScenarioProposal,{status:'ready'}>={status:'ready',items:next,summary:'Remove '+item.title+' only.',details:['Other activities keep their exact times and order. Route and timing optimization are not verified by this manual change.']};
+ const review:ReadyReview={status:'ready',proposal,original:structuredClone(original),suggested:next,before:null,after:null,block:null,hoursNeeded:false,manualOnly:true,routeItems:{before:[],after:[]},remainingOnly:date===c.localToday};
+ session.set(review,{before:fingerprint(plan),scope:scope(life,c),dayId:c.dayId,items:JSON.stringify(next),validUntil:Date.now()+5*60_000,allowed:true,hoursNeeded:false});
+ return review;
+}
+
 
 export async function reviewScenario(plan:SavedItinerary,life:Scope,c:SimulationContext,proposal:ScenarioProposal,lookup:WalkLookup,signal:AbortSignal):Promise<ScenarioReview>{
  if(proposal.status!=='ready')return proposal;
@@ -135,7 +156,7 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
  const coverage=(qs:ReturnType<typeof queries>):CheckedCoverage=>{
   const results=qs.map(q=>q?(equal(q.origin,q.destination)&&q.hotelEdge?{metres:0,seconds:0,source:'co-located'}:legs.get(key(q))):null)
    .filter((leg):leg is NonNullable<typeof leg>=>!!leg&&Number.isFinite(leg.metres)&&leg.metres>=0&&Number.isFinite(leg.seconds)&&leg.seconds>=0&&(leg.source==='co-located'||leg.metres>0&&leg.seconds>0));
-  return {legs:qs.length,verified:results.length,metres:results.reduce((n,leg)=>n+leg.metres,0),seconds:results.reduce((n,leg)=>n+leg.seconds,0)};
+  return {legs:qs.length,verified:results.length,metres:results.reduce((n,leg)=>n+leg.metres,0),seconds:results.reduce((n,leg)=>n+leg.seconds,0),paths:results.flatMap(leg=>'paths' in leg?leg.paths??[]:[]),sources:[...new Set(results.map(leg=>leg.source))]};
  };
  const beforeCoverage=coverage(originalQueries),afterCoverage=coverage(nextQueries);
  const partialRoute=(!before&&beforeCoverage.verified||!after&&afterCoverage.verified)?{before:beforeCoverage,after:afterCoverage}:undefined;

@@ -247,6 +247,7 @@ export async function proposeWalkGoal(plan:SavedItinerary,life:Life,c:Simulation
   checked.set(key,work);return work;
  };
  let best:Awaited<ReturnType<typeof reviewScenario>>|undefined;
+ let partial:Extract<Awaited<ReturnType<typeof reviewScenario>>,{status:'ready'}>|undefined;
  let bestGain=0,bestSeconds=0,bestPreferred=Infinity,bestRemoved=Infinity;
  const subsets=ranked.slice(0,3).map(i=>[i]);
  if(ranked.length>=2)subsets.push(ranked.slice(0,2));
@@ -257,6 +258,7 @@ export async function proposeWalkGoal(plan:SavedItinerary,life:Life,c:Simulation
   const proposal={status:'ready',items,summary:'Walk less by saving '+removed.map(i=>i.title).join(', ')+' for later.',
    details:['Walking mode stays unchanged. Known route connections and saved time windows are checked.','Deferred stops can be rescheduled; no new destinations or transport charges are added.']} as const;
   const review=await reviewScenario(plan,life,c,{...proposal,details:[...proposal.details]},bounded,signal);
+  if(review.status==='ready'&&review.partialRoute&&(review.partialRoute.before.verified||review.partialRoute.after.verified)&&!partial)partial=review;
   if(review.status!=='ready'||review.block||!review.before||!review.after||!review.after.fits)continue;
   const gain=review.before.metres-review.after.metres,seconds=review.before.seconds-review.after.seconds;
   if(gain<=0||goalMinutes!==undefined&&seconds<=0)continue;
@@ -270,7 +272,10 @@ export async function proposeWalkGoal(plan:SavedItinerary,life:Life,c:Simulation
    best=review;bestGain=gain;bestSeconds=seconds;bestPreferred=fav;bestRemoved=removed.length;
   }
  }
- if(best?.status!=='ready')return no('No safely shortened walking option was verified within the comparison limit. Keep your original or review map pins.');
+ if(best?.status!=='ready'){
+  if(partial)return {...partial.proposal,summary:'Possible walking alternative · some connections need review.',previewOnly:'The walking reduction is not verified. Check the remaining connections before applying.',details:['Some route connections are available; we cannot claim whole-day savings.',...(partial.proposal.details??[])]};
+  return no('No safely shortened walking option was verified within the comparison limit. Try another goal or review map pins.');
+ }
  // Return the exact checked proposal with its valid review proof intact. The
  // result's summary is presentation only; save still verifies the fresh trip.
  const met=goalMinutes!==undefined?bestSeconds>=goalMinutes*60:bestGain>=goalMetres;

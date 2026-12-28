@@ -24,6 +24,10 @@ export function ScenarioComparison({review,city,kind,currency}:{review:ReadyRevi
  const shifted=review.suggested.filter(item=>review.original.some(before=>before.id===item.id&&before.time!==item.time));
  const spend=kind==='spend'?(review.proposal as typeof review.proposal & {budget?:{original:number;suggested:number;savings:number;tripBudget:number|null}}).budget:undefined;
  const mapped=groups[map==='Suggested'?1:0];
+ const mappedCoverage=map==='Suggested'?review.partialRoute?.after:review.partialRoute?.before;
+ const mappedPaths=mapped.metric?.paths?.length?mapped.metric.paths:mappedCoverage?.paths;
+ const shiftedNames=shifted.map(item=>item.title);
+ const kept=review.suggested.filter(item=>review.original.some(old=>old.id===item.id&&old.time===item.time));
  const shiftedStart=(items:EditableActivity[])=>dayTimeSlot(items.filter(item=>!isUnpinnedMealSlot(item))[0]?.time??'')?.from;
  return <>
   <div className="ww-walk-metrics">{groups.map(({name,items,metric},i)=><section key={name} className="ww-walk-card" data-proposed={i===1}>
@@ -34,22 +38,24 @@ export function ScenarioComparison({review,city,kind,currency}:{review:ReadyRevi
     {review.accommodation?.return&&<div><dt>Hotel return (estimated)</dt><dd>{(i?review.accommodation.afterReturn:review.accommodation.beforeReturn)!==undefined?hotelClock((i?review.accommodation.afterReturn:review.accommodation.beforeReturn)!):'Not verified'}</dd></div>}
     {(kind==='time'||kind==='sleep'||kind==='skip')&&<div><dt>Finish</dt><dd>{lastEnd(items)!==undefined?clockLabel(lastEnd(items)!):'Not set'}</dd></div>}
     {kind==='spend'&&spend&&<div><dt>Estimated stop cost</dt><dd>{amountLabel(i?spend.suggested:spend.original,currency)}</dd></div>}
-    {(kind==='walk'||kind==='skip'||kind==='rain'||review.accommodation)&&<div><dt>{review.remainingOnly?'Remaining walk':review.accommodation?'Walk with hotel endpoints':'Walk between stops'}</dt><dd>{metric?km(metric.metres)+' · '+min(metric.seconds):'Not verified'}</dd></div>}
-    {kind!=='spend'&&<div><dt>Stops</dt><dd>{items.length}</dd></div>}
+    {(kind!=='spend'||review.accommodation)&&<div><dt>{review.remainingOnly?'Remaining walk':review.accommodation?'Walk with hotel endpoints':'Walk between stops'}</dt><dd>{metric?km(metric.metres)+' · '+min(metric.seconds):'Not verified'}</dd></div>}
+    {kind!=='spend'&&<><div><dt>Stops</dt><dd>{items.length}</dd></div><div><dt>Saved cost estimates</dt><dd>{savedEstimateLabel(items,currency)}</dd></div></>}
    </dl>
 
   </section>)}</div>
-  {review.partialRoute&&<p className="ww-small">Partial route only: {review.partialRoute.before.verified}/{review.partialRoute.before.legs} original and {review.partialRoute.after.verified}/{review.partialRoute.after.legs} suggested connections verified. These are not whole-day walking totals.</p>}
+  {review.partialRoute&&<p className="ww-small">Partial route only: {review.partialRoute.before.verified}/{review.partialRoute.before.legs} original and {review.partialRoute.after.verified}/{review.partialRoute.after.legs} suggested connections verified. These are not whole-day walking totals. {review.partialRoute.before.verified>0&&<>Original checked legs: {km(review.partialRoute.before.metres)} · {min(review.partialRoute.before.seconds)}. </>}{review.partialRoute.after.verified>0&&<>Suggested checked legs: {km(review.partialRoute.after.metres)} · {min(review.partialRoute.after.seconds)}.</>}</p>}
   {review.accommodation&&<p className="ww-small">{[review.accommodation.start,review.accommodation.return].filter(Boolean).join(' · ')}. Accommodation locations are unchanged. Times are walking estimates{review.accommodation.checkinAt!==undefined?' · Check-in from '+hotelClock(review.accommodation.checkinAt):''}.</p>}
-  {usesGeoapify(review.before,review.after)&&<GeoapifyAttribution/>}
-  {!!added.length&&<p><strong>Suggested indoor stop:</strong> {added.map(item=>item.title).join(', ')}.</p>}
+  {(usesGeoapify(review.before,review.after)||review.partialRoute?.before.sources.includes('geoapify')||review.partialRoute?.after.sources.includes('geoapify'))&&<GeoapifyAttribution/>}
+  {!!added.length&&<p><strong>Replacement:</strong> {added.map(item=>item.title).join(', ')}.</p>}
+  {!!shiftedNames.length&&<p><strong>Adjusted:</strong> {shiftedNames.join(', ')}.</p>}
+  {!!kept.length&&kind!=='rain'&&<p><strong>Kept:</strong> {kept.map(item=>item.title).join(', ')}.</p>}
   {kind!=='spend'&&!!removed.length&&<p><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
   {spend&&<p className="ww-small">Only checked optional stop costs are priced here. Other costs are not estimated; your trip budget and actual spending stay unchanged.</p>}
   {kind==='walk'&&review.before&&review.after&&review.before.metres>review.after.metres&&<p className="ww-walk-gain"><strong>{km(review.before.metres-review.after.metres)} less walking</strong> · {review.before.seconds>=review.after.seconds?Math.ceil((review.before.seconds-review.after.seconds)/60)+' min less walking':Math.ceil((review.after.seconds-review.before.seconds)/60)+' min more walking'} on checked legs.</p>}
   {kind==='skip'&&<p className="ww-small">Saved activity estimates: {savedEstimateLabel(review.original,currency)} → {savedEstimateLabel(review.suggested,currency)}. Recorded spending is unchanged.</p>}
-  {(review.before?.paths?.length||review.after?.paths?.length)?<details className="ww-walk-detail" onToggle={event=>setShowMap(event.currentTarget.open)}><summary>Compare on map</summary>
+  {(review.before?.paths?.length||review.after?.paths?.length||review.partialRoute?.before.paths?.length||review.partialRoute?.after.paths?.length)?<details className="ww-walk-detail" onToggle={event=>setShowMap(event.currentTarget.open)}><summary>Compare on map</summary>
    {showMap&&<section className="ww-walk-map" aria-label="Compare routes on the map"><div className="ww-what-if-actions ww-walk-map-switch" role="group" aria-label="Map plan">{groups.map(({name})=><ActionButton key={name} aria-pressed={map===name} onClick={()=>setMap(name)}>{name}</ActionButton>)}</div>
-   {mapped.metric?.paths?.length?<VerifiedWalkMap key={map} items={map==='Suggested'?review.routeItems.after:review.routeItems.before} metric={mapped.metric} city={city}/>:<p>There’s no verified route to show for this plan.</p>}</section>}
+   {mappedPaths?.length?<><VerifiedWalkMap key={map} items={map==='Suggested'?review.routeItems.after:review.routeItems.before} metric={{paths:mappedPaths}} city={city} partial={!mapped.metric}/>{!mapped.metric&&<p>Verified connections only; unverified gaps are left blank.</p>}</>:<p>There’s no verified route to show for this plan.</p>}</section>}
   </details>:null}
   <details className="ww-walk-detail"><summary>Schedule and calculation details</summary>
    {kind==='rain'&&rainReplacementSources(review.proposal).map(({title,url})=><p key={url}><a href={url} target="_blank" rel="noreferrer">{title}</a></p>)}
@@ -89,7 +95,7 @@ export function WalkCard({title,metric,items,currency,fixed,original,proposed=fa
  </section>;
 }
 
-function VerifiedWalkMap({items,metric,city}:{items:EditableActivity[];metric:WalkMetric;city:string}){
+function VerifiedWalkMap({items,metric,city,partial=false}:{items:EditableActivity[];metric:Pick<WalkMetric,'paths'>;city:string;partial?:boolean}){
  const [selected,setSelected]=useState<string|null>(null);
  const routeStops=useMemo(()=>items.filter(item=>!isUnpinnedMealSlot(item)),[items]);
  const stops=useMemo(()=>routeStops.flatMap((item,index)=>{
@@ -97,7 +103,7 @@ function VerifiedWalkMap({items,metric,city}:{items:EditableActivity[];metric:Wa
   return point?[{id:item.id,index,title:item.title,point:[point.lat,point.lng] as [number,number]}]:[];
  }),[routeStops]);
  const paths=useMemo(()=>metric.paths?.map(line=>({mode:'WALK',points:line.map(([lat,lng])=>[lat,lng] as [number,number])})),[metric.paths]);
- if(!paths?.length||stops.length!==routeStops.length||!stops[0])return <p>Route shape not available.</p>;
+ if(!paths?.length||!partial&&stops.length!==routeStops.length||!stops[0])return <p>Route shape not available.</p>;
  return <ItineraryMapCanvas
   comparisonPaths={paths} totalStops={stops.length} cityName={city} center={stops[0].point} stops={stops}
   selected={selected} onSelect={setSelected} view="map"/>;

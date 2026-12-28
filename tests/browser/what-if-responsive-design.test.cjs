@@ -29,7 +29,7 @@ test('What If scenario chooser uses one desktop row and preserves usable control
   assert.ok(layout.cols<6||layout.container>=816,'six-column grid needs room at '+width);
   if(width>=1440)assert.equal(layout.cols,6,'six buttons share a row at '+width);
   if(width<=360)assert.equal(layout.cols,2,'narrow phone keeps two legible columns');
-  if(width>360&&width<620)assert.equal(layout.cols,3,'normal phone fits three accessible scenario controls');
+  if(width>360&&width<620)assert.equal(layout.cols,2,'help text fits readable two-column phone layout');
  }
  const skip=chooser.getByRole('button',{name:'Skip a stop',exact:true});
  await skip.focus();
@@ -38,5 +38,5 @@ test('What If scenario chooser uses one desktop row and preserves usable control
  await back.waitFor();
  await back.focus();
  await page.keyboard.press('Enter');
- assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Skip a stop');
+ assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Skip a stop');
 });

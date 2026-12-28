@@ -38,8 +38,8 @@ import {freshContext,comparisonLookup,readForReview,type Undo,type StaySelection
 import WhatIfParallelJourney from './WhatIfParallelJourney';
 
 const scenarios=[
- ['rain','Bad weather',FiCloudLightning],['sleep','Sleep more',FiMoon],['walk','Walk less',FiMapPin],
- ['spend','Spend less',FiTag],['time','Less time',FiClock],['skip','Skip a stop',FiXCircle],
+ ['rain','Bad weather',FiCloudLightning,'Find weather-friendly options.'],['sleep','Sleep more',FiMoon,'Start later, keep your finish.'],['walk','Walk less',FiMapPin,'Reduce walking distance.'],
+ ['spend','Spend less',FiTag,'Find optional costs to avoid.'],['time','Less time',FiClock,'Finish earlier.'],['skip','Skip a stop',FiXCircle,'Remove a visit or replan.'],
 ] as const;
 type ScenarioId=(typeof scenarios)[number][0];
 type WalkReview=Extract<WalkLessResult,{status:'ready'}>;
@@ -115,6 +115,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   moveRequest.current=null;moveScope.current=null;request.abort();setMoving(false);setMoveWarning(null);
  },[dayId,date,visible,accommodationStamp,readCurrentStaySimulation]);
  useEffect(()=>()=>{const request=moveRequest.current;moveRequest.current=null;request?.abort();},[]);
+ const [showHow,setShowHow]=useState(false);
  const [undo,setUndo]=useState<Undo|null>(null),[status,setStatus]=useState(''),[error,setError]=useState('');
  const pendingWalk=useRef<AbortController|null>(null);
  const resultRef=useRef<HTMLDivElement>(null);
@@ -321,8 +322,9 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   <header className="ww-what-if-head">
    <div><h2 ref={workspaceHeading} id="trip-workspace-what-if-heading" data-workspace-heading={visible?true:undefined} tabIndex={-1}>What If?</h2>
     <p className="ww-small">{plan.destination} · <time dateTime={date}>{dateLabel.format(new Date(date+'T12:00:00Z'))}</time></p>
-   </div>
+   </div><ActionButton variant="text" className="ww-what-if-how" aria-expanded={showHow} aria-controls="ww-what-if-how-steps" onClick={()=>setShowHow(v=>!v)}>How it works</ActionButton>
   </header>
+  {showHow&&<section id="ww-what-if-how-steps" className="ww-what-if-help" aria-label="How it works"><ol><li>Choose what you want to change.</li><li>Review your recommended itinerary.</li><li>Apply it or keep your original plan.</li></ol><p className="ww-small">Undo is available after applying. Unverified routes and prices are labelled.</p></section>}
   {sample&&<p className="ww-what-if-note">This sample is read-only. Open one of your trips to try a comparison.</p>}
   {!sample&&stay?.uncertain&&<p className="ww-small" role="status">You can compare your ideas. Confirm the hotel's location or selected endpoint in My Plan before saving a change that needs hotel-route evidence.</p>}
   {!sample&&!stay?.uncertain&&(stay?.start||stay?.return)&&<p className="ww-small">{[stay.start&&'Depart from '+stay.start.name,stay.return&&'Return to '+stay.return.name].filter(Boolean).join(' · ')}. Hotel reservations and payments are unchanged.</p>}
@@ -341,8 +343,8 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    </label>}
    <p className="ww-small">Choose a scenario to compare. Your original stays unchanged until you apply a checked plan.</p>
    <div className="ww-what-if-scenarios">
-    {scenarios.map(([value,title,Icon])=><button ref={node=>{choices.current[value]=node;}} key={value} type="button" aria-pressed={scenario===value} onClick={()=>choose(value)} className="ww-what-if-choice">
-     <Icon aria-hidden="true"/><strong>{title}</strong>
+    {scenarios.map(([value,title,Icon,description])=><button ref={node=>{choices.current[value]=node;}} key={value} type="button" aria-label={title} aria-describedby={"ww-what-if-desc-"+value} aria-pressed={scenario===value} onClick={()=>choose(value)} className="ww-what-if-choice">
+     <Icon aria-hidden="true"/><strong>{title}</strong><small id={"ww-what-if-desc-"+value}>{description}</small>
     </button>)}
    </div>
   </section>}
@@ -414,7 +416,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   {walkDailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
   {walking&&<p role="status">Checking walking routes…</p>}
   {visible&&!walkGoalMode&&walkResult&&<div className="ww-what-if-comparison" ref={resultRef} tabIndex={-1} role="region" aria-label="Walking comparison">
-   <h4>{pipSuggestion}</h4>
+   <header className="ww-what-if-result-head"><h4>{pipSuggestion}</h4><span className="ww-what-if-state" data-state={walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}>{walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}</span></header>
    {walkResult.status==='ready'&&comparison&&<WalkComparison review={walkResult} items={comparison.items} city={plan.destination} currency={plan.currency} fixed={comparison.fixed}
     draftPreview={Object.keys(draft).length>0||!!comparison.estimated} stay={stay} onApply={()=>apply(walkResult)} onKeep={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}/>}
    {walkResult.status==='unavailable'&&<><h3>Keep the current walk for now</h3><p>{walkResult.reason==='select-stops'||walkResult.reason==='accommodation'?walkUnavailable[walkResult.reason]:'I couldn’t verify a shorter walk without risking your plans.'} Your plan is unchanged.</p>
