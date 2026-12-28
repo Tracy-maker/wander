@@ -496,6 +496,7 @@ test('User Guide explains the current trip workflow and local data without promi
  const panel=page.locator('#guide-panel');
  await nav.getByRole('button',{name:'My Trip',exact:true}).click();
  await panel.getByText(/Free activities only/).waitFor();
+ await panel.getByText('Good to know',{exact:true}).click();
  await panel.getByText(/Signing in alone does not move or update a trip/).waitFor();
  assert.equal(await panel.getByRole('link',{name:'How travel data is stored',exact:true}).getAttribute('href'),'/privacy');
  await nav.getByRole('button',{name:'Pip',exact:true}).click();
