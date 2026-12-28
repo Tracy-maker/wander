@@ -1046,3 +1046,5 @@ Owner requested a travel-product-specific review of Privacy Policy, Security, Da
 - 29 Dec · Owner clarified that every User Guide topic should use simple, human language: one clear use case, three short actions, and an optional Good to know disclosure. Simplify all eight existing tool topics and shared What If scenario instructions; retain safety/unknown-data caveats, actual button names, source information and data/backup semantics. No new capabilities or routing changes.
 
 - 29 Dec · CI caught a small stylesheet budget overrun. Reused existing guide controls and kept the stylesheet identical to Main; only scoped layout properties in the lazily loaded Help component. Original size limits retained; local size gate passed (main 221 KiB gzip, styles ≤60 KiB, globe 218 KiB).
+
+- 29 Dec · Exact CI found one legacy Explore guide assertion because category names were omitted. Restored all five visible category names in the short second action, retaining the concise instructions and original budget gate.
