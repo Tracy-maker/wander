@@ -11,8 +11,15 @@ const localCurrency=(label:string)=>currencyForCountry(exactDestinationCity(labe
 
 export function sharedTripStart(storage:ReadStorage,destination:string,date:string){
  if(!destination||!validDate(date))return {cities:[],currencies:[],lastDeparture:''};
+ return sharedTripStartForPlans(inspectSavedItineraries(storage).plans,destination,date);
+}
+/** The editor already receives a validated snapshot from My Trip. Rendering
+ * each keystroke against that snapshot avoids repeated full storage parsing.
+ * Commit/review paths must still use the fresh storage-taking function. */
+export function sharedTripStartForPlans(plans:readonly import('./pipItinerary').SavedItinerary[],destination:string,date:string){
+ if(!destination||!validDate(date))return {cities:[],currencies:[],lastDeparture:''};
  const key=cityIdentity(destination);
- const matches=inspectSavedItineraries(storage).plans.filter(plan=>date>=plan.startDate&&date<=tripDate(plan.startDate,plan.days.length-1)&&cityIdentity(plan.destination)!==key);
+ const matches=plans.filter(plan=>date>=plan.startDate&&date<=tripDate(plan.startDate,plan.days.length-1)&&cityIdentity(plan.destination)!==key);
  const cities=[...new Set(matches.map(plan=>tripCityLabel(plan.destination)||plan.destination))];
  const currencies=[...new Set([...cities,destination].flatMap(label=>{const code=localCurrency(label);return code?[code]:[];}))];
  const lastDeparture=matches.reduce((last,plan)=>{const end=tripDate(plan.startDate,plan.days.length-1);return end>last?end:last;},'');
@@ -59,6 +66,10 @@ export function reviewedTripOverlapKey(storage:ReadStorage,current:TripRange){
 
 export function mayTransferFromSavedTrip(storage:ReadStorage,destination:string,date:string){
  if(!destination||!validDate(date))return false;
- const matches=tripDateOverlaps({destination,startDate:date,days:[{id:'arrival',day:1,items:[]}]},inspectSavedItineraries(storage).plans);
+ return mayTransferFromTripPlans(inspectSavedItineraries(storage).plans,destination,date);
+}
+export function mayTransferFromTripPlans(plans:readonly import('./pipItinerary').SavedItinerary[],destination:string,date:string){
+ if(!destination||!validDate(date))return false;
+ const matches=tripDateOverlaps({destination,startDate:date,days:[{id:'arrival',day:1,items:[]}]},plans);
  return matches.length>0&&matches.every(({plan})=>tripDate(plan.startDate,plan.days.length-1)===date);
 }

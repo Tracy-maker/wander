@@ -98,7 +98,7 @@ test('target-only comparison uses the smallest recorded optional cost that meets
  }
  const shortfall=proposeSpendLess(choices,life,context,50,{expenses:[]});
  assert.equal(shortfall.status,'ready');
- if(shortfall.status==='ready')assert.equal(shortfall.budget.savings,35);
+ if(shortfall.status==='ready'){assert.equal(shortfall.budget.savings,57.5);assert.equal(shortfall.budget.original,57.5);assert.equal(shortfall.budget.suggested,0);assert.equal(shortfall.affected.length,2);}
  assert.equal(proposeSpendLess({...choices,currency:'JPY'},life,context,20,{expenses:[]}).status,'unavailable');
  assert.equal(proposeSpendLess({...choices,days:[{...choices.days[0],items:[known,lookout]},choices.days[1]]},life,context,20,{expenses:[ledger('Garden Museum admission','Other')]}).status,'unavailable');
  assert.equal(JSON.stringify(choices),original);

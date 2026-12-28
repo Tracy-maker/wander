@@ -4,12 +4,22 @@ import {COUNTRY_CODES,currencyForCountry} from './tripCurrency.mjs';
 const regionNames=['en','zh'].map(language=>new Intl.DisplayNames([language],{type:'region'}));
 export const normalizedCityText=(value:unknown)=>String(value??'').normalize('NFKD').replace(/\p{M}/gu,'').trim().toLowerCase().replace(/\s+/g,' ');
 
+// Build the bounded catalogue once, retaining the previous first match in
+// country order. Rendering a typed city must not perform hundreds of native
+// Intl lookups for each of the several country checks per keystroke.
+const countryNamesByText=new Map<string,string>();
+for(const code of COUNTRY_CODES){
+ for(const label of [code,...regionNames.map(names=>names.of(code))]){
+  const key=normalizedCityText(label);
+  if(key&&!countryNamesByText.has(key))countryNamesByText.set(key,code);
+ }
+}
 export function countryCodeForName(value:unknown){
  const name=normalizedCityText(value);
  if(['turkey','turkiye','土耳其'].includes(name))return 'TR';
  if(name==='usa'||name==='united states of america')return 'US';
  if(name==='uk'||name==='great britain')return 'GB';
- return COUNTRY_CODES.find(c=>normalizedCityText(c)===name||regionNames.some(n=>normalizedCityText(n.of(c))===name))||null;
+ return countryNamesByText.get(name)||null;
 }
 export function cityQueryParts(query:string){
  const [name,...qualifiers]=query.replace(/，/g,',').split(',').map(s=>s.trim()).filter(Boolean);

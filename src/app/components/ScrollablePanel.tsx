@@ -41,14 +41,18 @@ export default function ScrollablePanel({label,initialItems,mobileItems,resetKey
    window.cancelAnimationFrame(frame);
    frame=window.requestAnimationFrame(measure);
   };
-  const resize=new ResizeObserver(schedule);
-  resize.observe(view);resize.observe(node);
-  node.querySelectorAll('[data-scroll-item]').forEach(item=>resize.observe(item));
-  const changes=new MutationObserver(schedule);
-  changes.observe(node,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open']});
-  media.addEventListener('change',schedule);
+  // Small city lists also run inside mobile/in-app WebKit. Missing observer
+  // APIs may reduce auto-resizing, but never throw out the whole form.
+  const resize=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;
+  resize?.observe(view);resize?.observe(node);
+  node.querySelectorAll('[data-scroll-item]').forEach(item=>resize?.observe(item));
+  const changes=typeof MutationObserver==='function'?new MutationObserver(schedule):null;
+  changes?.observe(node,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open']});
+  if(typeof media.addEventListener==='function')media.addEventListener('change',schedule);
+  else media.addListener?.(schedule);
+  if(!resize)window.addEventListener('resize',schedule);
   if(compactOnMobile||mobileOnly)measure();else schedule();
-  return()=>{window.cancelAnimationFrame(frame);resize.disconnect();changes.disconnect();media.removeEventListener('change',schedule);};
+  return()=>{window.cancelAnimationFrame(frame);resize?.disconnect();changes?.disconnect();if(typeof media.removeEventListener==='function')media.removeEventListener('change',schedule);else media.removeListener?.(schedule);window.removeEventListener('resize',schedule);};
  },[initialItems,mobileItems,compactOnMobile,mobileOnly]);
  useLayoutEffect(()=>{if(viewport.current)viewport.current.scrollTop=0;},[resetKey]);
  return <div className={'ww-scroll-panel'+(mobileOnly?' ww-scroll-panel--mobile-only':compactOnMobile?' ww-scroll-panel--compact-mobile':'')+(className?' '+className:'')}>
