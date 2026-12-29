@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import type {ComponentProps,ReactNode,MutableRefObject,RefObject} from 'react';
 import {Link} from 'react-router-dom';
 import type {Location,NavigateFunction} from 'react-router-dom';
@@ -71,6 +72,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const {editor,stopDraft,moveDraft,placePicker,fixedEventStops,selectOptions,eligibleMoveOptions,removalFavorite,unfavorite,setUnfavorite}=form;
  const {changeDays,update,setTrip,setMessage,setDownloadNote,addDay,removeDay,moveTo,showEditor,cancelEditor,error,message}=updates;
  const {lifecycle,expenses,showBudget,budgetLink,weather,weatherRisk,tomorrowRisk,tomorrow,tomorrowIndex}=evidence;
+ const [scheduleTarget,setScheduleTarget]=useState<HTMLDivElement|null>(null);
  const showDayBudget=showDay&&showBudget&&!preview;
  const quote=useBudgetCurrencyQuote({amount:plan.budget,currency:plan.currency,destination:plan.destination,country:mapCity?.country,enabled:showDayBudget});
  const dayBudget=showDayBudget?buildBudgetAllocation(plan,expenses??[],stayResult.ok?stayResult.stays:null,undefined,localDay(),plan.id).days[dayIndex]:undefined;
@@ -103,6 +105,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
      onSave={preview||archived?undefined:saveStays}
      onExport={preview||archived?undefined:downloadStayBackup}/>{!archived&&hasGuestStayCopy()&&<button type="button" className="ww-secondary" onClick={copyGuestStays}>Copy accommodation from guest mode</button>}</>} /></div>
    </div>
+   {showDay&&<div className="ww-early-schedule" ref={setScheduleTarget}/>}
    {showDay&&usableStayScope&&(!stayResult.ok||stayResult.stays.length>0||plan.accommodation)&&<div className="ww-stay-card"><StaySummary result={stayResult} date={date} legacy={plan.accommodation} first={dates[0]} last={dates[dates.length-1]}/></div>}
    <div hidden={!showDay} className="ww-split-plan-day-tools">
 
@@ -212,7 +215,6 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    {mapCity&&tomorrowRisk&&<TripWeatherNotice key={'tomorrow:'+tomorrow} city={plan.destination} date={tomorrow} risk={tomorrowRisk}
     soon onView={()=>{selectDay(tomorrowIndex);requestAnimationFrame(()=>actionHead.current?.focus());}}/>}
 
-   <TripTimeConflicts items={active.items}/>
    </div>
    {!preview&&!archived&&((active.items.length>0||showBudget)||(!weatherRisk&&!isArrivalDay&&lifecycle.life&&mapCity))&&<section aria-label="Plan tools" className="ww-day-plan-tools">
    {!preview&&!archived&&(active.items.length>0||showBudget)&&<TripDecisionReview
@@ -240,7 +242,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    </section>}
    </div>
    <div className="ww-trip-manual-focus" role={showDay?'group':undefined} aria-label={showDay?'Edit or reorder day stops':undefined}>
-   <ItineraryDayMap scheduleFooter={dayBudget&&<BudgetDailyRange row={dayBudget} currency={plan.currency} quote={quote}/>} stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
+   <ItineraryDayMap mobileScheduleTarget={scheduleTarget} scheduleFooter={dayBudget&&<BudgetDailyRange row={dayBudget} currency={plan.currency} quote={quote}/>} stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
     onOpenMap={()=>navigate(planPageTo('map'),{state:location.state,preventScrollReset:true})} items={active.items} city={mapCity} destinationName={plan.destination} resolvingDestination={resolvingDestination}
     lockedStopIds={new Set(lifecycle.life?.visits.map(v=>v.id))}
     onApplyOrder={archived||preview||lifecycle.life?.stage==='traveling'?undefined:(ids)=>{
@@ -265,6 +267,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    </ItineraryDayMap>
    </div>
    <div hidden={!showDay} className="ww-split-plan-day-tools">
+   <TripTimeConflicts items={active.items}/>
    {lifecycle.life?.stage==='traveling'&&<TripDayReview key={active.id+':'+date} active={active} date={date} allowReview={date<=today}
     showEveningPrompt={date===today&&evening} life={lifecycle.life} change={lifecycle.change}/>}
    {!preview&&!archived&&isArrivalDay&&<p className="ww-small">{plan.arrival?.planThatDay?'Use Draft with Pip for arrival day so suggested stops have times after you arrive.':'Arrival day is left open.'}</p>}

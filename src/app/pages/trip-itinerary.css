@@ -34,7 +34,7 @@
 .ww-trip-detail-page .ww-trip-stop-copy button.ww-trip-pin-link:is(:hover,:focus-visible){background:transparent;color:#123e3d}
 .ww-trip-detail-page .ww-itinerary-view-toggle button{background:#fff;color:#164742;border:1px solid var(--ww-line)}
 .ww-trip-detail-page .ww-itinerary-view-toggle button[aria-pressed=true]{background:var(--ww-teal);color:#fff;border-color:var(--ww-teal)}
-.ww-trip-inline{padding:12px;border:1px solid var(--ww-line);border-radius:12px;background:#f6f8f3}
+.ww-trip-inline{min-width:0;overflow-wrap:anywhere;padding:12px;border:1px solid var(--ww-line);border-radius:12px;background:#f6f8f3}
 .ww-trip-inline h3,.ww-trip-inline p{margin:0 0 8px}
 .ww-trip-inline .ww-trip-actions{margin-top:4px}
 .ww-trip-edit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -397,7 +397,7 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-saved-places-action :is(a,button){display:inline-flex;align-items:center;min-height:44px}
 
 
-.ww-split-plan-day-tools:not([hidden]){display:grid;min-width:0;gap:.75rem}
+.ww-split-plan-day-tools:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:.75rem}
 .ww-split-plan-day-tools:empty,.ww-split-plan-day-tools[hidden]{display:none!important}
 
 
@@ -422,9 +422,11 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 /* Keep the planning shortcuts on the existing back bar; no extra header row. */
 @media(max-width:560px){.ww-trip-quick-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2rem),1fr));gap:4px;font-size:.875rem}.ww-page .ww-trip-quick-nav .ww-control[data-variant]{padding-inline:3px;min-width:0}.ww-trip-quick-nav .ww-control svg{display:none}}
 
-.ww-day-context{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ww-day-context{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.ww-day-context>*{min-width:0;max-width:100%}
 .ww-day-context>:not(.ww-trip-actions,.ww-trip-associated-guides){width:100%}
 .ww-day-context>.ww-trip-actions,.ww-day-context>.ww-trip-associated-guides{margin:0}
 .ww-day-plan-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:8px}
 .ww-day-plan-tools>details[open]{grid-column:1/-1}
 .ww-day-plan-tools summary small{display:block;font-weight:400;margin-left:1rem}
+.ww-early-schedule:empty{display:none}.ww-early-schedule>button{width:100%}

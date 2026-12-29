@@ -192,7 +192,7 @@ test('Osaka empty favorites link has readable text and both failed lookups leave
   await p.route('**/api/city-guide?*',r=>r.fulfill({status:503,json:{}}));
   await p.goto(base+'/trip/pip/osaka');
   await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
- const link=p.getByRole('region',{name:'Saved places for this city'}).getByRole('link',{name:'Explore Osaka',exact:true});
+ const link=p.getByRole('region',{name:'Find places',exact:true}).getByRole('link',{name:'Explore Osaka',exact:true});
   await link.waitFor();
   const contrast=await link.evaluate(node=>{
    const style=getComputedStyle(node);

@@ -1,3 +1,4 @@
+import {createPortal} from 'react-dom';
 import ScrollablePanel from './ScrollablePanel';
 import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -15,13 +16,14 @@ import {addStayRouteStops,type StayDayAnchors} from '../../utils/stayRouting';
 type Side = 'before'|'after';
 const dropSide=(event: DragEvent<HTMLElement>): Side=>{const box=event.currentTarget.getBoundingClientRect();return event.clientY<box.y+box.height/2?'before':'after';};
 
-export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,stayAnchors,initialView='list',panel,onOpenMap,scheduleFooter}: {
+export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,stayAnchors,initialView='list',panel,onOpenMap,scheduleFooter,mobileScheduleTarget}: {
  items: EditableActivity[];
  city?: {name:string;lat:number;lng:number;country?:string;holidaySubdivision?:string}|null;
  destinationName?: string;
  resolvingDestination?:boolean;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
  scheduleFooter?:ReactNode;
+ mobileScheduleTarget?:HTMLElement|null;
  initialView?:View;
  panel?: 'day'|'map'|'inactive';
  onOpenMap?:()=>void;
@@ -103,7 +105,9 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
    }
   }
  }
+ const scheduleToggle=<button type="button" className="ww-secondary ww-fieldnotes-schedule-toggle" aria-controls="ww-trip-stop-list" aria-expanded={scheduleOpen} onClick={()=>{if(mobile){setScheduleOpen(true);requestAnimationFrame(()=>{const list=document.getElementById('ww-trip-stop-list');list?.scrollIntoView({block:'start',behavior:'instant'});list?.focus({preventScroll:true});});}else setScheduleOpen(value=>!value);}}>{mobile?'Day itinerary':scheduleOpen?'Hide itinerary':'Day itinerary'}</button>;
  return <>
+  {panel==='day'&&mobile&&mobileScheduleTarget&&createPortal(scheduleToggle,mobileScheduleTarget)}
   {panel===undefined&&<div className="ww-itinerary-view-toggle" aria-label="Day view">
    <button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>List</button>
    <button type="button" aria-pressed={view==='map'} onClick={()=>setView('map')}>Map</button>
@@ -140,7 +144,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
     {scheduleFooter}
    </section>
    {(panel===undefined||panel==='map'||panel==='day'||mapOpened)&&<section hidden={panel!==undefined&&panel!=='map'&&panel!=='day'} className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
-    <div className="ww-itinerary-pane-title"><h3 ref={mapTitle} tabIndex={panel===undefined?undefined:-1}>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span>{panel==='day'&&<button type="button" className="ww-secondary ww-fieldnotes-schedule-toggle" aria-controls="ww-trip-stop-list" aria-expanded={scheduleOpen} onClick={()=>{if(mobile){setScheduleOpen(true);requestAnimationFrame(()=>{const list=document.getElementById('ww-trip-stop-list');list?.scrollIntoView({block:'start',behavior:'instant'});list?.focus({preventScroll:true});});}else setScheduleOpen(value=>!value);}}>{mobile?'Day itinerary':scheduleOpen?'Hide itinerary':'Day itinerary'}</button>}</div>
+    <div className="ww-itinerary-pane-title"><h3 ref={mapTitle} tabIndex={panel===undefined?undefined:-1}>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span>{panel==='day'&&(!mobile||!mobileScheduleTarget)&&scheduleToggle}</div>
     {center?<><ItineraryMapCanvas routeBlocked={stayAnchors?.needsChoice} totalStops={route.totalStops} onApplyOrder={stops.length===items.length&&onApplyOrder?ids=>onApplyOrder(ids.filter(id=>!route.hotelIds.has(id))):undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} transportLocation={{name:city?.name||destinationName||'',point:[(fallbackCenter??center)[0],(fallbackCenter??center)[1]],country:city?.country,subdivision:city?.holidaySubdivision}} center={center} stops={route.stops} selected={selected} onSelect={selectStop} view={view} active={panel===undefined||panel==='map'||panel==='day'} routeDock={panel!==undefined} routeSurface={panel}/>
      {!route.stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
     </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
