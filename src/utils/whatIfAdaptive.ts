@@ -210,6 +210,60 @@ export async function proposeAdaptiveDay(plan:SavedItinerary,life:Life,c:Simulat
    'Opening hours of rescheduled venues must be checked before applying.']};
 }
 
+/** Bounded schedule-window alternative when full route-aware reflow cannot
+ * handle an incomplete day. Preserve complete in-window visits and fixed
+ * records. Move a flexible early visit only if its existing duration fits the
+ * next saved time boundary; otherwise propose setting it aside. No travel time
+ * is guessed. The common review still checks connections and opening hours.
+ */
+export function proposeClockWindowDraft(plan:SavedItinerary,life:Life,c:SimulationContext,
+ request:Extract<AdaptiveRequest,{kind:'sleep'|'time'}>):ScenarioProposal{
+ const selected=whatIfDay(plan,life,c);if(!selected)return no(protectedWhatIfDay);
+ const {date,day}=selected,original=day.items;
+ const start=request.kind==='sleep'?request.start:date===c.localToday?c.localMinute!+1:0;
+ const end=request.finishBy;
+ if(!valid(start)||!valid(end)||start>=end)return no('Choose a valid start and a later finish time.');
+ const slots=original.map(itinerarySlot);
+ const movable=(item:EditableActivity)=>c.movableIds.includes(item.id)&&!stopChangeProtection(item,life,c,plan,date);
+ const completed=(item:EditableActivity)=>whatIfStopStarted(item,date,c);
+ const target=clock(request.kind==='sleep'?start:end);
+ const fixedOutside=original.find((item,i)=>!completed(item)&&!isUnpinnedMealSlot(item)&&!movable(item)&&
+  (!slots[i]||slots[i]!.from<start||slots[i]!.until>end));
+ if(fixedOutside){const slot=itinerarySlot(fixedOutside);return no('The requested '+(request.kind==='sleep'?'start':'finish')+' '+target+' cannot be verified with protected stop '+fixedOutside.title+(slot?' ('+fixedOutside.time+')':' (time not set)')+'. It must stay unchanged. Choose another time.');}
+ const result:EditableActivity[]=[],removed:EditableActivity[]=[],shifted:EditableActivity[]=[];
+ let previousEnd=0,unknownProtected=false;
+ for(const [i,item] of original.entries()){
+  const slot=slots[i];
+  if(completed(item)||isUnpinnedMealSlot(item)||!movable(item)){
+   result.push(item);
+   if(slot)previousEnd=Math.max(previousEnd,slot.until);
+   if(!completed(item)&&!isUnpinnedMealSlot(item)&&(!slot||slot.until===slot.from))unknownProtected=true;
+   continue;
+  }
+  if(!slot||slot.from===slot.until){removed.push(item);continue;}
+  const from=Math.max(slot.from,start,previousEnd),until=from+(slot.until-slot.from);
+  const nextStart=slots.slice(i+1).find(next=>next!==null)?.from??end;
+  // Do not invent a later arrival after a saved stop; a full verified route
+  // may achieve more, but this fallback deliberately preserves saved windows.
+  if(until>Math.min(end,nextStart)){removed.push(item);continue;}
+  const next=from===slot.from?item:{...item,time:clock(from)+'–'+clock(until)};
+  result.push(next);previousEnd=until;if(next!==item)shifted.push(item);
+ }
+ const remaining=result.filter(item=>!completed(item)&&!isUnpinnedMealSlot(item));
+ if(!remaining.length)return no('No remaining visit can fit within the requested time without changing a protected stop. Choose a different time.');
+ if(!shifted.length&&!removed.length)return no('No different schedule could be established for the requested time. Review the missing details or choose another time.');
+ const first=itinerarySlot(remaining[0]),last=itinerarySlot(remaining.at(-1)!);
+ if(!first||first.from<start||!last||last.until>end)return no('The requested time window cannot be established while keeping protected stops. Choose another time.');
+ const subject=request.kind==='sleep'?'First remaining visit at '+clock(first.from):'Last remaining visit ends at '+clock(last.until);
+ return {status:'ready',items:result,summary:subject+' · schedule alternative',
+  details:['Saved visit lengths and clock gaps only; routes and opening hours must be checked separately.',
+   ...(shifted.length?['Move: '+shifted.map(item=>item.title).join(', ')+'.']:[]),
+   ...(removed.length?['Set aside: '+removed.map(item=>item.title).join(', ')+'.']:[]),
+   'Fixed, booked, already-started and recorded payments remain unchanged.'],
+  ...(request.kind==='sleep'||request.returnToStay!==false?{finishBy:end}:{}),
+  ...(unknownProtected||c.stay?.start&&request.kind==='sleep'?{previewOnly:'A protected visit duration or departure time still needs checking. The requested window is not verified.'}:{})};
+}
+
 /** A walking-distance goal may justify deferring optional visits. Existing
  * all-stop route reordering remains available. Compare only fully verified
  * day/remaining-day walking totals; never advertise a partial route as total.

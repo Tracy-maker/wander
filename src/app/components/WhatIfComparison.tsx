@@ -33,7 +33,7 @@ export function ScenarioComparison({review,city,kind,currency}:{review:ReadyRevi
   <div className="ww-walk-metrics">{groups.map(({name,items,metric},i)=><section key={name} className="ww-walk-card" data-proposed={i===1}>
    <h4>{name}</h4>
    <dl>
-    {(kind==='sleep'||kind==='time'||kind==='skip')&&<div><dt>{review.accommodation?'First changed visit':'Start'}</dt><dd>{shiftedStart(items)!==undefined?clockLabel(shiftedStart(items)!):'Not set'}</dd></div>}
+    {(kind==='sleep'||kind==='time'||kind==='skip')&&<div><dt>{review.remainingOnly?'Next remaining visit':review.accommodation?'First visit':'Start'}</dt><dd>{(review.remainingOnly?i?review.remainingStarts?.after:review.remainingStarts?.before:shiftedStart(items))!==undefined?clockLabel((review.remainingOnly?i?review.remainingStarts?.after:review.remainingStarts?.before:shiftedStart(items))!):'Not set'}</dd></div>}
     {review.accommodation?.start&&<div><dt>Hotel departure (estimated)</dt><dd>{(i?review.accommodation.afterDeparture:review.accommodation.beforeDeparture)!==undefined?hotelClock((i?review.accommodation.afterDeparture:review.accommodation.beforeDeparture)!):'Not verified'}</dd></div>}
     {review.accommodation?.return&&<div><dt>Hotel return (estimated)</dt><dd>{(i?review.accommodation.afterReturn:review.accommodation.beforeReturn)!==undefined?hotelClock((i?review.accommodation.afterReturn:review.accommodation.beforeReturn)!):'Not verified'}</dd></div>}
     {(kind==='time'||kind==='sleep'||kind==='skip')&&<div><dt>Finish</dt><dd>{lastEnd(items)!==undefined?clockLabel(lastEnd(items)!):'Not set'}</dd></div>}

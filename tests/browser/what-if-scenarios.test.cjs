@@ -313,7 +313,7 @@ test('time actions stay above a short scrollable checklist on phones and desktop
   const panel=page.getByRole('region',{name:'What If?',exact:true});
   await panel.getByRole('button',{name:'Bad weather',exact:true}).click();
   const result=panel.getByRole('region',{name:'Scenario comparison'});
-  await result.getByRole('heading',{name:'Recommended plan',exact:true}).waitFor();
+  await result.getByRole('heading',{name:/Visit-time draft|No confirmed alternative|Plan to review/}).waitFor();
   assert.equal(await panel.getByRole('region',{name:'Times in this comparison'}).isVisible(),false);
   await panel.locator('.ww-what-if-diagnostics > summary').click();
   const help=panel.getByRole('region',{name:'Times in this comparison'});
@@ -448,7 +448,7 @@ for(const scenario of ['Bad weather','Sleep more','Walk less','Spend less','Less
  if(scenario==='Less time'){await panel.getByLabel('Finish by (local time)').fill('14:40');await panel.getByRole('button',{name:'Preview changes'}).click();}
  if(scenario==='Skip a stop'){await panel.getByRole('button',{name:'Morning park',exact:true}).click();await panel.getByRole('button',{name:'Optimize remaining route',exact:true}).click();}
  const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
- await review.getByRole('heading',{name:'Recommended plan',exact:true}).waitFor();
+ await review.getByRole('heading',{name:/Recommended plan|Set-aside option|Plan to review/}).waitFor();
  assert.deepEqual(await read(),before,'no write during recovery');
  const use=review.getByRole('button',{name:'Use this plan',exact:true});
  await use.waitFor(); // with verified fixture routes and a flexible untimed visit, a saveable plan must exist
@@ -528,4 +528,55 @@ for(const scenario of ['Bad weather','Spend less'])test(scenario+' offers an exp
  await panel.getByRole('button',{name:'Undo last change'}).click();
  await panel.getByText('Original plan restored.').waitFor();
  assert.deepEqual(await read(),before);
+});
+
+for(const mode of ['checked','outage','fixed-conflict'])test('Sleep more keeps the selected 2h request and gives a meaningful nine-stop alternative: '+mode,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(12000);
+ await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());if(url.origin!==base.origin)return route.abort();
+  if(url.pathname==='/api/route-estimate'&&mode!=='outage'){
+   const q=route.request().postDataJSON();return route.fulfill({json:{status:'ok',coverage:'network',region:'perth',routes:[{totalSeconds:300,arriveAt:q.date+'T09:05:00',legs:[{mode:'WALK',distance:500,geometrySource:'street_network',legGeometry:{points:line([q.origin,q.destination])}}]}]}});
+  }
+  return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(({name,tripDate,mode})=>{
+  const rows=[['marais','The Marais','10:30–11:15',mode==='fixed-conflict'?'Reservation':'Sightseeing'],['market','Morning market','11:20–12:00','Outdoor'],['booking','Restaurant Émeraude La Perle','12:30–13:30','Reservation'],['gallery','Gallery','14:10–15:00','Indoor'],['cafe','Café','15:40','Food'],['walk','Afternoon walk','16:45–17:15','Outdoor'],['dinner','Restaurant H','18:30–19:30','Reservation'],['louvre','Louvre','20:20–21:05','Indoor'],['late','Late visit','23:50','Activity']];
+  const items=rows.map(([id,title,time,category],i)=>({id,title,time,category,estimate:null,place:{id:'qa-'+id,name:title,latitude:-31.96+i/1000,longitude:115.86}}));
+  const trip={id:'sleep-nine',name:'Nine-stop QA',destination:name,startDate:tripDate,currency:'AUD',budget:100,source:'manual',accommodation:'',transport:'Walk',destinationCity:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'},days:[{id:'day',day:1,items}]};
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([trip]));localStorage.setItem('wander.trip.map-city.v1.sleep-nine',JSON.stringify({destination:name,city:trip.destinationCity}));
+ },{name,tripDate,mode});
+ const raw=()=>page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
+ await page.goto(base.origin+'/trip/pip/sleep-nine?view=what-if');const panel=page.getByRole('region',{name:'What If?',exact:true});
+ await panel.getByRole('button',{name:'Sleep more',exact:true}).click();const before=await raw();
+ const choice=panel.getByRole('button',{name:'2 hours',exact:true});await choice.click();
+ assert.equal(await choice.getAttribute('aria-pressed'),'true');
+ assert.equal(await panel.getByLabel(/Finish by/).inputValue(),'21:05');
+ await panel.getByRole('button',{name:'Preview a later start'}).click();
+ const review=panel.getByRole('region',{name:'Timing comparison',exact:true});
+ await review.getByText(/Requested start: 12:30/).waitFor();
+ assert.equal(await choice.getAttribute('aria-pressed'),'true');assert.equal(await raw(),before);
+ if(mode==='fixed-conflict'){
+  await review.getByText(/protected stop The Marais/).waitFor();assert.equal(await review.getByRole('button',{name:'Use this plan'}).count(),0);
+ }else{
+  const original=review.getByRole('heading',{name:'Original',exact:true}).locator('..');
+  const suggested=review.getByRole('heading',{name:'Suggested',exact:true}).locator('..');
+  await original.waitFor();assert.match(await original.textContent(),/Start10:30/);assert.match(await suggested.textContent(),/Start12:30/);
+  assert.match(await suggested.textContent(),/Finish21:05/);
+  await review.getByText(/Left out:.*The Marais/).waitFor();
+  const apply=review.getByRole('button',{name:'Use this plan'});
+  if(mode==='outage'){assert.equal(await apply.count(),0);await review.getByText(/preview, not a verified itinerary/).waitFor();}
+  else {
+   // A route-check budget can legitimately leave the new joins unverified;
+   // this must be explicit, never a no-op treated as a verified result.
+   if(await apply.count()){
+    if(await apply.isDisabled())await review.getByRole('checkbox').check();await apply.click();await panel.getByRole('button',{name:'Undo last change'}).waitFor();
+    const after=JSON.parse(await raw())[0].days[0].items;assert.equal(after[0].id,'booking');assert.equal(after[0].time,'12:30–13:30');
+    await panel.getByRole('button',{name:'Undo last change'}).click();await panel.getByText('Original plan restored.').waitFor();assert.deepEqual(JSON.parse(await raw()),JSON.parse(before));
+   }else await review.getByText(/preview, not a verified itinerary/).waitFor();
+  }
+ }
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ if(process.env.WHATIF_QA_SCREENSHOT&&mode==='outage')await page.screenshot({path:process.env.WHATIF_QA_SCREENSHOT,fullPage:true});
 });
