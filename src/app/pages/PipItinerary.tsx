@@ -447,12 +447,11 @@ function ItineraryWorkspace({id}: {id: string}){
  const savedPlaces=(!preview&&!archived&&<section className="ww-trip-inline ww-trip-day-favorites" aria-label="Saved places for this city">
     <header className="ww-saved-places-heading">
      <h3>{mapCity?'Saved places near '+mapCity.name:'Find places for this itinerary'}</h3>
-     {editor?.kind!=='explore'&&<div className="ww-saved-places-action">{exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}</div>}
     </header>
     {places.length?<><p className="ww-small">Add a saved place to this day. You can change the time later.</p>
      <ul>{shownPlaces.slice(0,4).map(renderSavedPlace)}</ul>
      {places.length>4&&<details><summary>Show all {places.length} saved places</summary><ul>{shownPlaces.slice(4).map(renderSavedPlace)}</ul></details>}
-    </>:!events.length&&<p>{mapCity?'No saved places near '+mapCity.name+'. Browse Explore and save a place to see it here.':resolvingDestination?'Finding the saved destination…':'Map location for the saved destination isn’t verified yet. You can still add stops without map pins.'}</p>}
+    </>:!events.length&&<p>{mapCity?'No saved places near '+mapCity.name+'. Explore places and choose Add to trip to plan a stop, or Save to keep it here.':resolvingDestination?'Finding the saved destination…':'Map location for the saved destination isn’t verified yet. You can still add stops without map pins.'}</p>}
     {events.length>0&&<><h4>Saved events</h4><p className="ww-small">Choose a day when the event is listed.</p>
      <ul>{shownEvents.slice(0,4).map(renderSavedPlace)}</ul>
      {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
@@ -505,6 +504,7 @@ function ItineraryWorkspace({id}: {id: string}){
    <label className="ww-plan-places-date">Add places to <select aria-label="Add places to" value={active.id} onChange={event=>openDay(event.target.value)}>
     {plan.days.map((day,index)=><option key={day.id} value={day.id}>Day {index+1} · {dates[index]}</option>)}
    </select></label>
+     {editor?.kind!=='explore'&&<div className="ww-saved-places-action">{exploreAction(mapCity?'Explore '+mapCity.name:'Choose city to explore')}</div>}
    {message&&planPage==='places'&&<p role="status" className="ww-trip-feedback">{message}</p>}
    {error&&planPage==='places'&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
    {fillGaps&&<div id="trip-pip-actions">{fillGaps}</div>}

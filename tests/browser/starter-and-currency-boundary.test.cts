@@ -25,7 +25,7 @@ for (const width of [390, 1280]) test('shortening a trip requires an explicit ne
  });
  await page.goto(base+'/attractions?destination=Tokyo&lat=35.68&lng=139.76');
  await page.getByRole('button',{name:'Explore Tokyo Trial Garden',exact:true}).click();
- await page.getByRole('button',{name:'Add Tokyo Trial Garden to a trip',exact:true}).click();
+ await page.getByRole('dialog',{name:'Tokyo Trial Garden',exact:true}).getByRole('button',{name:'Add Tokyo Trial Garden to a trip',exact:true}).click();
  await page.getByRole('link',{name:'Create a trip with this place',exact:true}).click();
  const form=page.getByRole('form',{name:'Create a starter itinerary'});
  await form.getByLabel('Days',{exact:true}).fill('5');
@@ -95,7 +95,7 @@ test('native Back restores a manually selected city without writing a trip or fa
  await page.getByLabel('City or coordinates').fill('Tokyo');
  await page.getByRole('button',{name:'Search',exact:true}).click();
  await page.getByRole('button',{name:'Explore Tokyo Trial Garden',exact:true}).click();
- await page.getByRole('button',{name:'Add Tokyo Trial Garden to a trip',exact:true}).click();
+ await page.getByRole('dialog',{name:'Tokyo Trial Garden',exact:true}).getByRole('button',{name:'Add Tokyo Trial Garden to a trip',exact:true}).click();
  await page.getByRole('link',{name:'Create a trip with this place',exact:true}).click();
  await page.getByRole('form',{name:'Create a starter itinerary'}).waitFor();
  await page.goBack();

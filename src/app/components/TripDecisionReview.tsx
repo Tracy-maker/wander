@@ -94,7 +94,7 @@ export default function TripDecisionReview({plan,day,date,city,expenses,timeRepa
  }
 
  return <details className="ww-trip-inline ww-trip-decision-review">
-  <summary>Check this day’s plan</summary>
+  <summary><span>Check this day’s plan</span><small>Review times, weather and trip spending.</small></summary>
   <p className="ww-small">Check the selected day’s times and weather, plus spending across the trip. Checking works without Pip and does not change your plan. Any time correction needs a preview and your confirmation.</p>
   {hasOutdoor&&<div className="ww-trip-decision-weather">
    {forecastsAvailable?<><button type="button" className="ww-secondary" onClick={()=>void checkForecast()} disabled={checking||!!input.forecast} aria-describedby={forecastHelp}>{checking?'Checking forecast…':input.forecast?'Forecast checked':'Check destination forecast'}</button>
