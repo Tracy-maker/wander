@@ -51,6 +51,7 @@ export function copyReviewedLegacyWorkspace(raw:Raw,account:WorkspaceStorage,rev
  }catch(error){
   // Keep source intact even if device storage fails during rollback.
   try{for(const [key,value] of old){if(value===null)account.removeItem(key);else account.setItem(key,value);}}catch{/* Explicit recovery remains available from original guest data. */}
+  if(error instanceof Error&&error.message.startsWith('You can keep up to 3 active trips'))throw error;
   throw Error('Could not complete the import. The original guest records are unchanged. Review again before retrying.');
  }
 }

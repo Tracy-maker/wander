@@ -2,9 +2,8 @@ import {workspaceStorageEventKey} from '../../utils/deviceWorkspaceScope';
 import {workspaceLocalStorage,workspaceSessionStorage} from '../../utils/deviceWorkspaceScope';
 import FieldnotesPins from '../components/FieldnotesPins';
 import PublicArtwork from '../components/PublicArtwork';
-import {tripDatesPassed} from '../../utils/tripDatesPassed';
 import {useTripDateNow} from '../components/useTripDateNow';
-import {activeJourneysFull,activeJourneyLimitMessage} from '../../utils/journeyCapacity';
+import {activeJourneysFull,activeJourneyLimitMessage,journeyDatesPassed} from '../../utils/journeyCapacity';
 import {useTripForecast} from '../components/TripWeatherNotice';
 import {tripWeatherForDate} from '../../utils/tripWeather';
 import {tripDateOverlaps,validArrivalTime} from '../../utils/tripArrival';
@@ -200,7 +199,7 @@ function ItineraryWorkspace({id}: {id: string}){
  function startWithoutDoubleTravel(reopening=false){
   const fresh=readItineraries(),current=fresh.find(plan=>plan.id===id);
   if(!current)return false;
-  if(reopening&&activeJourneysFull()){setStartConflict(activeJourneyLimitMessage());return false;}
+  if(reopening&&!journeyDatesPassed(current)&&activeJourneysFull()){setStartConflict(activeJourneyLimitMessage());return false;}
   const unresolved=tripDateOverlaps(current,fresh).filter(({canShareBoundary})=>!canShareBoundary);
   if(unresolved.length){setStartConflict('Change the dates in Plan settings before starting. This plan overlaps '+unresolved.map(({plan})=>plan.destination).join(', ')+'.');return false;}
   const pendingTransfer=tripDateOverlaps(current,fresh).some(({first,canShareBoundary,transfer})=>canShareBoundary&&!transfer&&first===current.startDate);
@@ -211,7 +210,7 @@ function ItineraryWorkspace({id}: {id: string}){
   return lifecycle.change(life=>{
    if(reopening?life.stage!=='finished':life.stage!=='planning')throw Error('This trip changed. Review the latest status before continuing.');
    return startOrReopenTrip(life);
-  },reopening?'Trip reopened. Visits kept.':'Trip started.');
+  },reopening?(journeyDatesPassed(current)?'Trip reopened. Visits kept. Change the dates in Plan settings to return it to active trips.':'Trip reopened. Visits kept.'):'Trip started.');
  }
  const destinationBeforeEdit=plan.destination;
  const dayIndex=Math.max(0,plan.days.findIndex(d=>d.id===selectedDay));
@@ -485,7 +484,7 @@ function ItineraryWorkspace({id}: {id: string}){
   </div>
   </header>
   <ItineraryWorkspaceNav active={workspace}/>
-  {!preview&&!archived&&workspace!=='memories'&&tripDatesPassed(dates.at(-1)??'',mapCity?.zone,now)&&
+  {!preview&&!archived&&workspace!=='memories'&&journeyDatesPassed(plan,localStorage,now)&&
    <p className="ww-trip-inline"><strong>Your travel dates have passed.</strong> Your itinerary is still here. <Link to="?view=memories" style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
   {workspace==='overview'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
   {workspace==='plan'&&<>

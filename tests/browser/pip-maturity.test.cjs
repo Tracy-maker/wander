@@ -183,8 +183,19 @@ test('changing draft dates keeps overlapping stops and a recoverable original wi
 test('failed persistent backup refuses the date change rather than overwriting reviewed stops',async t=>{
  const {p,requests}=await setup(t,'Tokyo, Japan','Plan a 3-day trip to Tokyo, Japan starting 2031-03-20 for 4 travelers with AUD 2,000, Economy.',3);
  const draftKey=await p.evaluate(()=>Object.keys(localStorage).find(k=>k.startsWith('wander.pip.review-draft.v1.')));
+ const summary=p.getByRole('region',{name:'Trip draft',exact:true});
+ const departure=summary.getByLabel('Departure city',{exact:true});
+ await departure.fill('Melbourne, Australia');
+ await departure.blur();
+ // An explicitly confirmed departure is now persisted before date editing.
+ // Snapshot after that independent edit; failed backup must preserve every byte.
+ await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)||'{}').confirmedOrigin==='Melbourne, Australia',draftKey);
  const original=await p.evaluate(k=>localStorage.getItem(k),draftKey);
  assert.ok(original);
+ const originalPlan=JSON.parse(original).plan;
+ assert.equal(originalPlan.departureCity,'Melbourne, Australia');
+ assert.equal(originalPlan.startDate,'2031-03-20');
+ assert.deepEqual(originalPlan.days.map(day=>day.items.length),[2,2,2]);
  await p.evaluate(key=>{
   const originalSet=Storage.prototype.setItem;
   Storage.prototype.setItem=function(k,v){
@@ -192,8 +203,6 @@ test('failed persistent backup refuses the date change rather than overwriting r
    return originalSet.call(this,k,v);
   };
  },draftKey);
- const summary=p.getByRole('region',{name:'Trip draft',exact:true});
- await summary.getByLabel('Departure city',{exact:true}).fill('Melbourne, Australia');
  await b(summary,'Change dates').click();
  const wizard=p.getByRole('region',{name:'Plan a trip with Pip'});
  await wizard.getByLabel('Start date',{exact:true}).fill('2031-03-21');

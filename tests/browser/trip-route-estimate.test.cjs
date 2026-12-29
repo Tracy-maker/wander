@@ -56,7 +56,8 @@ test('three route buttons, official timetable dialog, fallback, and no itinerary
   assert.equal(seen.length,0);
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Route could not be confirmed'});
-  await page.getByText('Route unavailable: no reliable route found.',{exact:false}).waitFor();
+  await page.getByText('We couldn’t confirm public transport for your selected date and time.',{exact:false}).waitFor();
+  await page.getByText('Set the date and departure time there.',{exact:false}).waitFor();
   const direct=page.getByRole('link',{name:'Check in Google Maps',exact:true});
   await direct.waitFor();
   assert.match(await direct.getAttribute('href'),/travelmode=transit/);
@@ -265,6 +266,46 @@ test('international stops expose per-mode external directions without inventing 
   assert.equal(requests,0);
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
   assert.equal(await page.getByRole('button',{name:'Show route',exact:true}).count(),1);
+ }
+});
+
+test('Australian public transport unavailable still exposes official operator and correct first connection',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
+ const places=[
+  ['Sydney, Australia',-33.87,151.21,'https://transportnsw.info/trip',false],
+  ['Perth, Australia',-31.95,115.86,'https://www.transperth.wa.gov.au/Journey-Planner/JourneyPlanner',true],
+  ['Darwin, Australia',-12.46,130.84,'https://nt.gov.au/driving/public-transport-cycling/public-buses/online-journey-planner',false],
+  ['Melbourne, Australia',-37.81,144.96,'https://transport.vic.gov.au/journey',true],
+  ['Adelaide, Australia',-34.92,138.60,'https://www.adelaidemetro.com.au/plan-a-trip/plan-my-journey',false],
+  ['Brisbane, Australia',-27.47,153.02,'https://jp.translink.com.au/plan-your-journey/journey-planner',false],
+ ];
+ for(const width of [390,1280])for(const [city,lat,lng,official,configured] of places){
+  const page=await browser.newPage({viewport:{width,height:844}});try{
+   await isolateForecast(page);
+   let post=0;
+   await page.route('**/api/route-estimate',r=>{
+    if(r.request().method()==='GET')return r.fulfill({json:{version:1,regions:configured?[{id:'test-metro',bounds:[lat-.1,lat+.1,lng-.1,lng+.1],modes:['transit']}]:[]}});
+    post++; assert.equal(r.request().postDataJSON().mode,'transit'); return r.fulfill({json:{status:'no_verified_route',routes:[]}});
+   });
+   await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
+   await page.addInitScript(({city,lat,lng})=>{
+    const items=[0,1,2].map(i=>({id:'p'+i,title:'Test place '+i,time:['10:00','12:00','14:00'][i],estimate:null,place:{id:'p'+i,name:'Test place '+i,latitude:lat+.002*i,longitude:lng+.002*i}}));
+    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'au-transit',destination:city,currency:'AUD',budget:500,startDate:'2026-12-29',days:[{items}]}]));
+   },{city,lat,lng});
+   await page.goto(base+'/trip/pip/au-transit');
+   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+   await page.getByRole('button',{name:'Show route',exact:true}).click();
+   const info=page.getByRole('link',{name:'Official transport information',exact:true}).first();
+   await info.waitFor(); assert.equal(await info.getAttribute('href'),official,city);
+   await page.getByText('Set the date and departure time there.',{exact:false}).first().waitFor();
+   const link=new URL(await page.getByRole('link',{name:'Check in Google Maps',exact:true}).first().getAttribute('href'));
+   assert.equal(link.searchParams.get('travelmode'),'transit');
+   assert.ok(Math.abs(Number(link.searchParams.get('origin').split(',')[0])-lat)<.00001);
+   assert.ok(Math.abs(Number(link.searchParams.get('destination').split(',')[0])-(lat+.002))<.00001);
+   assert.equal(await page.locator('path.ww-route-line-transit').count(),0);
+   assert.equal(await page.getByText(/About \d+ min total travel/).count(),0);
+   assert.equal(post>0,configured,city);
+  }finally{await page.close();}
  }
 });
 
@@ -633,7 +674,9 @@ test('rejected route, temporary service failure and local rate protection have d
  for(const [response,expected] of [
   [{status:'no_verified_route',routes:[]},'We couldn’t map the whole drive'],
   [{status:'unavailable',routes:[]},'Route temporarily unavailable.'],
-  [{status:'unavailable',routes:[],notice:'route_rate_limited'},'Too many route checks just now. Please wait a minute and try again.']
+  [{status:'unavailable',routes:[],notice:'route_rate_limited'},'Too many route checks just now. Please wait a minute and try again.'],
+  ['network','Check your internet connection and try again.'],
+  ['gateway-timeout','Route unavailable: the check timed out.']
  ]){
   const page=await browser.newPage({viewport:{width:390,height:844}});
   let calls=0;
@@ -643,7 +686,9 @@ test('rejected route, temporary service failure and local rate protection have d
    if(url.origin!==new URL(base).origin)return r.abort();
    if(url.pathname!=='/api/route-estimate')return r.continue();
    if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
-   calls++;return r.fulfill({json:response});
+   calls++;if(response==='network')return r.abort('failed');
+   if(response==='gateway-timeout')return r.fulfill({status:504});
+   return r.fulfill({json:response});
   });
   await page.addInitScript(()=>{
    const items=[[48.86,2.33],[48.85,2.34],[48.86,2.35]].map(([latitude,longitude],i)=>({
@@ -683,4 +728,28 @@ test('an explicit road retry refreshes a deployment manifest that previously fai
  restored=true;await show.click();await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
  assert.equal(gets,2,'explicit retry rechecks configuration');assert.equal(posts,1,'only the restored request consumes provider work');
  assert.equal(await page.locator('path.ww-route-line-walk').count(),2);
+});
+
+test('Sydney without confirmed consecutive pins shows official transit information without calling route API',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
+ let calls=0;
+ await page.route('**/*',r=>{
+  const u=new URL(r.request().url());
+  if(u.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});
+  if(u.origin!==new URL(base).origin)return r.abort();
+  if(u.pathname==='/api/route-estimate'){calls++;return r.abort();}
+  return r.continue();
+ });
+ await page.addInitScript(()=>{
+  const items=[{id:'p0',title:'Sydney Opera House',time:'09:00',place:{id:'p0',name:'Sydney Opera House',latitude:-33.8568,longitude:151.2153}},{id:'p1',title:'Unconfirmed stop',time:'10:00'}];
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'unlocated-sydney',destination:'Sydney, Australia',currency:'AUD',budget:500,startDate:'2027-01-17',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/unlocated-sydney');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ const link=page.getByRole('link',{name:'Official transport information · Transport for NSW'});
+ await link.waitFor();
+ assert.equal(await link.getAttribute('href'),'https://transportnsw.info/trip');
+ assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
+ assert.equal(calls,0);
 });

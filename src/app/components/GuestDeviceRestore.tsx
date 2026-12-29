@@ -31,7 +31,7 @@ export default function GuestDeviceRestore({guest}:{guest:boolean}){
   catch{setNotice('Could not download your current device copy. Nothing was changed.');}
  }
  async function restore(){
-  if(!review||busy||!stillGuest())return;
+  if(!review||busy||!stillGuest()||review.comparison.capacityError)return;
   setBusy(true);setNotice('');
   try{
    await withWorkspaceLock(async()=>{
@@ -62,9 +62,10 @@ export default function GuestDeviceRestore({guest}:{guest:boolean}){
      <ul>{row.changes.map(change=><li key={change.action+':'+change.id}>{change.action}: {change.label}</li>)}</ul></li>)}
     {review.comparison.otherChanges.map((label,i)=><li key={i}>{label}</li>)}
    </ul>:<p>No differences found in the records included in this copy.</p>}
+   {review.comparison.capacityError&&<p role="alert">{review.comparison.capacityError}</p>}
    <div className="ww-privacy-actions">
     {review.comparison.requiresBackup&&<button type="button" className="ww-secondary" disabled={busy} onClick={download}>Download current copy before restore</button>}
-    <button type="button" className="ww-link-button" disabled={busy} onClick={()=>void restore()}>Confirm local restore</button>
+    <button type="button" className="ww-link-button" disabled={busy||!!review.comparison.capacityError} onClick={()=>void restore()}>Confirm local restore</button>
     <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{++serial.current;setReview(null);setNotice('');setExported('');setFilename('');if(fileInput.current)fileInput.current.value='';}}>Cancel</button>
    </div>
   </div>}

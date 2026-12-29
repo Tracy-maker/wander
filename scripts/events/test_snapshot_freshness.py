@@ -38,6 +38,35 @@ class SnapshotFreshnessTests(unittest.TestCase):
             self.assertEqual(result["daysUntilUnavailable"], 14)
             self.assertEqual(audit(root, date(2027, 1, 2))["snapshots"][0]["status"], "snapshot-expired")
 
+    def test_australian_reviewed_exact_dates_and_local_check_day(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            filename = root / "australia-reviewed-events.json"
+            sample = {
+                "checkedOn": "2026-12-29", "expiresOn": "2027-01-05",
+                "cities": [{"entries": [
+                    {"dates": ["2026-12-29", "2026-12-31"]},
+                    {"dates": ["2027-01-05"]},
+                ]}, {"entries": [{"dates": ["2026-12-30"]}]}],
+            }
+            filename.write_text(json.dumps(sample))
+            result = lambda day: audit(root, date.fromisoformat(day))["snapshots"][0]
+            self.assertEqual(result("2026-12-28")["status"], "not-yet-valid")
+            self.assertEqual(result("2026-12-29")["status"], "refresh-due")
+            self.assertEqual(result("2026-12-29")["lastListingDay"], "2027-01-05")
+            self.assertEqual(result("2026-12-29")["records"], 3)
+            self.assertEqual(result("2027-01-06")["status"], "snapshot-expired")
+            for invalid in [
+                ["2026-12-29", "2026-12-29"],
+                ["2026-12-31", "2026-12-29"],
+                ["2027-01-06"],
+                ["2026-12-28"],
+                [],
+            ]:
+                sample["cities"][0]["entries"][0]["dates"] = invalid
+                filename.write_text(json.dumps(sample))
+                self.assertEqual(result("2026-12-29")["status"], "invalid-snapshot")
+
     def test_estonia_monthly_adapter_and_missing_metadata(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

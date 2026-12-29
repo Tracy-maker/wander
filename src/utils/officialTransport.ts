@@ -5,7 +5,7 @@ type Entry = {authority: string; href: string; country: string; cities?: string[
 const directory: Entry[] = [
  {country:'JP',cities:['Tokyo','東京'],area:[35.45,35.9,139.2,140],authority:'GO TOKYO',href:'https://www.gotokyo.org/en/plan/getting-around/'},
  {country:'JP',cities:['Osaka','大阪','大阪市'],area:[34.44,34.88,135.24,135.71],authority:'Osaka Metro',href:'https://kensaku.osakametro.co.jp/route/en/web/dia/result'},
- {country:'AU',cities:['Perth'],area:[-32.85,-31.35,115.45,116.5],authority:'Transperth',href:'https://www.transperth.wa.gov.au/Journey-Planner'},
+ {country:'AU',cities:['Perth'],area:[-32.85,-31.35,115.45,116.5],authority:'Transperth',href:'https://www.transperth.wa.gov.au/Journey-Planner/JourneyPlanner'},
  {country:'AU',cities:['Melbourne','Geelong','Ballarat','Bendigo'],subdivision:'AU-VIC',area:[-38.4,-36.5,143.45,145.65],authority:'Transport Victoria',href:'https://transport.vic.gov.au/journey'},
  {country:'AU',cities:['Sydney','Newcastle','Wollongong'],subdivision:'AU-NSW',area:[-34.65,-32.6,150.4,152.05],authority:'Transport for NSW',href:'https://transportnsw.info/trip'},
  {country:'AU',cities:['Brisbane','Gold Coast','Sunshine Coast'],area:[-28.25,-26.35,152.55,153.7],authority:'Translink',href:'https://jp.translink.com.au/plan-your-journey/journey-planner'},
@@ -21,7 +21,7 @@ const directory: Entry[] = [
  {country:'JP',authority:'Japan National Tourism Organization',href:'https://www.japan.travel/en/plan/getting-around/'},
  {country:'SG',cities:['Singapore','新加坡'],area:[1.14,1.51,103.56,104.07],authority:'Land Transport Authority',href:'https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/plan_your_journey.html'},
  {country:'SG',authority:'Land Transport Authority',href:'https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/plan_your_journey.html'},
- {country:'AU',cities:['Adelaide'],area:[-35.35,-34.55,138.35,138.90],authority:'SA Government',href:'https://www.sa.gov.au/topics/driving-and-transport/adelaide-metro-buses-trains-and-trams'},
+ {country:'AU',cities:['Adelaide'],area:[-35.35,-34.55,138.35,138.90],authority:'Adelaide Metro',href:'https://www.adelaidemetro.com.au/plan-a-trip/plan-my-journey'},
  {country:'AU',cities:['Canberra'],subdivision:'AU-ACT',area:[-35.55,-35.10,148.95,149.30],authority:'Transport Canberra',href:'https://www.transport.act.gov.au/getting-around'},
  {country:'AU',cities:['Hobart','Launceston','Burnie'],area:[-43.15,-40.95,145.75,147.65],authority:'Metro Tasmania',href:'https://www.metrotas.com.au/travel-tips/howto/'},
  {country:'AU',cities:['Darwin','Palmerston'],area:[-12.78,-12.24,130.70,131.28],authority:'Northern Territory Government',href:'https://nt.gov.au/driving/public-transport-cycling/public-buses/online-journey-planner'},
@@ -42,7 +42,10 @@ export function officialTransport(location:TransportLocation) {
  const cityEntry=directory.find(row=>row.cities?.some(alias=>key(alias)===city)
   &&(!country||country===row.country)
   && (location.point&&row.area?within(location.point,row.area):country===row.country));
+ // Australian metropolitan authorities serve surrounding suburbs as well as the named city.
+ // Only use a geographically bounded source when the country is explicitly Australia.
+ const metro=country==='AU'&&location.point?directory.find(row=>row.country==='AU'&&row.area&&within(location.point!,row.area)):undefined;
  const regional=country&&subdivision?directory.find(row=>row.country===country&&row.subdivision===subdivision):undefined;
  const national=country?directory.find(row=>row.country===country&&!row.subdivision&&!row.cities):undefined;
- return cityEntry??regional??national??null;
+ return cityEntry??metro??regional??national??null;
 }

@@ -103,3 +103,27 @@ test('target-only comparison uses the smallest recorded optional cost that meets
  assert.equal(proposeSpendLess({...choices,days:[{...choices.days[0],items:[known,lookout]},choices.days[1]]},life,context,20,{expenses:[ledger('Garden Museum admission','Other')]}).status,'unavailable');
  assert.equal(JSON.stringify(choices),original);
 });
+
+test('percentage savings use only checked optional costs in the trip currency',()=>{
+ const known={...museum,optionalUnpaidEstimateCurrency:'AUD'};
+ const extra={...museum,id:'additional',title:'Optional exhibit',estimate:17.50,optionalUnpaidEstimateCurrency:'AUD'};
+ const paid={...museum,id:'paid',title:'Paid exhibit',estimate:150,optionalUnpaidEstimateCurrency:'AUD'};
+ const unverified={...museum,id:'unverified',title:'Unconfirmed estimate',estimate:60};
+ const copy={...plan,days:[{...plan.days[0],items:[known,extra,paid,unverified,lookout]},plan.days[1]]};
+ const snapshot=JSON.stringify(copy);
+ const result=proposeSpendLess(copy,life,context,0,{percentage:50,expenses:[ledger('Paid exhibit','Other')]});
+ assert.equal(result.status,'ready');
+ if(result.status==='ready'){
+  assert.equal(result.budget.original,40);
+  assert.equal(result.budget.target,20);
+  assert.equal(result.budget.savings,22.5);
+  assert.equal(result.budget.suggested,17.5);
+  assert.match(result.details.join(' '),/50% goal applies only to checked optional/);
+  assert.deepEqual(result.items.map(i=>i.id),['additional','paid','unverified','lookout']);
+ }
+ assert.equal(JSON.stringify(copy),snapshot);
+ for(const percentage of [0,-1,101,Infinity,NaN])assert.equal(proposeSpendLess(copy,life,context,0,{percentage,expenses:[]}).status,'unavailable');
+ assert.equal(proposeSpendLess(copy,life,context,0,{percentage:50,ceiling:10,expenses:[]}).status,'unavailable');
+ const entered=proposeSpendLess(plan,life,context,0,{percentage:33.3,confirmed,expenses:[]});
+ assert.equal(entered.status,'ready');if(entered.status==='ready')assert.equal(entered.budget.target,7.5);
+});

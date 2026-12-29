@@ -1,5 +1,6 @@
 import {privateWorkspaceKey,type WorkspaceStorage} from './deviceWorkspaceScope.ts';
 import {itineraryKey} from './pipItinerary.mjs';
+import {activeJourneyLimitMessage,assertActiveJourneyTransition,journeyStorageWithChanges} from './journeyCapacity.ts';
 import {readDeviceBackup} from './deviceBackup.mjs';
 import {parseStoredReviewDraft,pipDraftPrefix} from './pipDraftReview.ts';
 import {decodeTripStays,parseTripStaysKey,tripStaysStorageKey} from './stayStorage.ts';
@@ -114,7 +115,10 @@ export function reviewPrivateArchiveRestore(store:WorkspaceStorage,source:string
   for(const id of incomingIds){const key=tripStaysStorageKey(id,store.ownerId);if(key&&!target.has(key)&&store.getItem(key)!==null&&!existingIds.has(id))conflicts.push(key);}
   for(const key of target.keys()){const stay=parseTripStaysKey(key);if(stay&&existingIds.has(stay.tripId)&&!incomingIds.has(stay.tripId))conflicts.push(key);}
  }catch{unreadable=true;}
- return {snapshot:JSON.stringify([store.ownerId,snapshot]),conflicts,unreadable,count:target.size};
+ let capacityError='';
+ if(!unreadable&&!conflicts.length)try{assertActiveJourneyTransition(store,journeyStorageWithChanges(store,target));}
+ catch{capacityError=activeJourneyLimitMessage()+' Keep your recovery file until there is room.';}
+ return {snapshot:JSON.stringify([store.ownerId,snapshot]),conflicts,unreadable,capacityError,count:target.size};
 }
 /** Import only absent/equal slots, never replace current records. Files with
  * conflicts stay available externally; review them as separate device copies.
@@ -124,6 +128,7 @@ export function reviewPrivateArchiveRestore(store:WorkspaceStorage,source:string
 export function restorePrivateArchive(store:WorkspaceStorage,source:string,reviewed:string,confirmed:boolean){
  if(!confirmed)throw error();store.assertCurrent();
  const latest=reviewPrivateArchiveRestore(store,source);
+ if(latest.capacityError)throw Error(latest.capacityError);
  if(latest.snapshot!==reviewed||latest.conflicts.length||latest.unreadable)throw Error('The destination has changed or contains conflicting records. Nothing was overwritten.');
  const target=targetEntries(parsePrivateArchive(source),store.ownerId),written:string[]=[];
  try{for(const [key,value] of target){store.assertCurrent();if(store.getItem(key)===value)continue;if(store.getItem(key)!==null)throw error();store.setItem(key,value);written.push(key);}}

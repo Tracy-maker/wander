@@ -19,6 +19,7 @@ import {expenseAttribution} from '../../utils/spendingReports';
 import {resolveSpendingCurrencies} from '../../utils/spendingCurrencies';
 import TripFavorites from '../components/TripFavorites';
 import {TripPlanList} from '../components/TripLifecycle';
+import {useTripDateNow} from '../components/useTripDateNow';
 import {SpendingInsights,TripBudgetComparison,TripHistoryInsights} from '../components/TripInsights';
 import TripBudget,{expenseDayCurrencies,TripDayLinks} from '../components/TripBudget';
 import {CURRENCIES,CATEGORIES,localDay,shiftDay,validDay,removeSaved,minorUnits,money,spendingByDay,totalSpent,amountText,budgetFor,changeTripCurrency,setCurrencyBudget,amountError} from '../../utils/tripPlan.mjs';
@@ -91,7 +92,8 @@ export default function TripPlanner(){
  const [attemptLink,setAttemptLink]=useState(false),[receiptDetailsOpen,setReceiptDetailsOpen]=useState(Boolean(explicitExpenseTrip));
  useEffect(()=>{if(explicitExpenseTrip)setReceiptDetailsOpen(true);},[explicitExpenseTrip]);
  const itineraries=storedPlans.plans;
- const activeCount=activeJourneyCount(itineraries);
+ const journeyNow=useTripDateNow();
+ const activeCount=activeJourneyCount(itineraries,undefined,journeyNow);
  const {candidates:tripCandidates,selection:expensePlanId,needsChoice:needsTripChoice,automatic:autoTrip}=expenseAttribution(itineraries,day,expenseLink?.date===day?expenseLink.id:null,!storedPlans.unreadable);
  const otherTrips=itineraries.filter(plan=>!tripCandidates.some(match=>match.id===plan.id));
  function selectDay(next:string){if(next!==day){setExpenseLink(null);setAttemptLink(false);setAttemptExpense(false);setMessage('');}setDay(next);}
@@ -284,7 +286,7 @@ export default function TripPlanner(){
 </div><figcaption>Different journeys. One little travel companion.</figcaption>
   </figure>}
   <StarterTrip key={(discoveryStart?route.key:'manual')+':'+starterVersion} currency={currencyReady?currency:''} savedPlans={itineraries} activeLimitReached={activeCount>=ACTIVE_JOURNEY_LIMIT} onCancel={()=>setStarterVersion(value=>value+1)}/>
-  {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate}/>}
+  {itineraries.length>0&&<TripPlanList plans={itineraries} dateAt={tripDate} now={journeyNow}/>}
   <PipDraftList/>
   <TripHistoryInsights plans={itineraries}/>
 

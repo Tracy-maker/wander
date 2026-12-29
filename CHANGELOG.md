@@ -2,6 +2,11 @@
 
 Record date, SHA/PR and affects/does not affect, acceptance evidence, limitations and deployment state for each material change. Existing evidence and operational records remain in docs. “Preview” is not “released.”
 
+## Final Feature Freeze maintenance candidate — 29 December AEDT
+
+- Unify the last product-stability work on PR #213 (starting `a48f2365`) and reuse the existing journey-lifecycle PR #211. Retain current live release and rollback, verified source labels, manual/AI planning, free-plan quota safeguards and existing UI identity.
+- Track exact combined acceptance and open real-service gates in [the final checklist](docs/FINAL-FEATURE-FREEZE.md). The underlying PR passes are not proof of the integrated candidate or an official deployment.
+
 ## Maintenance candidate — exact route refusal, request resilience and defensive validation (25 December AEDT)
 
 - Live 61e9b48 Singapore evidence: walking 5/6 genuine legs with one failed endpoint geometry; drive 400 no-nearby-edge unnecessarily activated account-wide cooldown. Scope only documented road rejection to exact mode/ordered waypoint cache, 120s; retain conservative debit, 2850 shared stop and global faults. A missing road remains unavailable, not an invented route. No extra real supplier calls.

@@ -9,7 +9,7 @@ export const temporaryModePreference='wander.temporary-mode.v1';
 const erasurePrefix='wander.workspace-erasure-pending.v1.';
 const erasureKey=(uid:string)=>erasurePrefix+encodeURIComponent(uid);
 export const isAccountErasureMarker=(key:string)=>key.startsWith(erasurePrefix);
-const exact=new Set(['wanderwhiz.trip.v1','wander.pip.itineraries.v1','wanderwhiz.pip.v2','wander.tracker-currency-by-day.v1','wander.fx-reminder.days','wanderwhiz.event.destination.v1','wander.workspace-background.v1','wander.workspace.private-archive.v1']);
+const exact=new Set(['wanderwhiz.trip.v1','wander.pip.itineraries.v1','wanderwhiz.pip.v2','wander.tracker-currency-by-day.v1','wander.fx-reminder.days','wanderwhiz.event.destination.v1','wander.workspace-background.v1','wander.workspace.private-archive.v1','wander.trip.starter-draft.v1']);
 const privatePrefixes=['wander.trip.lifecycle.v1.','wander.pip.review-draft.v1.','wander.trip.explore-day.v1.','wander.trip.map-city.v1.','wanderwhiz.trip-weather-viewed.v1:','wander.workspace.private-draft-version.v1.','wander.workspace.private-recovery-meta.v1.'];
 export const privateWorkspaceKey=(key:string)=>exact.has(key)||privatePrefixes.some(prefix=>key.startsWith(prefix));
 // A key may need identity isolation without being travel data for erasure.

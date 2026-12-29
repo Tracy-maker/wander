@@ -1,0 +1,283 @@
+{
+  "checkedOn": "2026-12-29",
+  "expiresOn": "2027-01-05",
+  "cities": [
+    {
+      "city": "Sydney",
+      "admin": "AU-NSW",
+      "zone": "Australia/Sydney",
+      "centre": [
+        -33.8688,
+        151.2093
+      ],
+      "aliases": [
+        "City of Sydney"
+      ],
+      "entries": [
+        {
+          "id": "sydney-comedy-revue",
+          "title": "2026 Sydney comedy revue",
+          "venue": "State Theatre",
+          "category": "Comedy",
+          "publisher": "City of Sydney What's On",
+          "url": "https://whatson.cityofsydney.nsw.gov.au/events/2026-sydney-comedy-revue",
+          "dates": [
+            "2026-12-29"
+          ],
+          "cost": "paid"
+        },
+        {
+          "id": "sydney-darling-harbour-nye",
+          "title": "New Year's Eve at Darling Harbour",
+          "venue": "Cockle Bay, Darling Harbour",
+          "category": "Festival",
+          "publisher": "City of Sydney What's On",
+          "url": "https://whatson.cityofsydney.nsw.gov.au/events/new-years-eve-at-darling-harbour",
+          "dates": [
+            "2026-12-31"
+          ],
+          "cost": "free"
+        },
+        {
+          "id": "sydney-salsa",
+          "title": "Free Salsa Classes in Kings Cross",
+          "venue": "Juanita Nielsen Community Centre",
+          "category": "Workshops",
+          "publisher": "City of Sydney What's On",
+          "url": "https://whatson.cityofsydney.nsw.gov.au/events/free-salsa-classes-in-woolloomooloo",
+          "dates": [
+            "2026-12-30"
+          ],
+          "cost": "free"
+        }
+      ]
+    },
+    {
+      "city": "Perth",
+      "admin": "AU-WA",
+      "zone": "Australia/Perth",
+      "centre": [
+        -31.9523,
+        115.8613
+      ],
+      "aliases": [
+        "City of Perth"
+      ],
+      "entries": [
+        {
+          "id": "perth-riverside-fun-fair",
+          "title": "Riverside Nights Fun Fair",
+          "venue": "Langley Park",
+          "category": "Family",
+          "publisher": "Visit Perth",
+          "url": "https://www.visitperth.com/events/riverside-nights-fun-fair/",
+          "dates": [
+            "2026-12-29",
+            "2026-12-30",
+            "2026-12-31",
+            "2027-01-01",
+            "2027-01-02",
+            "2027-01-03",
+            "2027-01-04",
+            "2027-01-05"
+          ],
+          "cost": "unknown"
+        },
+        {
+          "id": "perth-nye",
+          "title": "New Year's Eve",
+          "venue": "Supreme Court Gardens, Langley Park and Elizabeth Quay",
+          "category": "Festival",
+          "publisher": "Visit Perth",
+          "url": "https://www.visitperth.com/events/new-years-eve",
+          "dates": [
+            "2026-12-31"
+          ],
+          "cost": "unknown"
+        }
+      ]
+    },
+    {
+      "city": "Darwin",
+      "admin": "AU-NT",
+      "zone": "Australia/Darwin",
+      "centre": [
+        -12.4634,
+        130.8456
+      ],
+      "aliases": [
+        "Darwin City",
+        "City of Darwin"
+      ],
+      "entries": [
+        {
+          "id": "darwin-discovery-centre",
+          "title": "Discovery Centre Drop-In Activities",
+          "venue": "Museum and Art Gallery of the Northern Territory",
+          "category": "Family",
+          "publisher": "Discover Darwin",
+          "url": "https://discover.darwin.nt.gov.au/events/discovery-centre-drop-activities",
+          "dates": [
+            "2026-12-29"
+          ],
+          "cost": "unknown"
+        },
+        {
+          "id": "darwin-waterfront-nye",
+          "title": "New Year's Eve – Darwin Waterfront",
+          "venue": "Darwin Waterfront",
+          "category": "Festival",
+          "publisher": "Darwin Waterfront Precinct",
+          "url": "https://www.waterfront.nt.gov.au/new-year-s-eve-at-darwin-waterfront",
+          "dates": [
+            "2026-12-31"
+          ],
+          "cost": "free"
+        },
+        {
+          "id": "darwin-telstra-natsiaa",
+          "title": "2026 Telstra NATSIAA Exhibition",
+          "venue": "Museum and Art Gallery of the Northern Territory",
+          "category": "Exhibitions",
+          "publisher": "MAGNT",
+          "url": "https://www.magnt.net.au/2026-telstra-natsiaa-exhibition",
+          "dates": [
+            "2026-12-29",
+            "2026-12-30",
+            "2026-12-31",
+            "2027-01-02",
+            "2027-01-03",
+            "2027-01-04",
+            "2027-01-05"
+          ],
+          "cost": "unknown"
+        }
+      ]
+    },
+    {
+      "city": "Melbourne",
+      "admin": "AU-VIC",
+      "zone": "Australia/Melbourne",
+      "centre": [
+        -37.8136,
+        144.9631
+      ],
+      "aliases": [
+        "City of Melbourne",
+        "Naarm"
+      ],
+      "entries": [
+        {
+          "id": "melbourne-test-festival",
+          "title": "Boxing Day Test Festival",
+          "venue": "Yarra Park, East Melbourne",
+          "category": "Sport",
+          "publisher": "What's On Melbourne",
+          "url": "https://whatson.melbourne.vic.gov.au/things-to-do/boxing-day-test-festival",
+          "dates": [
+            "2026-12-29"
+          ],
+          "cost": "unknown"
+        },
+        {
+          "id": "melbourne-guided-walk",
+          "title": "Free Guided Walk",
+          "venue": "Royal Botanic Gardens Victoria – Melbourne Gardens",
+          "category": "Tours",
+          "publisher": "What's On Melbourne",
+          "url": "https://whatson.melbourne.vic.gov.au/things-to-do/free-guided-walk",
+          "dates": [
+            "2026-12-29"
+          ],
+          "cost": "free"
+        },
+        {
+          "id": "melbourne-book-exhibition",
+          "title": "World of the Book",
+          "venue": "State Library Victoria",
+          "category": "Exhibitions",
+          "publisher": "What's On Melbourne",
+          "url": "https://whatson.melbourne.vic.gov.au/things-to-do/world-of-the-book",
+          "dates": [
+            "2026-12-29",
+            "2026-12-30"
+          ],
+          "cost": "unknown"
+        }
+      ]
+    },
+    {
+      "city": "Adelaide",
+      "admin": "AU-SA",
+      "zone": "Australia/Adelaide",
+      "centre": [
+        -34.9285,
+        138.6007
+      ],
+      "aliases": [
+        "City of Adelaide"
+      ],
+      "entries": [
+        {
+          "id": "adelaide-curiosity",
+          "title": "CURIOSITY: Building Breakthroughs in LEGO® Bricks",
+          "venue": "South Australian Museum",
+          "category": "Exhibitions",
+          "publisher": "South Australian Museum",
+          "url": "https://whatson.samuseum.sa.gov.au/curiosity",
+          "dates": [
+            "2026-12-29",
+            "2026-12-30",
+            "2026-12-31",
+            "2027-01-01",
+            "2027-01-02",
+            "2027-01-03",
+            "2027-01-04",
+            "2027-01-05"
+          ],
+          "cost": "paid"
+        },
+        {
+          "id": "adelaide-mortlock",
+          "title": "Christmas at the Mortlock",
+          "venue": "State Library of South Australia, Mortlock Chamber",
+          "category": "Exhibitions",
+          "publisher": "State Library of South Australia",
+          "url": "https://www.slsa.sa.gov.au/events/christmas-at-mortlock-0",
+          "dates": [
+            "2026-12-29"
+          ],
+          "cost": "unknown"
+        }
+      ]
+    },
+    {
+      "city": "Brisbane",
+      "admin": "AU-QLD",
+      "zone": "Australia/Brisbane",
+      "centre": [
+        -27.4698,
+        153.0251
+      ],
+      "aliases": [
+        "Brisbane City",
+        "City of Brisbane"
+      ],
+      "entries": [
+        {
+          "id": "brisbane-tape-it",
+          "title": "Tape It!",
+          "venue": "Museum of Brisbane, City Hall",
+          "category": "Art",
+          "publisher": "Museum of Brisbane",
+          "url": "https://www.museumofbrisbane.com.au/whats-on/tape-it/",
+          "dates": [
+            "2026-12-29",
+            "2026-12-30"
+          ],
+          "cost": "unknown"
+        }
+      ]
+    }
+  ]
+}

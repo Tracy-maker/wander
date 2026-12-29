@@ -10,7 +10,7 @@ import {auth} from '../../firebase';
 import {itinerariesChanged} from '../../utils/pipItinerary.mjs';
 import {lifecycleEvent} from '../../utils/tripLifecycle.mjs';
 import {encodeDeviceBackup,readDeviceBackup} from '../../utils/deviceBackup.mjs';
-import {backupFromWorkspace,readWorkspaceRows,deviceTravelDataChanged,equalRows,mergeTravelWorkspaces,replaceTravelWorkspace,sameWorkspace,workspaceApplied,workspaceFromBackup} from '../../utils/travelWorkspace';
+import {assertWorkspaceJourneyCapacity,backupFromWorkspace,readWorkspaceRows,deviceTravelDataChanged,equalRows,mergeTravelWorkspaces,replaceTravelWorkspace,sameWorkspace,workspaceApplied,workspaceFromBackup} from '../../utils/travelWorkspace';
 import {accommodationWorkspaceEnabled,eraseAccountCloudData,loadWorkspace,watchWorkspaceRevision,workspaceHeadStamp,writeWorkspace} from '../../utils/travelWorkspaceFirebase';
 import type {WorkspaceRow,WorkspaceConflict} from '../../utils/travelWorkspace';
 import type {CloudWorkspace} from '../../utils/travelWorkspaceFirebase';
@@ -61,7 +61,7 @@ function brief(row:WorkspaceRow|undefined){
 }
 function human(error:unknown){
  const value=error instanceof Error?error.message:'';
- return /^(Your cloud workspace changed|This device has too many|These changes are too large|The cloud workspace|Could not apply|Could not finish applying|A saved record|This backup is too large)/.test(value)?
+ return /^(Your cloud workspace changed|This device has too many|These changes are too large|The cloud workspace|Could not apply|Could not finish applying|A saved record|This backup is too large|You can keep up to 3 active trips)/.test(value)?
    value:'Could not complete this workspace action. Review your local data and try again.';
 }
 
@@ -115,7 +115,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
  },[uid,isOwner]);
  const persist=useCallback(async (plan:Review,next:WorkspaceRow[],applyHere:()=>boolean=()=>true)=>{
   if(!isOwner()||!sameWorkspace(plan.local,read(uid,localStorage)))throw Error('Your cloud workspace changed before saving. Review this device again.');
-  backupFromWorkspace(next);
+  assertWorkspaceJourneyCapacity(plan.cloud.rows,next);
   const version=await writeWorkspace(uid,plan.cloud,next);
   if(!isOwner())return;
   if(!sameWorkspace(plan.local,read(uid,localStorage))){
@@ -126,7 +126,7 @@ export default function TravelWorkspacePanel({uid,disabled,portal,routeKey}:Prop
   }
   if(!sameWorkspace(plan.local,next)){
    if(!applyHere())return; // Retry this incoming copy when the page is visible again.
-   replaceTravelWorkspace(localStorage,next,uid,accommodationWorkspaceEnabled);
+   replaceTravelWorkspace(localStorage,next,uid,accommodationWorkspaceEnabled,plan.cloud.rows);
    window.dispatchEvent(new Event(tripStaysChanged));
    window.dispatchEvent(new Event(workspaceApplied));
    window.dispatchEvent(new Event(itinerariesChanged));

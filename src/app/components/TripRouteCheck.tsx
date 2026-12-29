@@ -27,11 +27,12 @@ function routeDistance(legs:Leg[]){
 type Warning='unverified'|'partial';
 type Pair={from:Stop;to:Stop};
 const samePin=({from,to}:Pair)=>from.point[0]===to.point[0]&&from.point[1]===to.point[1];
-type RouteFailure='configuration_error'|'route_rate_limited'|'same_location'|'geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified'|'cancelled';
+type RouteFailure='configuration_error'|'route_rate_limited'|'network_error'|'same_location'|'geoapify_daily_limit'|'not_covered'|'no_verified_route'|'unavailable'|'timed_out'|'connection_unverified'|'cancelled';
 type RouteRecord={ok:true;route:Estimate;paths:RoutePath[];incomplete:boolean;requestedTime:string}|{ok:false;reason:RouteFailure};
 const failureText:Record<RouteFailure,string>={
  configuration_error:'Routing configuration needs attention. Please try again later.',
  route_rate_limited:'Too many route checks just now. Please wait a minute and try again.',
+ network_error:'We couldn’t connect to the route service. Check your internet connection and try again.',
  same_location:'These two stops share the same map pin. No street route was requested for this connection.',
  geoapify_daily_limit:'Backup routing limit reached.',
  not_covered:'This leg is outside the connected routing coverage.',
@@ -51,6 +52,7 @@ const maxDayLegs=10;
 function failureFor(data:any):RouteFailure{
  const notice=data?.notice;
  if(notice==='route_service_configuration')return 'configuration_error';
+ if(notice==='route_network_error')return 'network_error';
  if(notice==='geoapify_daily_limit'||notice==='route_rate_limited'||notice==='configuration_error')return notice;
  if(data?.status==='not_covered'||data?.status==='no_verified_route'||data?.status==='timed_out')return data.status;
  return 'unavailable';
@@ -77,6 +79,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
  const [loadingCoverage,setLoadingCoverage]=useState(false),[coverageAttempt,setCoverageAttempt]=useState(0);
+ const [coverageFailure,setCoverageFailure]=useState<RouteFailure|null>(null);
  const match=(from:Stop,to:Stop,manifest=coverage)=>manifest?.regions.find(r=>r.modes.includes(mode)&&[from.point,to.point].every(([lat,lon])=>!r.bounds||(lat>=r.bounds[0]&&lat<=r.bounds[1]&&lon>=r.bounds[2]&&lon<=r.bounds[3])));
  const fallbackCapacity=(manifest:Coverage|null)=>{
   const limit=manifest?.geoapifyFallback?.maxWaypoints;
@@ -89,9 +92,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  useEffect(()=>{
   if(dock||!expanded||coverage)return;
   const control=new AbortController();
-  setLoadingCoverage(true);
+  setLoadingCoverage(true);setCoverageFailure(null);
   loadCoverage(control.signal).then(data=>{if(!control.signal.aborted&&data)setCoverage(data);})
-   .catch(()=>{}).finally(()=>{if(!control.signal.aborted)setLoadingCoverage(false);});
+   .catch(error=>{if(!control.signal.aborted)setCoverageFailure(error instanceof TypeError?'network_error':error?.name==='TimeoutError'?'timed_out':'unavailable');}).finally(()=>{if(!control.signal.aborted)setLoadingCoverage(false);});
   return ()=>control.abort();
  },[dock,expanded,coverage,coverageAttempt]);
  const [loading,setLoading]=useState(false),[checked,setChecked]=useState(false);
@@ -195,7 +198,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  // identical endpoints at the hotel). Link to the first unresolved leg instead.
  const fallbackHref=mode!=='transit'&&wholeExternal?.includesAll?wholeExternal.href:mapsDirections(firstMissing.from.point,firstMissing.to.point,mode);
  const fallbackLink=<a href={fallbackHref} target="_blank" rel="noopener noreferrer">{mode!=='transit'&&wholeExternal?.includesAll&&totalStops>2?'Open whole route in Google Maps':'Check in Google Maps'}</a>;
- const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='configuration_error'?failureText.configuration_error:reason==='route_rate_limited'?failureText.route_rate_limited:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='same_location'?'These stops share the same map pin; no street route was requested.':reason==='no_verified_route'?'Route unavailable: no reliable route found. Check the map pins or try another mode.':reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
+ // External planners do not inherit WanderWhiz's requested date or time.
+ const transitFallbackNote=mode==='transit'&&<p className="ww-route-caption">{confirm?'Open '+confirm.authority+' or Google Maps':'Open Google Maps'} to check the connection for your travel date and time. Set the date and departure time there. Your trip stays unchanged.</p>;
+ const fallbackReason=(reason?:RouteFailure|null)=>reason==='geoapify_daily_limit'? backupLimitText:reason==='configuration_error'?failureText.configuration_error:reason==='route_rate_limited'?failureText.route_rate_limited:reason==='network_error'?failureText.network_error:reason==='not_covered'?'Route unavailable: local routing coverage is limited.':reason==='same_location'?'These stops share the same map pin; no street route was requested.':reason==='no_verified_route'?(mode==='transit'?'We couldn’t confirm public transport for your selected date and time. Services may still be running. Check the official planner.':'Route unavailable: no reliable route found. Check the map pins or try another mode.'):reason==='timed_out'?'Route unavailable: the check timed out.':reason==='cancelled'?'Route check stopped when you left the map.':'Route temporarily unavailable.';
 
  const wholeDayFirst=totalStops>2;
  const hiddenStops=totalStops>stops.length;
@@ -222,6 +227,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   const label=row.ok?'Path not verified':({
    configuration_error:'Configuration needs attention',
    route_rate_limited:'Please wait and retry',
+   network_error:'Connection unavailable',
    same_location:'Same map pin',
    geoapify_daily_limit:'Backup routing limit reached',
    not_covered:'Not covered',
@@ -466,14 +472,16 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   // old verdict. Healthy cached manifests still avoid repeated GETs. This is a
   // non-metered GET only, and does not dispatch a route until coverage is valid.
   if(!manifest||(mode!=='transit'&&(manifest.roadFallbackUnavailable||!supports(manifest)))){
-   const control=new AbortController();pending.current=control;setLoadingCoverage(true);
-   manifest=await loadCoverage(control.signal).catch(()=>null);
+   const control=new AbortController();pending.current=control;setLoadingCoverage(true);setCoverageFailure(null);
+   let issue:RouteFailure|null=null;
+   manifest=await loadCoverage(control.signal).catch(error=>{issue=error instanceof TypeError?'network_error':error?.name==='TimeoutError'?'timed_out':'unavailable';return null;});
    if(pending.current!==control)return;
    pending.current=null;setLoadingCoverage(false);
    if(control.signal.aborted)return;
    if(manifest)setCoverage(manifest);
+   else {setCoverage(null);setCoverageFailure(issue??'unavailable');}
   }
-  if(!manifest){setDayNote('Route service temporarily unavailable. Try again or use external directions.');return;}
+  if(!manifest)return;
   if(wholeDayFirst||!supports(manifest))void checkDay(selectedIndex,manifest);
   else void check(pair.from,pair.to,false,manifest);
  }
@@ -492,7 +500,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  </div>;
  const busy=loadingCoverage||loading||orderBusy||dayBusy;
  const hasDrivingGap=mode==='car'&&dayResults.some(row=>!row.ok&&row.reason==='no_verified_route');
- const drivingServiceIssue=dayQuotaReached||dayResults.some(row=>!row.ok&&['route_rate_limited','configuration_error','timed_out','unavailable','cancelled'].includes(row.reason));
+ const drivingServiceIssue=dayQuotaReached||dayResults.some(row=>!row.ok&&['route_rate_limited','configuration_error','network_error','timed_out','unavailable','cancelled'].includes(row.reason));
  const partialDrive=mode==='car'&&Boolean(dayEstimate&&dayEstimate.checked>0&&dayEstimate.checked<dayEstimate.expected);
  const recoveryLabel=mode==='car'?(dayEstimate?.checked?'Check remaining driving routes':'Show available driving routes'):(dayEstimate?.checked?'Check remaining connections':'Check individual connections');
  return <section className="ww-trip-route-check" data-route-visible={visible} data-route-engaged={expanded} aria-label="Travel estimate">
@@ -510,11 +518,12 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     </details>}
     {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
     {expanded&&!canEstimate&&!loadingCoverage&&!dayBusy&&!dayEstimate&&!hiddenStops&&candidates.length<=maxDayLegs&&<div className="ww-route-external">{coverage
-     ?<p>{mode==='transit'?'Public transport routing isn’t available for these stops.':dock?modeName+' isn’t covered for these stops.':coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'}{confirm?' Check the official planner for routes and timetables.':' No verified route is drawn.'}</p>
-     :<><p>Route service temporarily unavailable. Try again or use external directions.</p>
+     ?<p>{mode==='transit'?'Public transport routing isn’t available for these stops.':dock?modeName+' isn’t covered for these stops.':coverage.regions.length===0?'Real route services aren’t connected to this build.':modeName+' coverage doesn’t include these stops.'}{confirm?' Check '+confirm.authority+' for routes and timetables.':' No verified route is drawn.'}</p>
+     :<><p>{coverageFailure==='network_error'?failureText.network_error:coverageFailure==='timed_out'?'Route coverage check timed out. Try again or use external directions.':'Route service temporarily unavailable. Try again or use external directions.'}</p>
       {!dock&&<ActionButton onClick={()=>setCoverageAttempt(a=>a+1)}>Retry coverage</ActionButton>}</>}
      {fallbackLink}
-     {confirm&&<details><summary>Local transport information</summary>{officialLink}</details>}
+     {confirm&&officialLink}
+     {transitFallbackNote}
     </div>}
     {!dayEstimate&&!dayBusy&&!loadingCoverage&&(hiddenStops||exceedsDayLimit||expanded&&!canEstimate)&&externalPairs}
     {!dock&&(!loadingCoverage&&hiddenStops||checked&&!dayEstimate&&!estimate)&&
@@ -523,6 +532,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
    </form>
    {dayBusy&&<p role="status">{hasPinGaps?'Checking connections with confirmed locations…':'Checking the whole day in your stop order…'}</p>}
    {dayNote&&<p role="status">{dayNote}</p>}
+   {expanded&&!coverage&&!loadingCoverage&&(hiddenStops||exceedsDayLimit)&&coverageFailure&&<p role="status">{failureText[coverageFailure]}</p>}
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
     <strong>{dayEstimate.checked===dayEstimate.expected?(nativeTransit?'Transit paths for all '+totalStops+' stops':'Route for all '+totalStops+' stops'):dayEstimate.checked>0?(partialDrive?'Some driving directions are ready':'Only part of the day could be verified'):dayQuotaReached?'Daily routing allowance reached':dayResults.some(row=>!row.ok&&row.reason==='route_rate_limited')?'Please wait before checking routes again':dayResults.some(row=>!row.ok&&row.reason==='configuration_error')?'Route configuration unavailable':dayResults.every(row=>!row.ok&&row.reason==='not_covered')?'Routing coverage unavailable for this day':hasDrivingGap&&!drivingServiceIssue?(mayRecover?'We couldn’t map the whole drive':'We couldn’t find driving directions for these stops'):'No route could be verified for the day'}</strong>
     {mayRecover&&(mode!=='car'||noDayRoute)&&<p>{mode==='car'?'Some places may be away from a public road or in a pedestrian-only area. Select Show available driving routes to map the parts we can confirm.':'The whole-day request could not verify every connection. Check individual connections to keep available routes and identify stops that may need a different mode or a confirmed access point.'}</p>}
@@ -540,11 +550,11 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
       <span>{from.title} → {to.title}</span><span>{label}</span>
      </li>)}
     </ul>}
-    {dayEstimate.checked<dayEstimate.expected&&confirm&&!noDayRoute&&officialLink}
+    {dayEstimate.checked<dayEstimate.expected&&confirm&&officialLink}
+    {dayEstimate.checked<dayEstimate.expected&&mode==='transit'&&transitFallbackNote}
    </div>}
    {dayEstimate&&<details className="ww-route-options">
     <summary>{mode==='transit'?'Directions and transfers':'Route details'}</summary>
-    {noDayRoute&&confirm&&officialLink}
     {noDayRoute&&!(mode==='car'&&hasDrivingGap&&!mayRecover&&!drivingServiceIssue)&&unverified.length>0&&<ul className="ww-route-missing ww-reading-note" aria-label="Unverified connections">{unverified.map(({from,to,label})=><li key={routeLegKey(from,to)}><span>{from.title} → {to.title}</span><span>{label}</span></li>)}</ul>}
     <ol className="ww-route-day-details">
      {candidates.map(({from,to},i)=>{
@@ -588,7 +598,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      {mode==='transit'&&estimate.source!=='geoapify'&&source&&<RouteSource source={source}/>}
      <details><summary>Steps and transfers</summary><ul>{estimate.legs.map((l,i)=><li key={i}>{[l.mode==='WALK'?'Walk':l.mode==='CAR'?'Drive':l.mode,l.route?.shortName||l.route?.longName].filter(Boolean).join(' ')}{l.route?': '+l.from.name+' → '+l.to.name:''}{l.transitInstructions?.length?<ul>{l.transitInstructions.map((step,i)=><li key={i}>{step}</li>)}</ul>:null}</li>)}</ul></details>
     </div>}
-    {checked&&!estimate&&!dayEstimate&&<p className="ww-route-no-result ww-reading-note" role="status">{fallbackReason(failure)} {fallbackLink}</p>}
+    {checked&&!estimate&&!dayEstimate&&<><p className="ww-route-no-result ww-reading-note" role="status">{fallbackReason(failure)} {fallbackLink} {officialLink}</p>{transitFallbackNote}</>}
     {checked&&!dayEstimate&&<ActionButton onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</ActionButton>}
    </div>
   </>}

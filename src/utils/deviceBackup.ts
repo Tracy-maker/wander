@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import {DEVICE_TRIP_LIMIT,itinerariesChanged,itineraryKey,validateEditableItinerary} from './pipItinerary.mjs';
 import type {PortableItinerary} from './pipItinerary.mjs';
+import {activeJourneyLimitMessage,assertActiveJourneyTransition,journeyStorageWithChanges} from './journeyCapacity.ts';
 import {STORAGE,sanitizeTrip,parseStoredTrip} from './tripPlan.mjs';
 import {checkedTripLifecycle,lifecycleKeyPrefix,unlinkedNotesId} from './tripLifecycle.mjs';
 import {decodeTripStays,encodeTripStays,parseTripStaysKey,tripStaysChanged,tripStaysStorageKey} from './stayStorage.ts';
@@ -127,6 +128,7 @@ export function restoreDeviceBackup(storage:DeviceStorage,backup:DeviceBackup,ow
   const raw=storage.getItem(key),stay=parseTripStaysKey(key);
   if(raw!==null)clean(stay?stayKey(stay.tripId):key,raw);
  }
+ assertActiveJourneyTransition(storage,journeyStorageWithChanges(storage,targets));
  atomicEntries(storage,targets);
 }
 
@@ -137,6 +139,7 @@ export function appendMissingTripsToBackup(storage:Pick<DeviceStorage,'getItem'>
  // normalizer must not rewrite another device's legacy data during a trip sync.
  if(source!==null)parseDeviceBackup(source);
  const backup:DeviceBackup=source===null?{schema:1,entries:Object.create(null)}:JSON.parse(source);
+ const previous={...backup.entries};
  const raw=storage.getItem(itineraryKey);
  const outgoing:PortableItinerary[]=JSON.parse(raw===null?'[]':clean(itineraryKey,raw));
  const existing:PortableItinerary[]=JSON.parse(backup.entries[itineraryKey]??'[]');
@@ -149,6 +152,7 @@ export function appendMissingTripsToBackup(storage:Pick<DeviceStorage,'getItem'>
   const raw=storage.getItem(stayKey(trip.id,ownerId));
   if(raw!==null)backup.entries[stayKey(trip.id)]=canonicalStay(stayKey(trip.id),raw);
  }
+ assertActiveJourneyTransition({getItem:key=>previous[key]??null},{getItem:key=>backup.entries[key]??null});
  return {count:additions.length,payload:encodeDeviceBackup(backup)};
 }
 
@@ -172,6 +176,7 @@ export function copyMissingBackupTrips(storage:Pick<DeviceStorage,'getItem'|'set
   if(storage.getItem(local)!==null)throw Error('A saved record could not be read. Nothing was changed.');
   if(incoming!==undefined)writes.set(local,incoming);
  }
+ assertActiveJourneyTransition(storage,journeyStorageWithChanges(storage,writes));
  atomicEntries(storage,writes);
  if(typeof window!=='undefined'){window.dispatchEvent(new Event(itinerariesChanged));window.dispatchEvent(new Event(tripStaysChanged));}
  return missing.length;
@@ -227,13 +232,18 @@ export function reviewBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'>,so
    after:after.stops.filter(stop=>!before.stops.some(other=>other.id===stop.id&&other.text===stop.text)).map(stop=>stop.text),
    ...(before.overview!==after.overview?{currentDetails:before.overview,backupDetails:after.overview}:{})}};
  });
+ const incomingById=new Map(incoming.map(plan=>[plan.id,plan]));
+ const localIds=new Set(local.map(plan=>plan.id));
+ const next=[...local.map(plan=>incomingById.get(plan.id)??plan),...incoming.filter(plan=>!localIds.has(plan.id))];
+ let capacityError='';
+ try{assertActiveJourneyTransition(storage,journeyStorageWithChanges(storage,new Map([[itineraryKey,JSON.stringify(next)]])));}catch{capacityError=activeJourneyLimitMessage()+' Your existing trips are unchanged.';}
  return {added:row.added,changed:row.changed,changes,incomingCount:incoming.length,localOnlyCount:row.notInBackup,
-  fits:local.length+row.added<=DEVICE_TRIP_LIMIT,snapshot:JSON.stringify([source,raw,staySnapshots])};
+  fits:local.length+row.added<=DEVICE_TRIP_LIMIT&&!capacityError,capacityError,snapshot:JSON.stringify([source,raw,staySnapshots])};
 }
 export function applyBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'|'setItem'|'removeItem'>,source:string,snapshot:string,ownerId:Owner=null){
  const review=reviewBackupTripUpdates(storage,source,ownerId);
  if(review.snapshot!==snapshot)throw Error('A copy changed since this review. Nothing was changed.');
- if(!review.fits)throw Error('Not enough room for all new trips on this device. No trips were changed.');
+ if(!review.fits)throw Error(review.capacityError||'Not enough room for all new trips on this device. No trips were changed.');
  if(!review.changes.length)return 0;
  const existing=JSON.parse(storage.getItem(itineraryKey)??'[]') as (Identified&{conversation?:unknown})[];
  const safe=parseDeviceBackup(source);
@@ -251,6 +261,7 @@ export function applyBackupTripUpdates(storage:Pick<DeviceStorage,'getItem'|'set
   if(change.action==='Add'&&storage.getItem(key)!==null)throw Error('A saved record could not be read. Nothing was changed.');
   if(raw!==undefined)writes.set(key,raw);
  }
+ assertActiveJourneyTransition(storage,journeyStorageWithChanges(storage,writes));
  atomicEntries(storage,writes);
  if(typeof window!=='undefined'){window.dispatchEvent(new Event(itinerariesChanged));window.dispatchEvent(new Event(tripStaysChanged));}
  return review.changes.length;
@@ -284,7 +295,9 @@ export function reviewDeviceReplacement(storage:Pick<DeviceStorage,'getItem'>,so
    otherChanges.push(id===unlinkedNotesId?'Notes without a linked trip':'Trip progress, visits and notes'+(plan?.name?' for '+plan.name:''));
   }
  }
- return {rows:rows.filter(r=>r.changes.length),otherEntries:otherChanges.length,otherChanges,requiresBackup,
+ let capacityError='';
+ try{assertActiveJourneyTransition(storage,journeyStorageWithChanges(storage,backupTargets(storage,backup,ownerId)));}catch{capacityError=activeJourneyLimitMessage()+' Your existing trips are unchanged.';}
+ return {rows:rows.filter(r=>r.changes.length),otherEntries:otherChanges.length,otherChanges,requiresBackup,capacityError,
   // Kept only in memory so a write cannot proceed after a different tab edits the reviewed records.
   snapshot:JSON.stringify([source,snapshots])};
 }

@@ -9,7 +9,7 @@ import type {SimulationContext} from './whatIfSimulation.ts';
 
 type Life=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 export type ConfirmedOptionalCost=Readonly<{stopId:string;amount:number;currency:string;optionalAndUnpaid:true}>;
-type Options=Readonly<{confirmed?:ConfirmedOptionalCost;expenses:readonly Expense[];preferredIds?:readonly string[];ceiling?:number}>;
+type Options=Readonly<{confirmed?:ConfirmedOptionalCost;expenses:readonly Expense[];preferredIds?:readonly string[];ceiling?:number;percentage?:number}>;
 type Ready=Readonly<{status:'ready';items:EditableActivity[];summary:string;details:string[];affected:string[];
  budget:{currency:string;target:number;savings:number;original:number;suggested:number;tripBudget:number|null}}>;
 export type SpendLessProposal=Ready|Readonly<{status:'unavailable';reason:string}>;
@@ -65,7 +65,9 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
  const selected=futureDay(plan,life,c);
  if(!selected)return un(protectedWhatIfDay);
  const {day}=selected;
- const targetMinor=costMinor(target,plan.currency)??(options?.ceiling!==undefined?0:null);
+ const percentage=options?.percentage;
+ if(percentage!==undefined&&(!Number.isFinite(percentage)||percentage<=0||percentage>100||options?.ceiling!==undefined))return un('Enter a savings percentage between 0 and 100.');
+ const targetMinor=costMinor(target,plan.currency)??(options?.ceiling!==undefined||percentage!==undefined?0:null);
  if(!/^[A-Z]{3}$/.test(plan.currency)||targetMinor===null)return un('Enter a positive savings goal in the trip currency.');
  if(!options)return un('No checked prices for optional, unpaid stops are available.');
  const choices=eligibleSpendLessStops(plan,life,c,options.expenses);
@@ -86,10 +88,11 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
  }
  const knownTotal=known.reduce((sum,row)=>sum+row.amountMinor,0);
  if(!known.length)return un('No checked prices are saved for this day. Add one to compare.');
+ if(!Number.isSafeInteger(knownTotal))return un('Those prices cannot be reliably compared.');
  const ceiling=options.ceiling;
  const maxMinor=ceiling===undefined?null:minorUnits(ceiling,currency);
  if(ceiling!==undefined&&(maxMinor===null||maxMinor<0))return un('Enter a valid remaining cost ceiling.');
- const goal=maxMinor===null?targetMinor:knownTotal-maxMinor;
+ const goal=percentage!==undefined?Math.ceil(knownTotal*(percentage/100)):maxMinor===null?targetMinor:knownTotal-maxMinor;
  if(goal<=0)return un('The known optional costs already fit this limit. Unpriced items and transport fares still need checking.');
  // Enumerate up to 12 known items. A bounded fallback still reports only
  // the actual subset saved, never a claim about the entire day or optimality.
@@ -128,6 +131,7 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
    known.length===1?'Only this activity cost is compared. Other costs and transport fares are not included.':
     'Only checked optional, unpaid activity costs are compared. Unknown costs and transport fares are not included.',
    ...(ceiling!==undefined?['The entered limit applies to checked optional costs only. The full remaining cost is not verified.']:[]),
+   ...(percentage!==undefined?['The '+percentage+'% goal applies only to checked optional, unpaid costs. The full remaining cost is not verified.']:[]),
    'The trip budget, actual spending and payment records are unchanged.',
   ],budget:{currency,target:goal/scale,savings,original:comparison.before,suggested:comparison.after,tripBudget:plan.budget>0||plan.budgetIntent==='zero'?plan.budget:null}};
 

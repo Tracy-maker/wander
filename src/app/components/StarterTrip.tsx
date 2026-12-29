@@ -38,9 +38,8 @@ import {requestDeviceLocation} from '../../utils/deviceLocation.mjs';
 import '../pages/trip-itinerary.css';
 import {mayTransferFromSavedTrip,mayTransferFromTripPlans,reviewedTripOverlapKey,savedTripDateOverlaps,sharedTripStart,sharedTripStartForPlans,validArrivalTime} from '../../utils/tripArrival';
 import type {EditableItinerary,SavedItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
+import {readStarterTripDraft,writeStarterTripDraft,starterTripDraftKey,type StarterBudgetChoice as BudgetChoice,type StarterReview as Review} from '../../utils/starterTripDraft';
 
-type BudgetChoice='later'|'free'|'amount';
-type Review={plan:EditableItinerary;overlapKey:string;budgetChoice:BudgetChoice;openPip?:boolean;automatic?:boolean;discoveryDate?:string;draftApplied?:boolean};
 type Discovery =
  {kind:'idle'|'loading'|'error'|'no-city'} |
  {kind:'cities';cities:EventCity[]} |
@@ -66,14 +65,19 @@ export default function StarterTrip({currency,onCancel,savedPlans,activeLimitRea
  },[continueFrom,isOpen,location.key]);
  const origin=seed?.returnTo||(favoriteGroup?'/trip#trip-favorites':typeof location.state?.fromPlan==='string'&&/^[a-zA-Z0-9:_-]{1,160}$/.test(location.state.fromPlan)?'/trip/pip/'+encodeURIComponent(location.state.fromPlan):'/trip#trip-plans');
  const {trip}=useTrip();
- const [departureCity,setDepartureCity]=useState('');
- const [departureLocation,setDepartureLocation]=useState<EventCity|null>(null);
+ const draftContext=JSON.stringify([favoriteGroup,continueFrom,seed?.item.id??'',seed?.destination??'',seed?.eventDate??'']);
+ const [restoredDraft]=useState(()=>readStarterTripDraft(sessionStorage,draftContext));
+ const suppressDraftWrite=useRef(false);
+ const [draftStorageError,setDraftStorageError]=useState(false);
+ function clearStarterDraft(){suppressDraftWrite.current=true;try{sessionStorage.removeItem(starterTripDraftKey);}catch{/* Saving or cancelling a trip does not depend on session storage. */}}
+ const [departureCity,setDepartureCity]=useState(restoredDraft?.departureCity??'');
+ const [departureLocation,setDepartureLocation]=useState<EventCity|null>(restoredDraft?.departureLocation??null);
  const [departureStatus,setDepartureStatus]=useState('');
  const departureRequest=useRef<AbortController|null>(null);
  useEffect(()=>()=>departureRequest.current?.abort(),[]);
  function cancelDeparture(){departureRequest.current?.abort();departureRequest.current=null;setDepartureStatus('');}
  function locateDeparture(){
-  cancelDeparture();
+  cancelCityResolution();cancelDeparture();
   const ctrl=new AbortController();departureRequest.current=ctrl;
   setDepartureStatus('Finding your departure city…');
   const active=()=>departureRequest.current===ctrl&&!ctrl.signal.aborted;
@@ -97,29 +101,30 @@ export default function StarterTrip({currency,onCancel,savedPlans,activeLimitRea
    },()=>finish(),active);
   }catch{finish();}
  }
- const [destination,setDestination]=useState(seed?.destination||''),[error,setError]=useState(''),[days,setDays]=useState(seed?'1':'2');
- const [seedDay,setSeedDay]=useState(seed?'1':'');
- const [startDate,setStartDate]=useState(()=>seed?.eventDate||localDate()),[endDate,setEndDate]=useState(''),[custom,setCustom]=useState(false);
- const [optionalArrival,setOptionalArrival]=useState<OptionalArrivalChoice>({mode:'',time:''});
- const [revisedDates,setRevisedDates]=useState<{destination:string;departure:string;arrival:string}|null>(null);
- const [transfer,setTransfer]=useState<{key:string;choice:string;time:string;day:string}>({key:'',choice:'',time:'',day:''});
+ const [destination,setDestination]=useState(restoredDraft?.destination??(seed?.destination||'')),[error,setError]=useState(''),[days,setDays]=useState(restoredDraft?.days??(seed?'1':'2'));
+ const [seedDay,setSeedDay]=useState(restoredDraft?.seedDay??(seed?'1':''));
+ const [startDate,setStartDate]=useState(()=>restoredDraft?.startDate??(seed?.eventDate||localDate())),[endDate,setEndDate]=useState(restoredDraft?.endDate??''),[custom,setCustom]=useState(restoredDraft?.custom??false);
+ const [optionalArrival,setOptionalArrival]=useState<OptionalArrivalChoice>(restoredDraft?.optionalArrival??{mode:'',time:''});
+ const [revisedDates,setRevisedDates]=useState<{destination:string;departure:string;arrival:string}|null>(restoredDraft?.revisedDates??null);
+ const [transfer,setTransfer]=useState<{key:string;choice:string;time:string;day:string}>(restoredDraft?.transfer??{key:'',choice:'',time:'',day:''});
  const transferFields=useRef<HTMLFieldSetElement>(null);
- const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>('later'),[chosenCode,setChosenCode]=useState('');
- const [budgetScope,setBudgetScope]=useState<BudgetScope>({});
- const [budgetMode,setBudgetMode]=useState<BudgetMode>('balanced'),[budgetInput,setBudgetInput]=useState(''),[currencyNotice,setCurrencyNotice]=useState('');
- const [travelerCount,setTravelerCount]=useState(1);
- const [preferences,setPreferences]=useState<TripPreferences>({food:'',sight:'',pace:'balanced'});
+ const [budgetChoice,setBudgetChoice]=useState<BudgetChoice>(restoredDraft?.budgetChoice??'later'),[chosenCode,setChosenCode]=useState(restoredDraft?.chosenCode??'');
+ const [budgetScope,setBudgetScope]=useState<BudgetScope>(restoredDraft?.budgetScope??{});
+ const [budgetMode,setBudgetMode]=useState<BudgetMode>(restoredDraft?.budgetMode??'balanced'),[budgetInput,setBudgetInput]=useState(restoredDraft?.budgetInput??''),[currencyNotice,setCurrencyNotice]=useState('');
+ const [travelerCount,setTravelerCount]=useState(restoredDraft?.travelerCount??1);
+ const [accommodation,setAccommodation]=useState(restoredDraft?.accommodation??'');
+ const [preferences,setPreferences]=useState<TripPreferences>(restoredDraft?.preferences??{food:'',sight:'',pace:'balanced'});
  const [resolvingCity,setResolvingCity]=useState(false);
  const cityRequest=useRef<AbortController|null>(null);
  useEffect(()=>()=>cityRequest.current?.abort(),[]);
  function cancelCityResolution(){cityRequest.current?.abort();cityRequest.current=null;setResolvingCity(false);}
- const [chosenDays,setChosenDays]=useState<Record<string,string>>({});
- const [review,setReview]=useState<Review|null>(null);
+ const [chosenDays,setChosenDays]=useState<Record<string,string>>(restoredDraft?.chosenDays??{});
+ const [review,setReview]=useState<Review|null>(restoredDraft?.review??null);
  const [saveError,setSaveError]=useState('');
  const saving=useRef(false),saveErrorAlert=useRef<HTMLParagraphElement>(null);
  useEffect(()=>{if(saveError)saveErrorAlert.current?.focus();},[saveError]);
- const [discovery,setDiscovery]=useState<Discovery>({kind:'idle'});
- const [confirmedCity,setConfirmedCity]=useState<EventCity|null>(seed?.city||null);
+ const [discovery,setDiscovery]=useState<Discovery>(restoredDraft?.discovery??{kind:'idle'});
+ const [confirmedCity,setConfirmedCity]=useState<EventCity|null>(restoredDraft?restoredDraft.confirmedCity:seed?.city||null);
  const discoveryRequest=useRef<AbortController|null>(null);
  useEffect(()=>()=>discoveryRequest.current?.abort(),[]);
  useEffect(()=>{
@@ -151,14 +156,25 @@ export default function StarterTrip({currency,onCancel,savedPlans,activeLimitRea
  const opened=useRef<{key:string;favorites:boolean;continuation:boolean}|null>(null);
  useLayoutEffect(()=>{
   if(!isOpen||opened.current?.key===location.key)return;
+  const firstOpen=!opened.current;
   const wasFavorites=opened.current?.favorites,wasContinuation=opened.current?.continuation;
   opened.current={key:location.key,favorites:Boolean(favoriteGroup),continuation:Boolean(continueFrom)};
+  if(firstOpen&&restoredDraft?.context===draftContext)return;
   if(continueFrom||wasContinuation){
    cancelDeparture();setDepartureLocation(null);setDepartureCity(continuation);setSeedDay('');
   }
   if(!favoriteGroup&&!wasFavorites&&!continueFrom&&!wasContinuation)return;
   clearDiscovery();setDestination(favoritesEntry?.destination||'');setReview(null);setChosenDays({});setChosenCode('');setBudgetInput('');setCurrencyNotice('');setError('');
  },[isOpen,location.key,favoriteGroup,favoritesEntry,continueFrom,continuation]);
+ // Preserve unfinished inputs and an already-reviewed plan on reload in this
+ // account's current tab only. An explicit Save or Cancel removes the draft.
+ useLayoutEffect(()=>{
+  if(!isOpen||suppressDraftWrite.current)return;
+  try{
+   writeStarterTripDraft(sessionStorage,{context:draftContext,departureCity,departureLocation,destination,confirmedCity,days,seedDay,startDate,endDate,custom,optionalArrival,revisedDates,transfer,budgetChoice,chosenCode,budgetScope,budgetMode,budgetInput,travelerCount,preferences,accommodation,chosenDays,discovery:discovery.kind==='places'?discovery:{kind:'idle'},review});
+   setDraftStorageError(false);
+  }catch{setDraftStorageError(true);}
+ },[isOpen,draftContext,departureCity,departureLocation,destination,confirmedCity,days,seedDay,startDate,endDate,custom,optionalArrival,revisedDates,transfer,budgetChoice,chosenCode,budgetScope,budgetMode,budgetInput,travelerCount,preferences,accommodation,chosenDays,discovery,review]);
  const scopedSeed=seed&&formatTripCity(destination)===seed.destination?seed:null;
  const scopedFavorites=favoritesEntry&&formatTripCity(destination).toLowerCase()===favoritesEntry.destination.toLowerCase();
  const city=useMemo(()=>confirmedCity||exactDestinationCity(destination),[confirmedCity,destination]);
@@ -353,6 +369,7 @@ export default function StarterTrip({currency,onCancel,savedPlans,activeLimitRea
     sessionStorage.setItem('wander.trip.map-city.v1.'+saved.id,JSON.stringify({destination:saved.destination,city}));
    }catch{/* Saving remains usable without navigation metadata. */}
    countUsage('manual_plan_created');
+   clearStarterDraft();setAccommodation('');
    clearDiscovery();setReview(null);setOptionalArrival({mode:'',time:''});setDepartureCity('');setDepartureLocation(null);setDestination('');setChosenDays({});setChosenCode('');setBudgetInput('');setCurrencyNotice('');setBudgetChoice('later');setBudgetScope({});setTravelerCount(1);setPreferences({food:'',sight:'',pace:'balanced'});setDays('2');setCustom(false);setStartDate(localDate());setEndDate('');
    const chosenDate=review?.discoveryDate;
    const pinned=Boolean(scopedSeed?.item.latitude!=null&&scopedSeed.item.longitude!=null);
@@ -370,7 +387,7 @@ export default function StarterTrip({currency,onCancel,savedPlans,activeLimitRea
   <h3 id="trip-starter-title" ref={title} tabIndex={-1}>{scopedSeed?'Plan your trip to '+scopedSeed.destination:'Trip details'}</h3>
   {scopedFavorites&&<p className="ww-small">Choose which saved places to include before reviewing.</p>}
   <form className="ww-trip-form" aria-label="Create a starter itinerary" onSubmit={create} onChange={()=>{cancelCityResolution();if(error)setError('');if(review)setReview(null);}}>
-   <label htmlFor="starter-departure-city">Departure city</label><CitySearchInput manualEntryHelp id="starter-departure-city" onCityPick={item=>{cancelDeparture();setDepartureLocation(item);setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();if(event.target.value===departureCity)return;setDepartureLocation(null);setDepartureCity(event.target.value);}} required maxLength={100} placeholder="e.g. Melbourne, Australia"/>
+   <label htmlFor="starter-departure-city">Departure city</label><CitySearchInput manualEntryHelp id="starter-departure-city" onCityPick={item=>{cancelCityResolution();cancelDeparture();setDepartureLocation(item);setDepartureCity(citySuggestionLabel(item));setReview(null);setError('');}} name="departure-city" value={departureCity} onChange={event=>{cancelDeparture();if(event.target.value===departureCity)return;setDepartureLocation(null);setDepartureCity(event.target.value);}} required maxLength={100} placeholder="e.g. Melbourne, Australia"/>
    <button type="button" className="ww-secondary" onClick={locateDeparture}>Use my current city</button>
    {departureStatus&&<p role="status" className="ww-small">{departureStatus}</p>}
    {continuation&&<p className="ww-small">Continuing from {continuation}. You can change the departure city.</p>}
@@ -413,9 +430,10 @@ export default function StarterTrip({currency,onCancel,savedPlans,activeLimitRea
     {scopedSeed.item.kind==='event'&&<p className="ww-small">Listed dates: {eventDatesLabel(scopedSeed.item)}. Adding this event does not buy a ticket.</p>}
    </fieldset>}
    {error&&<p id="starter-error" role="alert">{error}</p>}
+   {draftStorageError&&<p role="status" className="ww-small">This browser couldn’t keep the unfinished form. You can still review and save, but refreshing may lose these inputs.</p>}
    <p className="ww-small"><strong>Plan myself:</strong> review your own stops or open days. <strong>Plan with Pip:</strong> generate daily suggestions using available listings.</p>
    {resolvingCity&&<p role="status">Confirming your destination…</p>}
-   <div className="ww-trip-actions ww-starter-form-actions"><button type="submit" disabled={resolvingCity}>Review trip</button>{!review&&<button type="submit" data-pip="true" disabled={resolvingCity}>Draft with Pip</button>}<Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined} onClick={onCancel}>Cancel</Link></div>
+   <div className="ww-trip-actions ww-starter-form-actions"><button type="submit" disabled={resolvingCity}>Review trip</button>{!review&&<button type="submit" data-pip="true" disabled={resolvingCity}>Draft with Pip</button>}<Link className="ww-secondary" to={origin} replace={Boolean(seed)} state={seed?{resumeExploreCity:{label:seed.destination,lat:seed.location.lat,lng:seed.location.lng}}:undefined} onClick={()=>{clearStarterDraft();onCancel?.();}}>Cancel</Link></div>
    <details className="ww-starter-optional" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
     <summary>Optional trip details</summary>
     <div className="ww-starter-optional-fields">
@@ -436,7 +454,7 @@ export default function StarterTrip({currency,onCancel,savedPlans,activeLimitRea
     <label>Airfare cost <select value={budgetScope.airfare??''} onChange={e=>setBudgetScope(p=>({...p,airfare:e.target.value as BudgetScope['airfare']}))}><option value="">Not confirmed</option><option value="included">Included in this budget</option><option value="excluded">Outside this budget</option><option value="prepaid">Already paid; inclusion not confirmed</option></select></label>
     <label>Budget mode <select value={budgetMode} onChange={event=>setBudgetMode(event.target.value as BudgetMode)}>{budgetModes.map(mode=><option key={mode} value={mode}>{budgetModeLabels[mode]}</option>)}</select></label>
    </>}
-   <label>Where you’re staying (optional) <input name="accommodation" maxLength={200} placeholder="Add a hotel or area, or decide later"/></label>
+   <label>Where you’re staying (optional) <input name="accommodation" maxLength={200} value={accommodation} onChange={e=>setAccommodation(e.target.value)} placeholder="Add a hotel or area, or decide later"/></label>
     </div>
    </details>
    <details className="ww-starter-optional" open={Boolean(scopedFavorites)||undefined}>
