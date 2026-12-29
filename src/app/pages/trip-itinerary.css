@@ -332,14 +332,19 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-detail-page .ww-trip-day-panel > * {min-width:0;max-width:100%}
 .ww-trip-detail-page .ww-myplan-toolbar {
  display:grid;grid-template-columns:minmax(0,1fr) fit-content(16rem) fit-content(9rem) auto;
- align-items:start;gap:8px;margin:4px 0 8px;
+ align-items:stretch;gap:8px;margin:4px 0 8px;
 }
 .ww-trip-detail-page .ww-myplan-toolbar[data-plan-map] .ww-trip-day-nav {grid-column:1/-1;}
 .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav {
  margin:0;padding:0;border:0;background:transparent;min-width:0;
 }
 .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select {min-width:0}
-.ww-trip-detail-page .ww-myplan-toolbar .ww-workspace-date-tools {display:block;min-width:0;margin:0}
+.ww-trip-detail-page .ww-myplan-toolbar :is(.ww-workspace-date-tools,.ww-plan-logistics) {display:block;min-width:0;margin:0}
+.ww-myplan-toolbar :is(.ww-trip-date-picker:not([open]),.ww-plan-logistics .ww-trip-notes-indicator){height:100%}
+.ww-myplan-toolbar:has(.ww-trip-date-picker[open])>.ww-trip-actions{align-self:start}
+.ww-myplan-toolbar .ww-plan-logistics[hidden]{display:none!important}
+.ww-myplan-toolbar .ww-trip-notes-indicator{margin:0}
+.ww-myplan-toolbar .ww-plan-logistics button[aria-haspopup]{width:100%;height:100%;justify-content:center;line-height:1.25;text-align:center}
 .ww-trip-detail-page .ww-myplan-toolbar :is(.ww-workspace-date-tools,.ww-plan-logistics):has([open]) {grid-row:auto;grid-column:1/-1}
 .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker > summary {
  justify-content:center;width:100%;min-width:0;padding-inline:.65rem;text-align:center;font-size:.875rem;line-height:1.25;
@@ -353,25 +358,26 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-day-context > .ww-trip-actions > button {
  display:inline-flex;align-items:center;justify-content:center;gap:.3rem;
 }
-.ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions > button {width:100%;padding-inline:.65rem;white-space:normal}
+.ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions > button {width:100%;height:100%;padding-inline:.65rem;white-space:normal;line-height:1.25}
 .ww-trip-detail-page .ww-myplan-toolbar :is(button,select,summary) {min-height:44px}
 .ww-trip-detail-page .ww-trip-date-picker .ww-pip-calendar button {min-width:0;padding-inline:0;line-height:1.15;overflow-wrap:anywhere}
 .ww-trip-detail-page .ww-trip-date-picker .ww-pip-calendar small {min-width:0;overflow-wrap:anywhere}
 .ww-trip-detail-page .ww-pip-fill-title strong {white-space:normal;overflow-wrap:anywhere}
 @media(max-width:850px) {
- .ww-trip-detail-page .ww-myplan-toolbar {grid-template-columns:repeat(auto-fit,minmax(min(100%,6.25rem),1fr));align-items:start}
+ .ww-trip-detail-page .ww-myplan-toolbar {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(6.25rem,calc((100% - 16px)/3))),1fr))}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav {grid-column:1/-1;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav select {grid-row:auto;grid-column:auto;font-size:.88rem;padding-inline:6px}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav button span {display:none}
  .ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions {grid-column:auto}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-workspace-date-tools:has([open]) {grid-row:auto;grid-column:1/-1}
- .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker > summary {height:auto}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker > summary span {overflow-wrap:normal}
- .ww-trip-detail-page .ww-myplan-toolbar > .ww-trip-actions > button {height:auto}
 }
 @media(max-width:360px) {
- .ww-trip-detail-page .ww-myplan-toolbar {grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}
+ .ww-trip-detail-page .ww-myplan-toolbar {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8rem,calc((100% - 8px)/2))),1fr))}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-workspace-date-tools:has([open]) {grid-row:auto}
+ .ww-trip-detail-page .ww-myplan-toolbar .ww-plan-logistics {grid-column:1/-1}
+}
+@media(max-width:600px) {
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker > summary > svg {display:none}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker .ww-calendar-copy {text-transform:capitalize}
  .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-date-picker .ww-calendar-prefix {
@@ -412,7 +418,6 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 /* Keep the optional lodging entry reachable without displacing the first stop on phones. */
 .ww-split-plan-day-tools .ww-trip-calendar-controls{margin-bottom:0}
 .ww-split-plan-day-tools .ww-trip-notes-indicator{margin-top:0;min-width:0;max-width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.ww-trip-notes-indicator .ww-stay-card{flex:1 1 9rem;background:transparent;border:0;padding:0}
 
 /* Keep the planning shortcuts on the existing back bar; no extra header row. */
 @media(max-width:560px){.ww-trip-quick-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2rem),1fr));gap:4px;font-size:.875rem}.ww-page .ww-trip-quick-nav .ww-control[data-variant]{padding-inline:3px;min-width:0}.ww-trip-quick-nav .ww-control svg{display:none}}

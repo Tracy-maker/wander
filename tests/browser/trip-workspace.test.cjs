@@ -214,6 +214,30 @@ for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls ali
  assert.ok(await noOverflow(),'stop editor remains inside viewport');
 });
 
+for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('saved day toolbar aligns Add stop, Calendar and Stay & transport at '+width+' with stay '+hasStay,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
+ page.setDefaultTimeout(9000);
+ await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({json:{places:[],cities:[]}}):r.continue());
+ await page.addInitScript(hasStay=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'toolbar-fixture',name:'Paris test',destination:'Paris, France',source:'manual',currency:'EUR',budget:0,accommodation:hasStay?'Hotel de Paris':'',transport:hasStay?'Metro':'',startDate:'2027-01-16',days:[{id:'one',items:[{id:'one',title:'Louvre',time:'10:30',category:'Sightseeing'}]}]}])),hasStay);
+ await page.goto(base+'/trip/pip/toolbar-fixture');
+ const toolbar=page.locator('.ww-myplan-toolbar');
+ const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
+ const calendar=toolbar.getByText('Choose from calendar',{exact:true}).locator('..');
+ const stay=toolbar.getByRole('button',{name:hasStay?'Stay & transport':'Add stay & transport',exact:true});
+ await add.waitFor();await stay.waitFor();
+ if(hasStay)await page.locator('.ww-stay-card').getByText('Hotel de Paris',{exact:true}).waitFor();
+ const [a,c,l]=await Promise.all([add,calendar,stay].map(el=>el.boundingBox()));
+ assert.ok(a&&c&&l&&Math.abs(a.y-c.y)<=1&&Math.abs(a.height-c.height)<=1,'Add stop and Calendar share a baseline and height');
+ if(width>360)assert.ok(Math.abs(a.y-l.y)<=1&&Math.abs(a.height-l.height)<=1,'Stay & transport uses the same baseline and height');
+ else assert.ok(l.y>=a.y+a.height,'on the narrowest phones the stay action wraps as its own row');
+ assert.ok([a,c,l].every(box=>box.height>=44),'touch targets remain usable');
+ const explore=page.getByRole('link',{name:'Add from Explore',exact:true});
+ await explore.waitFor();assert.ok((await explore.boundingBox()).height>=44);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await add.click();await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();
+});
+
 for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type roles scale at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
