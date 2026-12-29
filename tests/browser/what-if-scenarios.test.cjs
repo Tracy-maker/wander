@@ -72,12 +72,9 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await review.getByRole('heading',{name:'Recommended plan',exact:true}).waitFor();
  if(scenario==='Bad weather')assert.equal(await review.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
  assert.deepEqual(await read(),before,'preview is not a write');
- const selected=panel.getByRole('region',{name:'Choose a scenario'}).getByRole('button',{name:scenario,exact:true});
- assert.equal(await selected.getAttribute('aria-pressed'),'true');
- const previousCalls=calls.length;
- await selected.click();
- assert.equal(await review.isVisible(),true,'reselecting the current scenario preserves the checked comparison');
- assert.equal(calls.length,previousCalls,'reselecting the same scenario does not issue another route lookup');
+ assert.equal(await panel.getByRole('region',{name:'Choose a scenario'}).count(),0,'the six chooser tiles collapse after selection');
+ await panel.getByRole('button',{name:'Back to scenarios'}).waitFor();
+ assert.equal(await review.isVisible(),true,'the result remains available in the focused scenario');
  await review.getByRole('button',{name:'Keep original'}).click();
  await panel.getByRole('heading',{name:'What would you like to change today?'}).waitFor();
  assert.deepEqual(await read(),before,'keeping original does not write');
@@ -95,9 +92,9 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  if(scenario==='Walk less')await review.getByText('0.78 km less walking',{exact:true}).waitFor();
  if(scenario==='Spend less'){
   await review.getByRole('heading',{name:/Save an estimated AUD 25\.00 by skipping Optional gallery/}).waitFor();
-  const amounts=await review.locator('section.ww-walk-card dl dd').allTextContents();
+  const amounts=await review.getByRole('table',{name:'Plan comparison'}).getByRole('row',{name:/Estimated stop cost/}).locator('td').allTextContents();
   assert.deepEqual(amounts.map(text=>text.replace(/\s+/g,' ').trim()),['AUD 25.00','AUD 0.00']);
-  assert.equal(await review.getByText('Estimated stop cost',{exact:true}).count(),2);
+  assert.equal(await review.getByRole('rowheader',{name:'Estimated stop cost',exact:true}).count(),1);
   await review.getByText(/Only checked optional stop costs are priced here/).waitFor();
  }
  const apply=review.getByRole('button',{name:'Use this plan',exact:true});
@@ -358,7 +355,9 @@ test('severe weather is an official-source safety stop, not a suggested indoor t
  await page.goto(base.origin+'/trip/pip/weather-risk?view=what-if&scenario=bad-weather');
  const panel=page.getByRole('region',{name:'What If?',exact:true});
  const before=await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
- await panel.getByLabel('Condition to simulate').selectOption('flood');
+ const weatherSettings=panel.getByLabel('Condition to simulate');
+ if(!await weatherSettings.isVisible()){await panel.getByText('Edit weather condition',{exact:true}).click();}
+ await weatherSettings.selectOption('flood');
  await panel.getByRole('button',{name:'Review weather plan',exact:true}).click();
  const alert=panel.getByRole('alert');
  await alert.getByText('Flooding (simulation)',{exact:true}).waitFor();
@@ -404,8 +403,8 @@ test('Confirmed hotel transfer keeps all six scenarios available, checks both ho
  await panel.getByRole('button',{name:'Optimize remaining route',exact:true}).click();
  const review=panel.getByRole('region',{name:'Scenario comparison'});
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
- assert.equal(await review.getByText('Hotel departure (estimated)',{exact:true}).count(),2);
- assert.equal(await review.getByText('Hotel return (estimated)',{exact:true}).count(),2);
+ assert.equal(await review.getByRole('table',{name:'Plan comparison'}).getByRole('rowheader',{name:'Hotel departure (estimated)',exact:true}).count(),1);
+ assert.equal(await review.getByRole('table',{name:'Plan comparison'}).getByRole('rowheader',{name:'Hotel return (estimated)',exact:true}).count(),1);
  assert.ok(calls.some(q=>q.origin[0]===-31.97));assert.ok(calls.some(q=>q.destination[0]===-31.92));
  assert.deepEqual(await read(),before);
  await review.getByRole('button',{name:'Use this plan',exact:true}).click();
@@ -441,6 +440,9 @@ for(const scenario of ['Bad weather','Sleep more','Walk less','Spend less','Less
  if(scenario==='Walk less')await panel.getByRole('button',{name:'Resolve missing times and compare'}).click();
  const help=panel.getByRole('region',{name:'Missing visit times'});
  // Use the accessible label on the section; all controls remain in What If.
+ const missingToggle=panel.getByText('Review missing visit times',{exact:true});
+ await missingToggle.or(help.getByRole('button',{name:'Suggest visit times',exact:true})).first().waitFor();
+ if(await missingToggle.isVisible())await missingToggle.click();
  await help.getByRole('button',{name:'Suggest visit times',exact:true}).waitFor();
  await help.getByRole('button',{name:'Set untimed visits aside',exact:true}).click();
  if(scenario==='Sleep more'){await panel.getByRole('button',{name:'2 hours',exact:true}).click();await panel.getByRole('button',{name:'Preview a later start'}).click();}
@@ -555,16 +557,19 @@ for(const mode of ['checked','outage','fixed-conflict'])test('Sleep more keeps t
  assert.equal(await panel.getByLabel(/Finish by/).inputValue(),'21:05');
  await panel.getByRole('button',{name:'Preview a later start'}).click();
  const review=panel.getByRole('region',{name:'Timing comparison',exact:true});
- await review.getByText(/Requested start: 12:30/).waitFor();
- assert.equal(await choice.getAttribute('aria-pressed'),'true');assert.equal(await raw(),before);
+ const goal=panel.locator('[aria-label="Selected comparison goal"]');await goal.waitFor();assert.match(await goal.innerText(),/Requested start: 12:30/);
+ assert.equal(await panel.getByRole('region',{name:'Choose a scenario'}).count(),0);
+ assert.equal(await choice.isVisible(),false,'settings are collapsed but their selected goal stays visible');
+ const summary=panel.getByText('Edit timing',{exact:true});await summary.click();await choice.waitFor();assert.equal(await choice.getAttribute('aria-pressed'),'true');await summary.click();assert.equal(await raw(),before);
  if(mode==='fixed-conflict'){
   await review.getByText(/protected stop The Marais/).waitFor();assert.equal(await review.getByRole('button',{name:'Use this plan'}).count(),0);
  }else{
-  const original=review.getByRole('heading',{name:'Original',exact:true}).locator('..');
-  const suggested=review.getByRole('heading',{name:'Suggested',exact:true}).locator('..');
-  await original.waitFor();assert.match(await original.textContent(),/Start10:30/);assert.match(await suggested.textContent(),/Start12:30/);
-  assert.match(await suggested.textContent(),/Finish21:05/);
-  await review.getByText(/Left out:.*The Marais/).waitFor();
+  const metrics=review.getByRole('table',{name:'Plan comparison'});
+  await metrics.waitFor();assert.deepEqual(await metrics.getByRole('row',{name:/^Start/}).locator('td').allTextContents(),['10:30','12:30']);
+  assert.deepEqual(await metrics.getByRole('row',{name:/^Finish/}).locator('td').allTextContents(),['Not set','21:05']);
+  assert.deepEqual(await metrics.getByRole('row',{name:/^Stops/}).locator('td').allTextContents(),['9','6']);
+  if(mode==='outage')assert.equal(await metrics.getByText('Walk between stops',{exact:true}).count(),0);
+  await review.getByText(/Left out:.*The Marais/).filter({visible:true}).waitFor();
   const apply=review.getByRole('button',{name:'Use this plan'});
   if(mode==='outage'){assert.equal(await apply.count(),0);await review.getByText(/preview, not a verified itinerary/).waitFor();}
   else {
@@ -578,5 +583,10 @@ for(const mode of ['checked','outage','fixed-conflict'])test('Sleep more keeps t
   }
  }
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- if(process.env.WHATIF_QA_SCREENSHOT&&mode==='outage')await page.screenshot({path:process.env.WHATIF_QA_SCREENSHOT,fullPage:true});
+ if(process.env.WHATIF_QA_SCREENSHOT&&mode==='outage'){
+  await page.evaluate(()=>(document.activeElement?.blur(),window.scrollTo(0,0)));
+  await page.screenshot({path:process.env.WHATIF_QA_SCREENSHOT,fullPage:true,animations:'disabled'});
+  await review.evaluate(el=>{el.scrollIntoView({block:'start'});window.scrollBy(0,-80);});
+  await page.screenshot({path:process.env.WHATIF_QA_SCREENSHOT.replace('.png','-viewport.png'),animations:'disabled'});
+ }
 });

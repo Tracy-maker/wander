@@ -16,6 +16,41 @@ import {isUnpinnedMealSlot,mealDetourNote} from '../../utils/whatIfMealWindows';
 import {lastEnd,clockLabel,amountLabel,km,min,usesGeoapify,savedEstimateLabel} from '../../utils/whatIfPresentation';
 type WalkReview=Extract<WalkLessResult,{status:'ready'}>;
 
+type ScenarioKind='rain'|'sleep'|'spend'|'time'|'skip'|'walk';
+type MetricRow={label:string;before:string;after:string};
+function scenarioMetrics(review:ReadyReview,kind:ScenarioKind,currency:string){
+ const groups=[{items:review.original,metric:review.before},{items:review.suggested,metric:review.after}];
+ const rows:MetricRow[]=[],details:MetricRow[]=[];
+ const row=(label:string,values:string[],show=true)=>(show?rows:details).push({label,before:values[0],after:values[1]});
+ const time=(value:number|undefined)=>value!==undefined?clockLabel(value):'Not set';
+ const spend=kind==='spend'?(review.proposal as typeof review.proposal & {budget?:{original:number;suggested:number;savings:number;tripBudget:number|null}}).budget:undefined;
+ if(kind==='sleep'||kind==='time'||kind==='skip'){
+  row(review.remainingOnly?'Next remaining visit':review.accommodation?'First visit':'Start',groups.map(({items},i)=>time(review.remainingOnly?i?review.remainingStarts?.after:review.remainingStarts?.before:dayTimeSlot(items.find(item=>!isUnpinnedMealSlot(item))?.time??'')?.from)));
+  row('Finish',groups.map(({items})=>time(lastEnd(items))));
+ }
+ if(review.accommodation?.start)row('Hotel departure (estimated)',[review.accommodation.beforeDeparture,review.accommodation.afterDeparture].map(n=>n===undefined?'Not verified':hotelClock(n)));
+ if(review.accommodation?.return)row('Hotel return (estimated)',[review.accommodation.beforeReturn,review.accommodation.afterReturn].map(n=>n===undefined?'Not verified':hotelClock(n)));
+ if(spend)row('Estimated stop cost',[amountLabel(spend.original,currency),amountLabel(spend.suggested,currency)]);
+ row('Stops',groups.map(({items})=>String(items.length)));
+ const walking=groups.map(({metric})=>metric?km(metric.metres)+' · '+min(metric.seconds):'Not verified');
+ row(review.remainingOnly?'Remaining walk':review.accommodation?'Walk with hotel endpoints':'Walk between stops',walking,kind==='walk'||kind!=='spend'&&walking[0]!==walking[1]);
+ if(kind!=='spend'){
+  const prices=groups.map(({items})=>savedEstimateLabel(items,currency));
+  row('Saved cost estimates',prices,prices[0]!==prices[1]);
+ }
+ return {rows,details};
+}
+function MetricTable({rows,label='Plan comparison'}:{rows:MetricRow[];label?:string}){
+ if(!rows.length)return null;
+ return <table className="ww-what-if-metric-table" aria-label={label}>
+  <thead><tr><th scope="col">{label==='Plan comparison'?'Metric':'Detail'}</th><th scope="col"><h4>Original</h4></th><th scope="col"><h4>Suggested</h4></th></tr></thead>
+  <tbody>{rows.map(row=><tr key={row.label}><th scope="row">{row.label}</th><td>{row.before}</td><td>{row.after}</td></tr>)}</tbody>
+ </table>;
+}
+export function ScenarioMetrics({review,kind,currency}:{review:ReadyReview;kind:ScenarioKind;currency:string}){
+ return <MetricTable rows={scenarioMetrics(review,kind,currency).rows}/>;
+}
+
 export function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city:string;kind:'rain'|'sleep'|'spend'|'time'|'skip'|'walk';currency:string}){
  const [map,setMap]=useState<'Original'|'Suggested'>('Suggested'),[showMap,setShowMap]=useState(false);
  const groups=[{name:'Original' as const,items:review.original,metric:review.before},{name:'Suggested' as const,items:review.suggested,metric:review.after}];
@@ -28,28 +63,12 @@ export function ScenarioComparison({review,city,kind,currency}:{review:ReadyRevi
  const mappedPaths=mapped.metric?.paths?.length?mapped.metric.paths:mappedCoverage?.paths;
  const shiftedNames=shifted.map(item=>item.title);
  const kept=review.suggested.filter(item=>review.original.some(old=>old.id===item.id&&old.time===item.time));
- const shiftedStart=(items:EditableActivity[])=>dayTimeSlot(items.filter(item=>!isUnpinnedMealSlot(item))[0]?.time??'')?.from;
  return <>
-  <div className="ww-walk-metrics">{groups.map(({name,items,metric},i)=><section key={name} className="ww-walk-card" data-proposed={i===1}>
-   <h4>{name}</h4>
-   <dl>
-    {(kind==='sleep'||kind==='time'||kind==='skip')&&<div><dt>{review.remainingOnly?'Next remaining visit':review.accommodation?'First visit':'Start'}</dt><dd>{(review.remainingOnly?i?review.remainingStarts?.after:review.remainingStarts?.before:shiftedStart(items))!==undefined?clockLabel((review.remainingOnly?i?review.remainingStarts?.after:review.remainingStarts?.before:shiftedStart(items))!):'Not set'}</dd></div>}
-    {review.accommodation?.start&&<div><dt>Hotel departure (estimated)</dt><dd>{(i?review.accommodation.afterDeparture:review.accommodation.beforeDeparture)!==undefined?hotelClock((i?review.accommodation.afterDeparture:review.accommodation.beforeDeparture)!):'Not verified'}</dd></div>}
-    {review.accommodation?.return&&<div><dt>Hotel return (estimated)</dt><dd>{(i?review.accommodation.afterReturn:review.accommodation.beforeReturn)!==undefined?hotelClock((i?review.accommodation.afterReturn:review.accommodation.beforeReturn)!):'Not verified'}</dd></div>}
-    {(kind==='time'||kind==='sleep'||kind==='skip')&&<div><dt>Finish</dt><dd>{lastEnd(items)!==undefined?clockLabel(lastEnd(items)!):'Not set'}</dd></div>}
-    {kind==='spend'&&spend&&<div><dt>Estimated stop cost</dt><dd>{amountLabel(i?spend.suggested:spend.original,currency)}</dd></div>}
-    {(kind!=='spend'||review.accommodation)&&<div><dt>{review.remainingOnly?'Remaining walk':review.accommodation?'Walk with hotel endpoints':'Walk between stops'}</dt><dd>{metric?km(metric.metres)+' · '+min(metric.seconds):'Not verified'}</dd></div>}
-    {kind!=='spend'&&<><div><dt>Stops</dt><dd>{items.length}</dd></div><div><dt>Saved cost estimates</dt><dd>{savedEstimateLabel(items,currency)}</dd></div></>}
-   </dl>
-
-  </section>)}</div>
   {review.partialRoute&&<p className="ww-small">Partial route only: {review.partialRoute.before.verified}/{review.partialRoute.before.legs} original and {review.partialRoute.after.verified}/{review.partialRoute.after.legs} suggested connections verified. These are not whole-day walking totals. {review.partialRoute.before.verified>0&&<>Original checked legs: {km(review.partialRoute.before.metres)} · {min(review.partialRoute.before.seconds)}. </>}{review.partialRoute.after.verified>0&&<>Suggested checked legs: {km(review.partialRoute.after.metres)} · {min(review.partialRoute.after.seconds)}.</>}</p>}
   {review.accommodation&&<p className="ww-small">{[review.accommodation.start,review.accommodation.return].filter(Boolean).join(' · ')}. Accommodation locations are unchanged. Times are walking estimates{review.accommodation.checkinAt!==undefined?' · Check-in from '+hotelClock(review.accommodation.checkinAt):''}.</p>}
   {(usesGeoapify(review.before,review.after)||review.partialRoute?.before.sources.includes('geoapify')||review.partialRoute?.after.sources.includes('geoapify'))&&<GeoapifyAttribution/>}
-  {!!added.length&&<p><strong>Replacement:</strong> {added.map(item=>item.title).join(', ')}.</p>}
-  {!!shiftedNames.length&&<p><strong>Adjusted:</strong> {shiftedNames.join(', ')}.</p>}
-  {!!kept.length&&kind!=='rain'&&<p><strong>Kept:</strong> {kept.map(item=>item.title).join(', ')}.</p>}
-  {kind!=='spend'&&!!removed.length&&<p><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
+  {!!added.length&&added.length<=3&&<p className="ww-small"><strong>Replacement:</strong> {added.map(item=>item.title).join(', ')}.</p>}
+  {kind!=='spend'&&!!removed.length&&removed.length<=3&&<p className="ww-small"><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
   {spend&&<p className="ww-small">Only checked optional stop costs are priced here. Other costs are not estimated; your trip budget and actual spending stay unchanged.</p>}
   {kind==='walk'&&review.before&&review.after&&(review.before.metres>review.after.metres||review.before.seconds>review.after.seconds)&&<p className="ww-walk-gain"><strong>{review.before.metres===review.after.metres?'Same distance':`${km(Math.abs(review.before.metres-review.after.metres))} ${review.before.metres>review.after.metres?'less':'more'} walking`}</strong> · {review.before.seconds===review.after.seconds?'Same walking time':`${Math.ceil(Math.abs(review.before.seconds-review.after.seconds)/60)} min ${review.before.seconds>review.after.seconds?'less':'more'} walking`} on checked legs.</p>}
   {kind==='skip'&&<p className="ww-small">Saved activity estimates: {savedEstimateLabel(review.original,currency)} → {savedEstimateLabel(review.suggested,currency)}. Recorded spending is unchanged.</p>}
@@ -58,6 +77,11 @@ export function ScenarioComparison({review,city,kind,currency}:{review:ReadyRevi
    {mappedPaths?.length?<><VerifiedWalkMap key={map} items={map==='Suggested'?review.routeItems.after:review.routeItems.before} metric={{paths:mappedPaths}} city={city} partial={!mapped.metric}/>{!mapped.metric&&<p>Verified connections only; unverified gaps are left blank.</p>}</>:<p>There’s no verified route to show for this plan.</p>}</section>}
   </details>:null}
   <details className="ww-walk-detail"><summary>Schedule and calculation details</summary>
+   <MetricTable rows={scenarioMetrics(review,kind,currency).details} label="Additional comparison details"/>
+   {!!added.length&&<p><strong>Replacement:</strong> {added.map(item=>item.title).join(', ')}.</p>}
+   {!!shiftedNames.length&&<p><strong>Adjusted:</strong> {shiftedNames.join(', ')}.</p>}
+   {!!kept.length&&<p><strong>Kept:</strong> {kept.map(item=>item.title).join(', ')}.</p>}
+   {!!removed.length&&<p><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
    {kind==='rain'&&rainReplacementSources(review.proposal).map(({title,url})=><p key={url}><a href={url} target="_blank" rel="noreferrer">{title}</a></p>)}
    <ul>{(review.proposal.details??[]).filter((_,i)=>kind!=='rain'||i!==0).map(line=><li key={line}>{line}</li>)}</ul>
    <div className="ww-walk-metrics">{groups.map(({name,items},i)=><section key={name} className="ww-walk-card" data-proposed={i===1}>

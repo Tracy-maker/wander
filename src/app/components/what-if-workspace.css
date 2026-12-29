@@ -121,3 +121,23 @@
 /* Contextual help and the decision result. */
 .ww-what-if-choice small{grid-column:2;font-size:.75rem;line-height:1.25}
 
+
+/* Compact active comparison: the goal and actual changes are readable without
+ * two repeated stacks of cards. Detailed data stays in native disclosures. */
+.ww-what-if-metric-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;border:1px solid var(--ww-line);border-radius:8px;overflow:hidden;font-size:.84rem;font-variant-numeric:tabular-nums}
+.ww-what-if-metric-table :is(th,td){padding:.5rem .4rem;text-align:left;vertical-align:top;overflow-wrap:anywhere;border-block-end:1px solid var(--ww-line)}
+.ww-what-if-metric-table thead th{color:var(--ww-dark);font-weight:600;background:#f7f3ea}
+.ww-what-if-metric-table thead h4{font:inherit;margin:0}
+.ww-what-if-metric-table th:first-child{width:35%;font-weight:500;color:var(--ww-muted)}
+.ww-what-if-metric-table td{font-weight:650;color:var(--ww-dark)}
+.ww-what-if-metric-table :is(th,td):last-child{background:#eaf3eb}
+.ww-what-if-metric-table tbody tr:last-child :is(th,td){border-block-end:0}
+.ww-what-if-stage .ww-what-if-preferences>summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:44px;padding:.55rem .75rem;border:1px solid var(--ww-line);border-radius:8px;background:#f7f3ea;color:var(--ww-dark);font-weight:600;cursor:pointer}
+.ww-what-if-stage .ww-what-if-preferences>summary:after{content:'▾';flex:none}
+.ww-what-if-stage .ww-what-if-preferences[open]>summary:after{content:'▴'}
+.ww-what-if-stage .ww-what-if-preferences[open]>fieldset{margin-block-start:.65rem}
+.ww-what-if-comparison .ww-what-if-actions{align-items:center}
+@media(max-width:620px){.ww-what-if-metric-table{font-size:.8rem}.ww-what-if-metric-table :is(th,td){padding:.45rem .3rem}}
+
+.ww-what-if-preferences>summary>span:first-child{min-width:0;flex:1}
+.ww-what-if-preferences>summary>span:last-of-type{flex:none;white-space:nowrap;font-size:.8125rem}
