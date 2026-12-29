@@ -7,6 +7,8 @@ const skip=process.env.TEST_TRIP_SYNC!=='true';
 for(const width of [360,1280])test('Trip sync is discoverable and opens the email form without creating an account at '+width,{skip},async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+ // Keep the active-trip fixture on its travel date regardless of the CI calendar.
+ await page.clock.setFixedTime(new Date('2026-12-12T03:00:00Z'));
  let remoteAuthWrites=0, remoteSyncCalls=0;
  await page.addInitScript(()=>{
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'privacy-fixture-trip',name:'Offline fixture trip',

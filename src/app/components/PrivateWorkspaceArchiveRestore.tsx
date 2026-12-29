@@ -21,7 +21,7 @@ export default function PrivateWorkspaceArchiveRestore(){
  }
  async function keepArchive(){if(!review||!ack||busy)return;setBusy(true);try{await withWorkspaceLock(async()=>keepRecoveryFileAsArchive(storage,review.source,true));setNote('Recovery file saved as an archive. Current records were not replaced.');setReview(null);setAck(false);}catch(e){setNote(e instanceof Error?e.message:'Could not save the archive.');}finally{setBusy(false);}}
  async function apply(){
-  if(!review||!ack||busy||review.comparison.conflicts.length||review.comparison.unreadable)return;
+  if(!review||!ack||busy||review.comparison.conflicts.length||review.comparison.unreadable||review.comparison.capacityError)return;
   setBusy(true);
   try{await withWorkspaceLock(async()=>{storage.assertCurrent();forgetBackgroundPreference(storage);window.dispatchEvent(new Event(workspaceManualRestore));
     restorePrivateArchive(storage,review.source,review.comparison.snapshot,true);});window.location.reload();}
@@ -36,8 +36,9 @@ export default function PrivateWorkspaceArchiveRestore(){
   {review&&<div role="group" aria-label="Review private recovery file">
    <p>{review.comparison.count} raw record slots reviewed. Existing records are never replaced.</p>
    {(review.comparison.conflicts.length>0||review.comparison.unreadable)&&<p role="alert">{review.comparison.conflicts.length} slots conflict with existing records. {review.comparison.unreadable?'Some legacy records could not be validated for active use. ':''}Keep both files for separate recovery. No active records will be overwritten.</p>}
+   {review.comparison.capacityError&&<p role="alert">{review.comparison.capacityError}</p>}
    <label><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I own these records and accept recovering them to {storage.temporary?'this isolated temporary workspace':storage.ownerId===null?'this guest workspace':'this account’s private local workspace'}.</label>
-   <button type="button" className="ww-secondary" disabled={!ack||busy||review.comparison.conflicts.length>0||review.comparison.unreadable} onClick={()=>void apply()}>Confirm private recovery</button>{' '}
+   <button type="button" className="ww-secondary" disabled={!ack||busy||review.comparison.conflicts.length>0||review.comparison.unreadable||!!review.comparison.capacityError} onClick={()=>void apply()}>Confirm private recovery</button>{' '}
    <button type="button" className="ww-secondary" disabled={!ack||busy} onClick={()=>void keepArchive()}>Keep recovery file as archive only</button>
    <button type="button" className="ww-secondary" disabled={busy} onClick={()=>{++serial.current;setReview(null);setAck(false);}}>Cancel</button>
   </div>}

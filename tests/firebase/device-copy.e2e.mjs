@@ -135,6 +135,14 @@ try{
    return await check(journeys);
   }finally{await journeys.close();}
  };
+ // The fixed historical fixtures now appear in Trip history rather than the active list.
+ // Verify the actual visible restored card, not merely a matching local record.
+ const waitForSavedJourney=async(view,name)=>{
+  const cardTitle=view.locator('h3').and(view.getByText(name,{exact:true}));
+  await cardTitle.waitFor({state:'attached'});
+  if(!await cardTitle.isVisible())await view.getByRole('button',{name:'View history',exact:true}).click();
+  await view.getByRole('heading',{name,exact:true}).waitFor();
+ };
  const original=await read(desktop);
  console.log('firebase-e2e-stage: stale-individual');
  const individualCopies=desktop.getByText('Manage individual trip copies',{exact:true});
@@ -206,7 +214,7 @@ try{
  await syncStatus.getByText('Offline',{exact:true}).waitFor();
  await desktop.context().setOffline(false);
  await syncStatus.getByText('Account checked',{exact:true}).waitFor();
- assert.equal(await inspectJourneys(phone,page=>page.getByRole('heading',{name:'Legacy Osaka',exact:true}).count()),0);
+ assert.equal(await inspectJourneys(phone,page=>page.locator('h3').and(page.getByText('Legacy Osaka',{exact:true})).count()),0);
  const firstPhoneCopy=await read(phone);
  const phoneTools=phoneBackup.getByText('Backup, files & recovery',{exact:true});
  await phoneTools.click();
@@ -234,7 +242,7 @@ try{
  assert.equal(await phoneBackup.getByRole('button',{name:'Restore cloud backup',exact:true}).count(),0);
  await phoneBackup.getByRole('button',{name:'Review trip versions',exact:true}).click();
  await updateReview.getByRole('button',{name:'Add missing trips only',exact:true}).click();
- await inspectJourneys(phone,view=>view.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor());
+ await inspectJourneys(phone,view=>waitForSavedJourney(view,'Legacy Osaka'));
  const once=await read(phone);
  const trips=JSON.parse(once);
  assert.deepEqual(trips.map(record=>record.name),['Phone original','Phone edit','Legacy Osaka']);
@@ -260,11 +268,11 @@ try{
  assert.equal(await cleanBackup.getByRole('group',{name:'Confirm device backup action',exact:true}).count(),0);
  assert.deepEqual(JSON.parse(await read(cleanPhone)).map(row=>row.name),['Legacy Osaka','Desktop version']);
  for(const row of JSON.parse(await read(cleanPhone))){assert.deepEqual(row.destinationCity,confirmedOsaka);assert.deepEqual(row.planningPreferences,planningPreferences);}
- await inspectJourneys(cleanPhone,view=>view.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor());
+ await inspectJourneys(cleanPhone,view=>waitForSavedJourney(view,'Legacy Osaka'));
  await cleanNext.getByRole('heading',{name:'All 2 trips from your account are here',exact:true}).waitFor();
  assert.equal(await getTrips.count(),0);
  await cleanNext.getByRole('link',{name:'Open My Journeys',exact:true}).click();
- await cleanPhone.getByRole('heading',{name:'Legacy Osaka',exact:true}).waitFor();
+ await waitForSavedJourney(cleanPhone,'Legacy Osaka');
  assert.equal(JSON.parse(await read(cleanPhone)).length,2);
  assert.ok(await cleanPhone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await cleanPhone.context().close();
@@ -280,7 +288,7 @@ try{
  await receiving.getByText(/Fixture museum/).first().waitFor();
  await receiving.getByRole('button',{name:'Use sent trip versions',exact:true}).click();
  await receiving.getByRole('status').filter({hasText:'2 trip changes applied'}).waitFor();
- await inspectJourneys(receiving,view=>view.getByRole('heading',{name:'Desktop version',exact:true}).waitFor());
+ await inspectJourneys(receiving,view=>waitForSavedJourney(view,'Desktop version'));
  assert.deepEqual(JSON.parse(await read(receiving)).map(t=>t.name),['Only on this device','Desktop version','Legacy Osaka']);
  assert.equal(JSON.parse(await read(receiving)).find(t=>t.id==='shared').days[0].items[0].title,'Fixture museum');
  assert.equal(await read(desktop),original);
@@ -333,8 +341,8 @@ try{
  await deskWorkspace.getByRole('button',{name:'Download a device copy',exact:true}).click();
  await deskWorkspace.getByRole('button',{name:'Confirm workspace changes',exact:true}).click();
  console.log('firebase-e2e-stage: workspace-desktop-reloaded-journeys');
- await inspectJourneys(desktop,view=>view.getByRole('heading',{name:'Phone original',exact:true}).waitFor());
- await inspectJourneys(desktop,view=>view.getByRole('heading',{name:'Phone edit',exact:true}).waitFor());
+ await inspectJourneys(desktop,view=>waitForSavedJourney(view,'Phone original'));
+ await inspectJourneys(desktop,view=>waitForSavedJourney(view,'Phone edit'));
  assert.equal(JSON.parse(await read(desktop)).find(row=>row.id==='shared').name,'Phone edit');
  await deskWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
  await phoneWorkspace.getByRole('checkbox',{name:/Sync new records/}).check();
@@ -599,7 +607,7 @@ try{
  await inspectJourneys(desktop,async view=>{
   await view.goto(origin+'/trip/pip/shared');
   await view.getByRole('link',{name:'My Journeys',exact:true}).waitFor();
-  assert.equal(await view.getByRole('heading',{name:'Phone edit',exact:false}).count(),0);
+  assert.equal(await view.getByRole('heading',{name:'Phone edit',exact:false,includeHidden:true}).count(),0);
   assert.equal(await view.getByText('Fixture Osaka hotel',{exact:false}).count(),0);
  });
  await otherWorkspace.getByRole('button',{name:'Cancel',exact:true}).click();

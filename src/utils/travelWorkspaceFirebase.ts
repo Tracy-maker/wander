@@ -1,6 +1,6 @@
 import {collection,doc,getDocFromCache,getDocFromServer,getDocsFromServer,getFirestore,limit,onSnapshot,query,runTransaction,serverTimestamp,Timestamp} from 'firebase/firestore';
 import app,{auth} from '../firebase';
-import {backupFromWorkspace,equalRows,MAX_WORKSPACE_ROWS,readWorkspaceRows,WORKSPACE_SCHEMA} from './travelWorkspace';
+import {assertWorkspaceJourneyCapacity,backupFromWorkspace,equalRows,MAX_WORKSPACE_ROWS,readWorkspaceRows,WORKSPACE_SCHEMA} from './travelWorkspace';
 import type {WorkspaceRow} from './travelWorkspace';
 import type {WorkspaceVersion} from './workspaceSyncPolicy';
 
@@ -63,7 +63,7 @@ export async function loadWorkspace(uid:string):Promise<CloudWorkspace>{
 export async function writeWorkspace(uid:string,previous:CloudWorkspace,next:WorkspaceRow[]){
  const root=rootFor(uid),db=allowed(uid);
  const incoming=readWorkspaceRows(next),outgoing=readWorkspaceRows(previous.rows);
- backupFromWorkspace(incoming);
+ assertWorkspaceJourneyCapacity(outgoing,incoming);
  const oldStays=outgoing.filter(r=>r.kind==='stay'),newStays=incoming.filter(r=>r.kind==='stay');
  if(!accommodationWorkspaceEnabled&&(oldStays.length||newStays.length))throw inconsistent();
  if(accommodationWorkspaceEnabled&&previous.stayRevision===undefined)throw inconsistent();

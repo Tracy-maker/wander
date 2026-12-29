@@ -34,9 +34,9 @@ may exceed the recommendation during a wide search.
 
 ## Release and rollback
 
-Last approved production: `1b1ad387dd83dcc67f66fab8be507d3697516cb0`,
-Vercel deployment `dpl_5gGewycej95Q7x6xqFr8BoqfrYTN`, canonical domain
-https://wander-liard.vercel.app. Verify the current deployment/alias and configuration before release.
+Latest confirmed public alias (29 Dec, guide-only release): `041735bb61b531a54ed8260d3cf298c2fece7d4b`,
+Vercel deployment `dpl_9AveUKjZdHshYk1hmbfTgDYiJXjv`, canonical domain
+https://wander-liard.vercel.app. Preserve previous rollback `dpl_9Brs8mjyQYNTz7UkXZeWcdMbRZfJ` (`4dc36e4`); verify both plus exact authorization before release. Guide approval was limited to that release and is not proof of a full live-service acceptance.
 Use one integrated Preview, complete the formal checks and review, then only after approval
 merge into Main and promote a verified deployment. Preserve the existing release's routing
 authorization for rollback. If a production regression occurs, restore the previously verified
@@ -63,3 +63,7 @@ Owner requested full business-data integrity before any release. The confirmed, 
 ## Mandatory P0 release governance (27 December 2026 AEDT)
 
 [Regression prevention and production release gate](RELEASE-GOVERNANCE.md) supersedes any earlier release instruction that equates CI, READY, or page display with acceptance. Feature freeze remains. Capture actual branch/production configuration and impact analysis before every merge, then stage only, pin exact approved Main, run the configuration gate, record genuine end-to-end business and complete multi-stop Walk/Drive evidence, run the evidence gate, and only then explicitly assign the existing production alias. Preserve security and the shared free quota. Do not move historical write-only Preview grants or widen authorization. An unverified release remains staged; no customer data manipulation or paid service.
+
+## Final Feature Freeze — 29 December 2026 AEDT
+
+Follow [the unified P0/P1 maintenance checklist](FINAL-FEATURE-FREEZE.md). Reuse existing verified fixes and the single unified branch; address concrete failure paths, not feature expansion. Transit may fall back to official transport planners, explicitly separate from in-app route calculation. Keep event facts date/source-labelled, expire reviewed snapshots, and prefer sustainable authorized sources or official calendar links over continued manual snapshot maintenance. All previous quota, user-data and staged-release gates still apply.

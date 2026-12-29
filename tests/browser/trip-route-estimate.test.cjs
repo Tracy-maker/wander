@@ -674,7 +674,9 @@ test('rejected route, temporary service failure and local rate protection have d
  for(const [response,expected] of [
   [{status:'no_verified_route',routes:[]},'We couldn’t map the whole drive'],
   [{status:'unavailable',routes:[]},'Route temporarily unavailable.'],
-  [{status:'unavailable',routes:[],notice:'route_rate_limited'},'Too many route checks just now. Please wait a minute and try again.']
+  [{status:'unavailable',routes:[],notice:'route_rate_limited'},'Too many route checks just now. Please wait a minute and try again.'],
+  ['network','Check your internet connection and try again.'],
+  ['gateway-timeout','Route unavailable: the check timed out.']
  ]){
   const page=await browser.newPage({viewport:{width:390,height:844}});
   let calls=0;
@@ -684,7 +686,9 @@ test('rejected route, temporary service failure and local rate protection have d
    if(url.origin!==new URL(base).origin)return r.abort();
    if(url.pathname!=='/api/route-estimate')return r.continue();
    if(req.method()==='GET')return r.fulfill({json:{version:1,regions:[],geoapifyFallback:{maxWaypoints:10}}});
-   calls++;return r.fulfill({json:response});
+   calls++;if(response==='network')return r.abort('failed');
+   if(response==='gateway-timeout')return r.fulfill({status:504});
+   return r.fulfill({json:response});
   });
   await page.addInitScript(()=>{
    const items=[[48.86,2.33],[48.85,2.34],[48.86,2.35]].map(([latitude,longitude],i)=>({
@@ -724,4 +728,28 @@ test('an explicit road retry refreshes a deployment manifest that previously fai
  restored=true;await show.click();await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
  assert.equal(gets,2,'explicit retry rechecks configuration');assert.equal(posts,1,'only the restored request consumes provider work');
  assert.equal(await page.locator('path.ww-route-line-walk').count(),2);
+});
+
+test('Sydney without confirmed consecutive pins shows official transit information without calling route API',async t=>{
+ const browser=await chromium.launch({headless:true,...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});t.after(()=>page.close());
+ let calls=0;
+ await page.route('**/*',r=>{
+  const u=new URL(r.request().url());
+  if(u.hostname==='tile.openstreetmap.org')return r.fulfill({status:200,contentType:'image/png',body:tile});
+  if(u.origin!==new URL(base).origin)return r.abort();
+  if(u.pathname==='/api/route-estimate'){calls++;return r.abort();}
+  return r.continue();
+ });
+ await page.addInitScript(()=>{
+  const items=[{id:'p0',title:'Sydney Opera House',time:'09:00',place:{id:'p0',name:'Sydney Opera House',latitude:-33.8568,longitude:151.2153}},{id:'p1',title:'Unconfirmed stop',time:'10:00'}];
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'unlocated-sydney',destination:'Sydney, Australia',currency:'AUD',budget:500,startDate:'2027-01-17',days:[{items}]}]));
+ });
+ await page.goto(base+'/trip/pip/unlocated-sydney');
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ const link=page.getByRole('link',{name:'Official transport information · Transport for NSW'});
+ await link.waitFor();
+ assert.equal(await link.getAttribute('href'),'https://transportnsw.info/trip');
+ assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
+ assert.equal(calls,0);
 });

@@ -255,13 +255,13 @@ export async function proposeWalkGoal(plan:SavedItinerary,life:Life,c:Simulation
   signal.throwIfAborted();
   const items=day.items.filter(i=>!removed.includes(i));
   if(items.filter(i=>!isUnpinnedMealSlot(i)).length<2)continue;
-  const proposal={status:'ready',items,summary:'Walk less by saving '+removed.map(i=>i.title).join(', ')+' for later.',
+  const proposal={status:'ready',items,summary:(goalMinutes===undefined?'Walk less by saving ':'Walk for less time by saving ')+removed.map(i=>i.title).join(', ')+' for later.',
    details:['Walking mode stays unchanged. Known route connections and saved time windows are checked.','Deferred stops can be rescheduled; no new destinations or transport charges are added.']} as const;
   const review=await reviewScenario(plan,life,c,{...proposal,details:[...proposal.details]},bounded,signal);
   if(review.status==='ready'&&review.partialRoute&&(review.partialRoute.before.verified||review.partialRoute.after.verified)&&!partial)partial=review;
   if(review.status!=='ready'||review.block||!review.before||!review.after||!review.after.fits)continue;
   const gain=review.before.metres-review.after.metres,seconds=review.before.seconds-review.after.seconds;
-  if(gain<=0||goalMinutes!==undefined&&seconds<=0)continue;
+  if(goalMinutes!==undefined?seconds<=0:gain<=0)continue;
   const fav=removed.filter(i=>preferred.has(i.id)).length;
   const met=goalMinutes!==undefined?seconds>=goalMinutes*60:gain>=goalMetres;
   const oldMet=goalMinutes!==undefined?bestSeconds>=goalMinutes*60:bestGain>=goalMetres;

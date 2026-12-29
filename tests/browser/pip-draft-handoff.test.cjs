@@ -75,6 +75,17 @@ test('free-form result persists even when Pip is minimised while waiting',{timeo
  await p.getByRole('region',{name:'Trip drafts'}).getByRole('link',{name:'Continue Dalian, China draft'}).click();
  await p.getByText(/Waterfront walk/).waitFor();
  assert.equal(await p.getByRole('complementary',{name:'Pip travel assistant'}).isVisible(),false);
+ const origin=p.getByRole('combobox',{name:'Departure city'});
+ await origin.fill('Sydney');
+ await p.getByRole('option',{name:'Sydney, Australia',exact:true}).click();
+ await p.reload();
+ await p.getByText(/Waterfront walk/).waitFor();
+ assert.equal(await origin.inputValue(),'Sydney, Australia');
+ assert.deepEqual(await records(p),[original],'confirming departure or refreshing never saves a journey');
+ const savedDraft=await p.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('wander.pip.review-draft.v1.')))));
+ assert.equal(savedDraft.confirmedOrigin,'Sydney, Australia');
+ assert.equal(savedDraft.plan.departureLocation.country,'AU');
+ assert.equal(savedDraft.plan.departureLocation.zone,'Australia/Sydney');
  await p.getByRole('button',{name:'Discard draft',exact:true}).click();
  assert.deepEqual(await records(p),[original]);
  await p.getByRole('button',{name:'Keep draft',exact:true}).click();

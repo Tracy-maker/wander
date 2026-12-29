@@ -73,6 +73,46 @@ test('scope, currencies and dates are separated; What If forecast recomputes wit
  const jpy=pipBudgetEnvelope({amount:200000,currency:'JPY'},5,5,'comfort');
  assert.equal(sum(Object.values(jpy.categoryTargetsMinor)),200000);assert.equal(sum(jpy.dayTargetsMinor),200000);
 });
+test('remaining spending guidance waits for uncertain lodging rather than subtracting zero or double counting a receipt',()=>{
+ const today='2030-12-31';
+ const calc=(stays:readonly StayDraft[]|null,expenses:readonly Expense[]=[],overrides:Partial<typeof plan>={})=>buildBudgetAllocation({...plan,...overrides},expenses,stays,undefined,today,'trip');
+ const unpaid={...stay,paymentIds:[]};
+ const complete=calc([unpaid]);
+ assert.equal(complete.pendingAccommodation,18001);
+ assert.equal(complete.remainingDailyTargetReason,null);
+ assert.equal(complete.remainingDailyTarget,Math.floor((50000-complete.reserve-18001)/3));
+ const withoutRead=calc(null,[paid]);
+ assert.equal(withoutRead.pendingAccommodation,null,'a failed read is not an empty stay collection');
+ assert.equal(withoutRead.remainingDailyTarget,null);
+ assert.equal(withoutRead.remainingDailyTargetReason,'lodging-unavailable');
+ const unknown={...stay,id:'missing-estimate',name:'Second stay',checkIn:'2031-01-03',checkOut:'2031-01-04',estimate:null,paymentIds:[]};
+ for(const other of [unknown,{...unknown,estimate:{kind:'estimate' as const,amountMinor:10000,currency:'JPY'}},{...unpaid,id:'missing-link',paymentIds:['unreadable-payment']}]) {
+  const uncertain=calc([unpaid,other]);
+  assert.equal(uncertain.pendingAccommodation,null);
+  assert.equal(uncertain.remainingDailyTarget,null,'one unknown lodging amount must not imply daily spending guidance has deducted the rest');
+  assert.equal(uncertain.remainingDailyTargetReason,'lodging-uncertain');
+ }
+ const unlinked=calc([unpaid],[paid]);
+ assert.equal(unlinked.spent,paid.amount);
+ assert.equal(unlinked.pendingAccommodation,18001);
+ assert.equal(unlinked.remainingDailyTarget,null,'the unlinked payment may already cover the lodging estimate');
+ assert.equal(unlinked.remainingDailyTargetReason,'unlinked-payment');
+ const linked=calc([stay],[paid]);
+ assert.equal(linked.spent,unlinked.spent,'linking changes references, not actual spending');
+ assert.equal(linked.pendingAccommodation,0);
+ assert.equal(linked.remainingDailyTargetReason,null);
+ assert.equal(linked.remainingDailyTarget,Math.floor((50000-paid.amount-linked.reserve)/3));
+ const legacyPlan={days:plan.days.map((day,i)=>i===0?{...day,items:[...day.items,{id:'hotel-old',title:'Hotel',time:'20:00',category:'Accommodation',estimate:25}]}:day)};
+ const legacy=calc([],[],legacyPlan);
+ assert.equal(legacy.pendingAccommodation,null);
+ assert.equal(legacy.remainingDailyTarget,null);
+ assert.equal(legacy.remainingDailyTargetReason,'legacy-lodging');
+ const excluded=calc(null,[paid],{budgetScope:{accommodation:'excluded'}});
+ assert.equal(excluded.pendingAccommodation,0);
+ assert.notEqual(excluded.remainingDailyTarget,null);
+ assert.equal(excluded.scopeSpent,0);
+ assert.equal(excluded.spent,paid.amount,'the actual ledger keeps receipts outside the budget scope');
+});
 test('legacy and model-origin zero cannot become verified free admission; only matching sourced saved place evidence survives',()=>{
  const evidence={kind:'listed-free-admission',source:'Fixture listing',placeId:'park',recordedAt:'2030-01-01T00:00:00Z'};
  const raw={...base,days:[{items:[{title:'Park',time:'10:00',category:'Sightseeing',estimate:null,place:{id:'park',name:'Park',latitude:-33.87,longitude:151.2},priceEvidence:evidence}]}]};

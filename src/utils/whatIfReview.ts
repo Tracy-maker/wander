@@ -13,7 +13,7 @@ import type {WalkLookup,WalkMetric,WalkPoint} from './walkLessSimulation.ts';
 import {stayRouteRows,stayIncomplete,stayStamp} from './whatIfStayEvidence.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
-export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number}|{status:'unavailable';reason:string};
+export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number;setAsideOnly?:true}|{status:'unavailable';reason:string};
 type CheckedCoverage={legs:number;verified:number;metres:number;seconds:number;paths?:WalkMetric['paths'];sources:WalkMetric['sources']};
 export type ReadyReview={
  status:'ready'; proposal:Extract<ScenarioProposal,{status:'ready'}>; original:EditableActivity[]; suggested:EditableActivity[];

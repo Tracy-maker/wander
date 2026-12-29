@@ -484,3 +484,48 @@ for(const optimizeFirst of [false,true])test('manual Skip removes a flexible res
  assert.deepEqual(after[0][0].days[0].items,before[0][0].days[0].items.filter(i=>i.id!=='b'));assert.deepEqual(after[0][0].days[1],before[0][0].days[1]);assert.equal(after[1],before[1]);assert.equal(calls,pathCalls);
  await panel.getByRole('button',{name:'Undo last change'}).click();await panel.getByText('Original plan restored.').waitFor();assert.deepEqual((await snapshot())[0][0].days,before[0][0].days);assert.equal(calls,pathCalls);
 });
+
+for(const scenario of ['Bad weather','Spend less'])test(scenario+' offers an explicit set-aside-only edit when recommendation evidence cannot be checked',async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);
+ await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
+ let routeCalls=0;
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());if(url.origin!==base.origin)return route.abort();
+  if(url.pathname==='/api/route-estimate')routeCalls++;
+  return url.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
+ });
+ await page.addInitScript(({name,tripDate})=>{
+  const make=(id,title,time,category,latitude)=>({id,title,time,category,estimate:null,place:{id:'qa-'+id,name:title,latitude,longitude:115.86}});
+  const items=[make('park','Morning park','08:00–08:30','Outdoor',-31.96),make('fixed','Booked museum','11:30–12:00','Reservation',-31.95),make('paid','Paid gallery','13:00–14:00','Indoor',-31.946),make('d','Optional gallery','15:00–16:00','Indoor',-31.945)];
+  const trip={id:'manual-alternative',name:'Manual alternative QA',destination:name,startDate:tripDate,currency:'AUD',budget:100,source:'manual',accommodation:'',transport:'',destinationCity:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'},days:[{id:'d1',day:1,items},{id:'d2',day:2,items:[]}]};
+  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([trip]));localStorage.setItem('wander.trip.map-city.v1.manual-alternative',JSON.stringify({destination:name,city:{name,country:'AU',lat:-31.95,lng:115.86,zone:'Australia/Perth'}}));
+  localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'AUD',expenses:[{id:'payment',name:'Paid gallery',amount:1500,currency:'AUD',day:'2026-12-18',category:'Other',itineraryId:'manual-alternative'}]}));
+ },{name,tripDate});
+ const read=()=>page.evaluate(()=>({trip:JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0],ledger:localStorage.getItem('wanderwhiz.trip.v1')}));
+ await page.goto(base.origin+'/trip/pip/manual-alternative?view=what-if');const panel=page.getByRole('region',{name:'What If?',exact:true});
+ const before=await read();await panel.getByRole('button',{name:scenario,exact:true}).click();
+ if(scenario==='Bad weather')await panel.getByRole('region',{name:'Scenario comparison'}).getByText('Needs review',{exact:true}).waitFor();
+ await panel.getByText('Set a flexible stop aside instead',{exact:true}).click();
+ const choices=panel.getByRole('region',{name:'Choose a flexible stop to set aside'});
+ assert.equal(await choices.getByRole('button',{name:'Set aside: Booked museum'}).count(),0);
+ assert.equal(await choices.getByRole('button',{name:'Set aside: Paid gallery'}).count(),0);
+ const calls=routeCalls;
+ const skipped=scenario==='Bad weather'?'park':'d';
+ await choices.getByRole('button',{name:scenario==='Bad weather'?'Set aside: Morning park':'Set aside: Optional gallery'}).click();
+ const manual=panel.getByRole('region',{name:'Manual stop removal'});
+ await manual.getByText(/does not confirm that your scenario goal/).waitFor();
+ assert.equal(await panel.getByRole('button',{name:'Use this plan',exact:true}).count(),0);
+ assert.deepEqual(await read(),before,'explicit choice is still only a review');
+ await manual.getByRole('button',{name:'Remove stop only'}).click();
+ await panel.getByRole('button',{name:'Undo last change'}).waitFor();
+ const after=await read();
+ assert.equal(after.ledger,before.ledger);
+ assert.deepEqual(after.trip.days[0].items,before.trip.days[0].items.filter(i=>i.id!==skipped));
+ assert.deepEqual(after.trip.days[1],before.trip.days[1]);
+ assert.deepEqual(after.trip.whatIfDeferred,[{stop:before.trip.days[0].items.find(i=>i.id===skipped),originalDate:tripDate,kind:'skip'}]);
+ assert.equal(routeCalls,calls,'manual removal made no route request');
+ await panel.getByRole('button',{name:'Undo last change'}).click();
+ await panel.getByText('Original plan restored.').waitFor();
+ assert.deepEqual(await read(),before);
+});

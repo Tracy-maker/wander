@@ -1,4 +1,5 @@
 import {DEVICE_TRIP_LIMIT,itineraryKey} from './pipItinerary.mjs';
+import {assertActiveJourneyTransition,journeyStorageWithChanges} from './journeyCapacity.ts';
 import {CURRENCIES,emptyTrip,sanitizeTrip,STORAGE,validDay} from './tripPlan.mjs';
 import {lifecycleKey,lifecycleKeyPrefix,unlinkedNotesId} from './tripLifecycle.mjs';
 import {encodeDeviceBackup,parseDeviceBackup,readDeviceBackup} from './deviceBackup.mjs';
@@ -119,6 +120,12 @@ export function backupFromWorkspace(rows:WorkspaceRow[],deviceLedger?:unknown):D
  return decoded;
 }
 
+/** Check a proposed account-wide merge before any database transaction. */
+export function assertWorkspaceJourneyCapacity(previous:WorkspaceRow[],next:WorkspaceRow[],now=new Date()){
+ const before=backupFromWorkspace(previous).entries,after=backupFromWorkspace(next).entries;
+ assertActiveJourneyTransition({getItem:key=>before[key]??null},{getItem:key=>after[key]??null},now);
+}
+
 /**
  * Three-way merge per business record. Unrelated edits combine automatically.
  * For diverging edits, changes and deletions to the same ID are not guessed.
@@ -160,7 +167,7 @@ export function mergeTravelWorkspaces(base:WorkspaceRow[]|null,local:WorkspaceRo
  return {rows:cap(rows).sort(order),conflicts};
 }
 
-export function replaceTravelWorkspace(storage:Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>,rows:WorkspaceRow[],ownerId:string|null=null,includeStays=true){
+export function replaceTravelWorkspace(storage:Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>,rows:WorkspaceRow[],ownerId:string|null=null,includeStays=true,knownCloud?:WorkspaceRow[]){
  // Validate everything independently before any write or remove. Only keys from
  // the curated backup namespace can change, and rollback on storage failure.
  const before:Record<string,string|null>=Object.create(null);
@@ -200,6 +207,13 @@ export function replaceTravelWorkspace(storage:Pick<Storage,'length'|'key'|'getI
   if(stay&&includeStays&&stay.ownerId===ownerId&&
    (JSON.parse(previousPlans??'[]') as {id:string}[]).some(p=>p.id===stay.tripId))allowedKeys.add(key!);
  }
+ // A cloud snapshot can contain legacy excess journeys already held by
+ // the same account. Replicating those IDs is not creation; a new active
+ // union still has to pass the account-wide check before its transaction.
+ const known=knownCloud?backupFromWorkspace(knownCloud).entries:undefined;
+ if(knownCloud)assertWorkspaceJourneyCapacity(knownCloud,rows);
+ const changes=new Map([...allowedKeys].map(key=>[key,next[key]??null]));
+ assertActiveJourneyTransition(storage,journeyStorageWithChanges(storage,changes),new Date(),known?{getItem:key=>known[key]??null}:undefined);
  try{
   for(const key of allowedKeys){
    const raw=storage.getItem(key),target=next[key]??null;

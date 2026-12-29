@@ -160,11 +160,23 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
  const totalKnown=known.reduce((a,b)=>a+b,0),reserve=targets[6];
  const scopeSpent=eligible.filter(e=>inScope(plannedCategory(e.category),e.name,scope)).reduce((n,e)=>n+e.amount,0);
  const futureDays=dates.filter(d=>d>=today).length;
- const pendingAccommodation=scope?.accommodation==='excluded'?0:stayFinance.rows.every(row=>row.estimatedPending?.currency===plan.currency)?stayFinance.rows.reduce((n,row)=>n+(row.estimatedPending?.total??0),0):null;
+ const accommodationExcluded=scope?.accommodation==='excluded';
+ const hasLegacyLodging=!useStayEstimates&&(known[0]>0||unknown[0]>0||unverifiedZero[0]>0);
+ const pendingAccommodation=accommodationExcluded?0:stayRead===null||hasLegacyLodging?null:
+  stayFinance.rows.every(row=>row.estimatedPending?.currency===plan.currency)?stayFinance.rows.reduce((n,row)=>n+(row.estimatedPending?.total??0),0):null;
+ // An unassigned payment might already cover part of an estimated stay. Until the
+ // traveler links it, subtracting both the payment and the unpaid estimate as if
+ // separate charges can understate the remaining budget. Missing, mixed-currency
+ // or unreadable lodging must also never be silently treated as zero unpaid cost.
+ const linkedPaymentIds=new Set(stays.flatMap(stay=>stay.paymentIds??[]));
+ const unlinkedLodging=Boolean(tripId&&stays.length&&expenses.some(e=>e.itineraryId===tripId&&e.category==='Accommodation'&&isActualExpense(e,today)&&!linkedPaymentIds.has(e.id)));
+ const remainingDailyTargetReason=!futureDays||accommodationExcluded?null:stayRead===null?'lodging-unavailable':
+  hasLegacyLodging?'legacy-lodging':pendingAccommodation===null?'lodging-uncertain':
+  unlinkedLodging&&pendingAccommodation>0?'unlinked-payment':null;
  const scopeWarning=scope?.accommodation==='prepaid'||scope?.airfare==='prepaid';
  return {preference,total,categories,days,spent,balance:total-spent,scope,scopeWarning,known:totalKnown,knownBalance:total-totalKnown,reserve,
   fixedShortfall:envelope.fixedShortfall,commitment:scope?.accommodation==='excluded'?0:floor[0],scopeSpent,scopeBalance:total-scopeSpent,knownReserveShortfall:Math.max(0,totalKnown-known[6]+reserve-total),unassignedStayKnown,unassignedStayUnknown,pendingAccommodation,
-  remainingDailyTarget:futureDays?Math.floor(Math.max(0,total-scopeSpent-reserve-(pendingAccommodation??0))/futureDays):null,
+  remainingDailyTarget:futureDays&&pendingAccommodation!==null&&!remainingDailyTargetReason?Math.floor(Math.max(0,total-scopeSpent-reserve-pendingAccommodation)/futureDays):null,remainingDailyTargetReason,
   foreignEstimateCount:plan.days.flatMap(day=>day.items).filter(stop=>(!useStayEstimates||plannedCategory(stop.category)!=='Accommodation')&&foreignActivityEstimate(stop,plan.currency)).length,foreignCount:tripId?expenses.filter(e=>e.itineraryId===tripId&&isActualExpense(e,today)&&e.currency!==plan.currency).length:0};
 }
 

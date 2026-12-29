@@ -20,6 +20,8 @@ for(const width of [320,1280])test('lodging budget and confirmed receipt linkage
  await page.goto(base+'/trip/pip/'+tripId+'?view=spending');
  const panel=page.getByRole('region',{name:'My Spending',exact:true});
  await panel.getByRole('region',{name:'Budget planning estimates'}).getByText(/200\.00/).waitFor();
+ const guidance=panel.getByRole('region',{name:'Structured trip budget'});
+ await guidance.getByText(/Remaining daily spending guidance is paused. Link your recorded accommodation payments/).waitFor();
  await panel.getByText('Estimated accommodation costs & payments',{exact:true}).click();
  await panel.getByText('Hotel fixture · 2 nights',{exact:true}).click();
  const select=panel.getByRole('combobox',{name:'Existing Accommodation payment for Hotel fixture'});
@@ -27,6 +29,8 @@ for(const width of [320,1280])test('lodging budget and confirmed receipt linkage
  await select.selectOption('Hotel deposit');
  await panel.getByRole('button',{name:'Link payment',exact:true}).click();
  await panel.getByText('Payment linked. It is counted only once in trip spending.',{exact:true}).waitFor();
+ await guidance.getByText(/Remaining daily spending guidance \(after in-scope recorded/).waitFor();
+ assert.equal(await guidance.getByText(/Remaining daily spending guidance is paused/).count(),0);
  const read=()=>page.evaluate(keys=>({ledger:JSON.parse(localStorage.getItem(keys.ledgerKey)),stays:JSON.parse(localStorage.getItem(keys.stayKey))}),{ledgerKey,stayKey});
  let saved=await read();assert.equal(saved.ledger.expenses.length,3);assert.deepEqual(saved.stays.stays[0].paymentIds,['Hotel deposit']);
  await panel.getByRole('button',{name:'Record an actual payment'}).click();

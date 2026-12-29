@@ -47,6 +47,14 @@ for(const [i,budget] of ['later','amount','free','zero'].entries())test('P0 remo
  assert.equal(await dialog.getByText(/No named place is selected/).count(),0);
  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),key),[]);
  await dialog.getByRole('button',{name:/Add \d+ selected to draft/}).click();
+ if(budget==='amount'){
+  const callsBefore=calls.length;
+  await p.reload();
+  await p.getByText('Stops added to the draft. Nothing is saved until you choose Save to My Trip.').waitFor();
+  assert.equal(await dialog.isVisible(),false,'restoring review must not replay automatic lookups');
+  assert.equal(calls.length,callsBefore);
+  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),key),[]);
+ }
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();await p.waitForURL('**/trip/pip/*');
  const [plan]=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
  assert.equal(plan.destinationCity.providerId,'geonames:'+city.id);assert.equal(plan.destinationCity.zone,city.timezone);

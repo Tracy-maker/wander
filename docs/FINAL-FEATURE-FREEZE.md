@@ -1,0 +1,38 @@
+# Beta 7 — final maintenance checklist and release acceptance
+
+Owner scope: 29 December 2026 AEDT, final defect/stability and business-flow completion; no feature expansion.
+Starting Main: `041735bb61b531a54ed8260d3cf298c2fece7d4b`. Unified candidate PR #213: `a48f2365a4b495fb952c54cc9cf46c0d7486a8e4`. Lifecycle PR #211 head: `3ad6124e60ea6e097f1692229e0f42ddb0721213`. Preserve the live alias and earlier rollback; no force-push, source/data deletion, account or service migration.
+
+## Work queue
+
+| Priority | Workstream | Starting evidence / acceptance |
+| --- | --- | --- |
+| P0 | Journey lifecycle | Reuse #211, check destination-local expiry, history/data retention, one active-slot rule on every creation/restoration path, three-record scroll, delete confirmation, local/cloud results. |
+| P0 | Make a Trip | Re-run only affected manual/location and save/reload paths; inspect search identity, retry/error, duplicate action, budget and unsaved draft. |
+| P0 | Pip | Existing AI/rule fallback, actual review/save/reopen, destination/time/party/budget/currency/preferences; live free model checked separately, not inferred from fixtures. |
+| P0 | What If | Existing six scenarios: original/suggested, causes and comparables, known/unknown evidence, manual recovery, protected appointments/actual spending, explicit use/keep/settings/undo. |
+| P0 | Routing | Retain existing regional network + gated global road fallback; preserve verified partial legs, no fake totals; official local transit planner when in-app data absent. Distinguish quota/config/network/coverage. |
+| P0 | Spending/Accommodation | Planned vs estimated vs actual, original currency, reliable FX and no duplicate counts; date and link consistency, safe sync. |
+| P0 | Security/data | Existing auth/permissions, private data and conflict protection; isolated real hosted verification in addition to emulators. |
+| P1 | Agenda | Preserve current licensed/verified sources; current dated review is not live feed; use official calendars for missing coverage, expire snapshots, no manual maintenance promises. |
+| P1 | UI and cost | Target confirmed spacing/flow errors only; no brand or globe redesign. Retain bundle limits, API request guards, free plan, shared ledger and thresholds. |
+
+## Evidence and release
+
+- Existing full GitHub verification + security + holiday audit passed on PR #213 head (runs 52405354723, 52405354724, 52405354777). PR #211 separate verification/security passed (52257969863, 52257969864); neither proves the combined tree.
+- Local fixture/browser and emulator results demonstrate application behavior in controlled conditions, not deployed external provider availability or physical-device success. Use the existing full CI once on the integrated candidate and focused regressions when fixing an actual failure.
+- Follow [Release governance](RELEASE-GOVERNANCE.md), [protected capabilities](PROTECTED_CAPABILITIES.md), [data checks](RELEASE-DATA-CHECKLIST.md) and [API inventory](API_LIFECYCLE_INVENTORY.md) without changing their gates. Exact immutable deployment, complete CI, approved branch environment, Free-plan/ledger evidence and staged real business acceptance required before public assignment.
+- Hosted Firebase isolated email verification previously blocked real two-profile sync: do not label as verified on emulator success or use an actual traveler account. Routing and Pip grants must be verified on the exact candidate; no copying secret values, new keys, broader permissions or paid overage.
+- Until all required gates pass, the public site remains on the previous version. A partial result, configuration-only status or READY deployment is not a release.
+
+## Verified existing safeguards (local, baseline)
+
+- 86 focused existing P1 unit checks passed: API limits, privacy/headers, workspace/backup integrity, conflict handling, quota, request deduplication and release guard. No separate security rewrite warranted and no secret values read. CSP is report-only where strict enforcement is not yet verified; existing enforced headers are retained.
+- Independent account isolation requires the same owner UID and verified password account. Existing browser workspace partitioning and revision/timestamp conflict protections remain; no Firebase rule relaxations. The older individual-trip transfer has a three-record service limit; that is distinct from the active-trip limit and from the newer account-workspace safety cap.
+- Budget local regression: 39 focused unit checks and 7/7 synthetic actual-browser cases at 320/390/1280 CSS px; unknown or mixed-currency lodging and unlinked payment estimates pause remaining-daily-spending guidance instead of silently double-counting or fabricating zero. No change to actual expenses, original currencies or existing rate sources.
+- Agenda/route candidate: 62 local unit checks, three new production-build Chromium cases passed against controlled data/network responses. Dated open Agenda refreshes on destination day changes; route errors distinguish browser network, timeout and known service failure, and the official transit planner is still offered when no adjacent pins can be verified. No new provider, graph, rate limit or key. Actual production capability manifest reported existing configured regional engines and Geoapify capability, not actual route success; protected preview exact configuration still requires an authorized check.
+- What If candidate: 103 focused units and 23/23 actual local production-build Chromium flows with explicitly controlled upstream responses. Six normal scenarios, all six missing-time recovery flows, fixed/paid/same-day/stay safeguards, severe weather pause, reversible manual stop removal under route outage, checked optional-cost percentage and walking-duration goal. Manual changes do not claim the scenario target, savings or verified route; actual ledger unchanged. External traffic, prices and opening hours are not inferred.
+- Make a Trip/Pip: session-only, account/temporary-workspace-isolated unfinished draft recovery (including chosen city identity, budget, dates, preferences, reviewed plan), explicit save/cancel clears the draft; selected departure is protected against stale async responses and retained in Pip review. Three new rendered Chromium workflows and existing focused 18 workspace/25 Pip checks passed; physical iPhone and live AI remain separate.
+- Lifecycle: integrate #211's destination-local history and shared three-active rule; bulk recovery/import/account-workspace merges must pass one transition guard. Existing archived/excess records are preserved rather than rewritten or deleted. Archive and account limits are separately disclosed; older individual-copy service retains its existing total-three limit, newer workspace safety limits remain. 57 focused lifecycle/backup/stay/scope checks passed; full combined CI remains required.
+- Integrated local code: TypeScript, 1,042/1,042 unit/server tests, Vite production build, and unchanged bundle gates passed (main 222 KiB gzip, styles below 60 KiB gzip, home 211 KiB, optional globe 218 KiB gzip). This is local controlled evidence; full GitHub CI and exact protected Preview/staged live acceptance remain pending. No CSS cap was widened.
+- Additional local rendered acceptance: lifecycle 12/12 Chromium workflows at mobile/desktop, expiry based on destination time, three-record scroll, blocked restoration at limit without record changes, cancel permanent deletion, archive then restore with original notes preserved. Make a Trip/Pip 29/29 targeted Chromium workflows at 320/390/1280 including geolocation/search races, duplicate save, refresh/reopen, budget variants, no-results and AI-outage fallback. Controlled local results only.

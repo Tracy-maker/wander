@@ -6,6 +6,7 @@ import {copyReviewedLegacyWorkspace,reviewLegacyWorkspace} from '../src/utils/le
 import {readTripStays,saveTripStays,tripStaysStorageKey} from '../src/utils/stayStorage.ts';
 import {readDeviceBackup,encodeDeviceBackup} from '../src/utils/deviceBackup.ts';
 import {clearDeviceTravel} from '../src/utils/clearDeviceTravel.ts';
+import {starterTripDraftKey,readStarterTripDraft} from '../src/utils/starterTripDraft.ts';
 const tripKey='wander.pip.itineraries.v1',ledger='wanderwhiz.trip.v1',draftKey='wander.pip.review-draft.v1.fixture-draft';
 const trip={id:'trip1',name:'Guest legacy trip',destination:'Osaka',startDate:'2030-01-01',currency:'JPY',budget:1000,accommodation:'Old free text',days:[{id:'d1',items:[]}]};
 const stay={id:'s1',name:'Owner A hotel',checkIn:'2030-01-01',checkOut:'2030-01-03',point:{name:'Hotel A',latitude:34.69,longitude:135.5,confirmation:'user-confirmed' as const},estimate:null,notes:'private fixture'};
@@ -15,8 +16,8 @@ const fixture=()=>{let identity:string|null=null;const values=new Map<string,str
  return {raw,scope,change:(uid:string|null)=>identity=uid,fail:(f:(key:string)=>boolean)=>fail=f};};
 test('guest, account A, account B, and sign-out keep separate travel, progress, drafts and day/session records',()=>{
  const f=fixture(),g=f.scope(null);g.setItem(tripKey,'guest');g.setItem(ledger,'guest expense');
- const a=f.scope('A');for(const key of [tripKey,ledger,'wander.trip.lifecycle.v1.trip1',draftKey,'wander.trip.map-city.v1.trip1'])a.setItem(key,'private A');
- const b=f.scope('B');for(const key of [tripKey,ledger,'wander.trip.lifecycle.v1.trip1',draftKey,'wander.trip.map-city.v1.trip1'])assert.equal(b.getItem(key),null);
+ const a=f.scope('A');for(const key of [tripKey,ledger,'wander.trip.lifecycle.v1.trip1',draftKey,'wander.trip.map-city.v1.trip1',starterTripDraftKey])a.setItem(key,'private A');
+ const b=f.scope('B');for(const key of [tripKey,ledger,'wander.trip.lifecycle.v1.trip1',draftKey,'wander.trip.map-city.v1.trip1',starterTripDraftKey])assert.equal(b.getItem(key),null);
  b.setItem(ledger,'private B');const guest=f.scope(null);assert.equal(guest.getItem(tripKey),'guest');assert.equal(guest.getItem(ledger),'guest expense');
  assert.equal(f.scope('A').getItem(ledger),'private A');assert.equal(f.scope('B').getItem(ledger),'private B');
 });
@@ -161,4 +162,15 @@ test('departing account revokes only its background opt-in, not records, archive
  returned.setItem(pref,'new A consent');revokeDepartingWorkspaceSync(f.raw,null);
  const g=f.scope(null);assert.equal(g.getItem(pref),'unowned historic metadata');assert.equal(g.getItem(tripKey),'guest');
  assert.equal(f.scope('A').getItem(pref),null);assert.equal(f.scope('A').getItem(tripKey),'private A');
+});
+
+test('starter draft validates workspace context and rejects stale destination identity and malformed review',()=>{
+ const f=fixture(),a=f.scope('A');
+ const context='manual',draft={context,departureCity:'Sydney, Australia',destination:'Paris, France',confirmedCity:{name:'Tokyo, Japan',country:'JP',zone:'Asia/Tokyo',lat:35.68,lng:139.75},days:'3',travelerCount:2,budgetChoice:'amount',chosenCode:'AUD',budgetInput:'640',chosenDays:Object.fromEntries(Array.from({length:52},(_,i)=>['place-'+i,'1'])),review:{plan:{},overlapKey:'old'}};
+ a.setItem(starterTripDraftKey,JSON.stringify(draft));
+ assert.equal(readStarterTripDraft(a,'different context'),null);
+ const restored=readStarterTripDraft(a,context);assert.equal(restored?.destination,'Paris, France');assert.equal(restored?.confirmedCity,null);assert.equal(restored?.review,null);assert.equal(restored?.budgetInput,'640');assert.equal(Object.keys(restored?.chosenDays??{}).length,52);
+ assert.equal(readStarterTripDraft(f.scope('B'),context),null);
+ assert.equal(readStarterTripDraft(f.scope(null),context),null);
+ assert.equal(readStarterTripDraft(f.scope('A'),context)?.budgetInput,'640');
 });

@@ -98,7 +98,7 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
   }catch(e){
    if(!current())return;
    const message=e instanceof Error?e.message:'';
-   if(message.startsWith('Not enough room'))setNotice(message);
+   if(message.startsWith('Not enough room')||message.startsWith('You can keep up to 3 active trips'))setNotice(message);
    else if(message.startsWith('A saved record')||message.startsWith('Could not restore'))setNotice('Could not read these trips safely. Nothing was changed.');
    else setLoadFailed(true);
   }finally{setRefreshing(false);}
@@ -182,7 +182,7 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
   });}catch(e){
    const message=e instanceof Error?e.message:'';
    if(message.startsWith('The cloud copy changed'))try{setCloud(await load());}catch{setCloud(undefined);setLoadFailed(true);}
-   setNotice(/^(?:Another tab|The cloud copy changed|This backup is too large|A saved record|Could not restore|Restoring on this device|Not enough room|A copy changed)/.test(message)?message:'Could not finish the cloud backup action. Your local data has not been cleared.');
+   setNotice(/^(?:Another tab|The cloud copy changed|This backup is too large|A saved record|Could not restore|Restoring on this device|Not enough room|You can keep up to 3 active trips|A copy changed)/.test(message)?message:'Could not finish the cloud backup action. Your local data has not been cleared.');
   }finally{setMode(null);setFile(null);setBusy(false);}
  }
  const off=disabled||busy||refreshing;
@@ -240,16 +240,17 @@ export default function DeviceBackup({uid,disabled,plans}:Props){
       <p><strong>In the backup:</strong> {change.difference.backupDetails}</p>
       {change.difference.after.length>0&&<ul>{change.difference.after.map((stop,i)=><li key={i}>{stop}</li>)}</ul>}
       {!change.difference.currentDetails&&!change.difference.before.length&&!change.difference.after.length&&<p>Other plan details differ.</p>}
-     </details>:<>Add: {change.label}</>}</li>)}</ul>{!tripReview.fits&&<p role="alert">There is not enough room for the new trips. Nothing has been changed.</p>}</>:<p>There are no trip changes to apply.</p>}
+     </details>:<>Add: {change.label}</>}</li>)}</ul>{!tripReview.fits&&<p role="alert">{tripReview.capacityError||'There is not enough room for the new trips. Nothing has been changed.'}</p>}</>:<p>There are no trip changes to apply.</p>}
    </div>}
    {(mode==='restore'||mode==='import')&&<div className="ww-small" aria-label="Changes on this device">
     <h5>Before and after</h5>
     {reviewFailed?<p role="alert">Could not compare these copies safely. Nothing has been changed.</p>:review?<>{review.rows.length||review.otherEntries?<ul>{review.rows.map(row=><li key={row.label}><details><summary>{row.label}: {row.added} to add, {row.changed} to replace, {row.notInBackup} only on this device and would be removed</summary><ul>{row.changes.map(item=><li key={item.action+':'+item.id}>{item.action}: {item.label}</li>)}</ul></details></li>)}
     {review.otherEntries>0&&<li><details><summary>{review.otherEntries} settings or progress records would change</summary><ul>{review.otherChanges.map((label,i)=><li key={i}>{label}</li>)}</ul></details></li>}</ul>:<p>No differences found in the records included in this copy.</p>}</>:<p>{mode==='import'&&!readingImport?'Choose a file to see the differences.':'Loading the comparison…'}</p>}
+   {review?.capacityError&&<p role="alert">{review.capacityError}</p>}
    </div>}
    <div className="ww-backup-actions">
     {(mode==='restore'||mode==='import')&&<button type="button" className="ww-secondary" disabled={off} onClick={exportLocal}>Download device copy</button>}
-    <button type="button" className={mode==='delete'?'ww-secondary ww-backup-danger':mode==='update-trips'?'ww-secondary':'ww-link-button'} disabled={off||(mode==='update-trips'&&(!tripReview?.changes.length||!tripReview.fits))||((mode==='import'||mode==='restore')&&(!review||reviewFailed))} onClick={()=>void apply()}>{mode==='update-trips'?'Use sent trip versions':mode==='upload'?'Replace and send':mode==='copy-trips'?'Confirm trip copy':'Confirm '+mode}</button>
+    <button type="button" className={mode==='delete'?'ww-secondary ww-backup-danger':mode==='update-trips'?'ww-secondary':'ww-link-button'} disabled={off||(mode==='update-trips'&&(!tripReview?.changes.length||!tripReview.fits))||((mode==='import'||mode==='restore')&&(!review||reviewFailed||!!review.capacityError))} onClick={()=>void apply()}>{mode==='update-trips'?'Use sent trip versions':mode==='upload'?'Replace and send':mode==='copy-trips'?'Confirm trip copy':'Confirm '+mode}</button>
     {mode==='update-trips'&&!!tripReview?.added&&tripReview.fits&&<button type="button" className="ww-link-button" disabled={off} onClick={()=>void apply('copy-trips')}>Add missing trips only</button>}
     <button type="button" className="ww-secondary" disabled={off} onClick={()=>{setFile(null);setMode(null);}}>{mode==='update-trips'?'Keep my trips':'Cancel'}</button>
    </div>

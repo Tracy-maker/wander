@@ -77,9 +77,19 @@ export async function fetchRoute(query:RouteQuery,signal:AbortSignal,fetcher:typ
   const controller=new AbortController();
   const next:Pending={controller,waiters:0,result:Promise.resolve().then(async()=>{
    controller.signal.throwIfAborted();
-   const response=await fetcher('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(query),signal:controller.signal});
+   let response:Response;
+   try{
+    response=await fetcher('/api/route-estimate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(query),signal:controller.signal});
+   }catch(error){
+    controller.signal.throwIfAborted();
+    // A browser request failure is distinct from a provider having no route.
+    // Do not cache it or turn a user's cancellation into an outage.
+    if(error instanceof TypeError)return {status:'unavailable',routes:[],notice:'route_network_error'};
+    throw error;
+   }
    controller.signal.throwIfAborted();
    if(response.status===429)return {status:'unavailable',routes:[],notice:'route_rate_limited'};
+   if(response.status===408||response.status===504)return {status:'timed_out',routes:[]};
    if(!response.ok)return null;
    const value=await response.json();
    controller.signal.throwIfAborted();

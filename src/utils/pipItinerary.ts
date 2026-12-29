@@ -9,6 +9,7 @@ import {validateBudgetScope,type BudgetScope} from './budgetScope.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
 import {foreignActivityEstimate,sameCurrencyActivityEstimate} from './activityEstimate.ts';
 import {readTripLifecycleForWrite} from './tripLifecycle.mjs';
+import {assertJourneyCanBecomeActive} from './journeyCapacity.ts';
 import {normalizeEventCity,type EventCity} from './eventCities.mjs';
 import {isSavedTripCity,readRememberedTripCity} from './itineraryDestination.mjs';
 
@@ -296,6 +297,7 @@ export function saveItinerary(storage: WriteStorage,draft: ItineraryDraft | Edit
  assertArrivalChanges(undefined,clean);
  assertScheduledEventChanges({...clean,days:[]},clean);
  const plan={...clean,id:newItineraryItemId(),createdAt:new Date().toISOString()};
+ assertJourneyCanBecomeActive(undefined,plan,readableRows(rows,storage).map(({plan})=>plan),storage);
  writeItineraries(storage,[plan,...rows]);
  return plan;
 }
@@ -382,6 +384,9 @@ export function updateItinerary(storage: WriteStorage,id: string,patch: Itinerar
  const next={...clean,id:old.id,createdAt:old.createdAt};
  assertScheduledEventChanges(old,next);
  assertArrivalChanges(old,next);
+ if(old.startDate!==next.startDate||old.days.length!==next.days.length||old.destination!==next.destination||old.destinationCity?.zone!==next.destinationCity?.zone){
+  assertJourneyCanBecomeActive(old,next,readableRows(rows,storage).map(({plan})=>plan),storage);
+ }
  // Do not write new chat history, purge old chat, or rewrite unrelated records.
  rows[entry.index]={...next,...(Object.prototype.hasOwnProperty.call(entry.raw,'conversation')?{conversation:entry.raw.conversation}:{})};
  writeItineraries(storage,rows);
@@ -405,6 +410,7 @@ export function copyItineraryToDevice(storage: WriteStorage,trip: PortableItiner
  const readable=readableRows(rows);
  const old=readable.find(({plan})=>plan.id===trip.id);
  if(!old&&readable.length>=limit)throw Error('This device has reached its '+limit+' saved-trip limit. Your existing trips are unchanged.');
+ assertJourneyCanBecomeActive(old?.plan,trip,readable.map(({plan})=>plan),storage);
  if(old){
   rows[old.index]={...trip,...(Object.prototype.hasOwnProperty.call(old.raw,'conversation')?{conversation:old.raw.conversation}:{})};
  }else rows.unshift(trip);

@@ -89,7 +89,16 @@ function loadPrefs(){
  }catch{return {primary:null,manual:false};}
 }
 function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; initialDate?: string; headingRef: Ref<HTMLHeadingElement>}){
- const today=localDate(city.zone);
+ const [today,setToday]=useState(()=>localDate(city.zone));
+ // Destination-midnight is a source validity boundary, even when this month
+ // remains open. A suspended tab also rechecks the day on return.
+ useEffect(()=>{
+  const updateDay=()=>setToday(localDate(city.zone));
+  const timer=window.setInterval(updateDay,30000);
+  window.addEventListener('focus',updateDay);
+  document.addEventListener('visibilitychange',updateDay);
+  return()=>{window.clearInterval(timer);window.removeEventListener('focus',updateDay);document.removeEventListener('visibilitychange',updateDay);};
+ },[city.zone]);
  const agendaId=useId(),agendaHeading=useRef<HTMLHeadingElement>(null);
  const location=useLocation(),navigate=useNavigate();
  const dateContext=JSON.stringify([city.name,city.country,city.zone]);
@@ -124,21 +133,23 @@ function TravelCityCalendar({city,initialDate,headingRef}: {city: EventCity; ini
  }
  const selectedHolidays=holidaysByDay.get(selected)??[];
 
- const state=agendaFeedForMonth(feed,first);
+ const sourceScope=first+':'+today;
+ // Keep retry evidence only within the same month AND source validity day.
+ const state=agendaFeedForMonth(feed,sourceScope);
  useEffect(()=>{
   const controller=new AbortController();
   let active=true;
   const timer=setTimeout(()=>controller.abort('timeout'),25000);
-  setState(old=>startAgendaFeed(old,first));
+  setState(old=>startAgendaFeed(old,sourceScope));
   fetchEvents(city,first,last,controller.signal,retry?.range===first).then(data=>{
    if(!active||controller.signal.aborted)return;
-   setState(normalizeAgendaFeed(data,first,last));
+   setState({...normalizeAgendaFeed(data,first,last),range:sourceScope});
   }).catch(error=>{
    if(!active||(controller.signal.aborted&&controller.signal.reason!=='timeout'))return;
-   setState(old=>failAgendaFeed(old,first,listingFailure(error,controller.signal)));
+   setState(old=>failAgendaFeed(old,sourceScope,listingFailure(error,controller.signal)));
   }).finally(()=>clearTimeout(timer));
   return()=>{active=false;clearTimeout(timer);controller.abort();};
- },[city,first,last,retry]);
+ },[city,first,last,retry,sourceScope]);
  const onDay=(day: string)=>state.events.filter(e=>eventOccursOn(e,day));
  const daily=onDay(selected),categoryOf=(event:typeof daily[number])=>typeof event.category==='string'&&event.category.trim()?event.category.trim():'Event';
  const categories=[...new Set(daily.map(categoryOf))].sort((a,b)=>a.localeCompare(b));

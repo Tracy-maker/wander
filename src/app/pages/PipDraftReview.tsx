@@ -93,7 +93,8 @@ function Review({id}:{id:string}){
  const openDays=plan.days.flatMap((day,index)=>!day.items.some(item=>item.place)?[index+1]:[]);
  const needsManualSave=!hasNamedActivity;
  const places=destinationSavedPlaces(city,trip.saved);
- const itinerary={...plan,departureCity,departureLocation:originCity??plan.departureLocation??exactDestinationCity(departureCity)??undefined,destination:destination||plan.destination,destinationCity:city&&isSavedTripCity(destination||plan.destination,city)?city:plan.destinationCity};
+ const confirmedDeparture=originCity&&isSavedTripCity(departureCity,originCity)?originCity:plan.departureLocation&&isSavedTripCity(departureCity,plan.departureLocation)?plan.departureLocation:exactDestinationCity(departureCity)??undefined;
+ const itinerary={...plan,departureCity,departureLocation:confirmedDeparture,destination:destination||plan.destination,destinationCity:city&&isSavedTripCity(destination||plan.destination,city)?city:plan.destinationCity};
  // Matching favorites retains the existing stable local identifiers.
  const matched=(kind==='chat'?matchDraftStopFavorites({...itinerary,conversation:[]},places):{...itinerary,conversation:[]}) as EditableItinerary;
  const overlaps=destination?savedTripDateOverlaps(localStorage,itinerary,true):[];
@@ -126,6 +127,21 @@ function Review({id}:{id:string}){
    if(!update(next,'Draft updated. Your saved journeys have not changed.'))return false;
    setRouteDay(null);return true;
   }catch(e){setError(e instanceof Error?e.message:'Could not edit this stop.');return false;}
+ }
+ function rememberOrigin(value:string,selected?:EventCity|null){
+  const label=tripCityLabel(value);
+  if(!label)return;
+  try{
+   const current=readPipDraft(id,localStorage);
+   if(!current||!sameReviewedPlan(current.plan))throw Error('This draft changed. Review the latest version before editing.');
+   const matched=selected&&isSavedTripCity(label,selected)?selected:
+    current.plan.departureLocation&&isSavedTripCity(label,current.plan.departureLocation)?current.plan.departureLocation:exactDestinationCity(label)??undefined;
+   if(current.confirmedOrigin===label&&current.plan.departureCity===label&&JSON.stringify(current.plan.departureLocation)===JSON.stringify(matched))return;
+   // Only the traveler-confirmed departure may be retained. A model-proposed
+   // origin or a mismatched old city identity cannot become the saved origin.
+   const kept=keepPipDraft({...current.plan,departureCity:label,departureLocation:matched},current.kind,current.preferences,id,false,localStorage,label);
+   setDraft(kept);
+  }catch(e){setError(e instanceof Error?e.message:'Could not keep this departure in the draft.');}
  }
  function rememberCountry(){
   if(!destination||!draft)return;
@@ -178,8 +194,8 @@ function Review({id}:{id:string}){
    {preferences?.sightInterests&&<p className="ww-small">Interests: {preferences.sightInterests.join(' · ')}</p>}
    {kind==='guided'&&tripCityLabel(plan.departureCity||'')?<p>From: {originValue}</p>:<div>
     <label htmlFor="pip-draft-departure">Departure city</label>
-    <CitySearchInput id="pip-draft-departure" value={originValue} onChange={e=>{setOriginCity(null);setOriginInput(e.target.value);}} onCityPick={item=>{setOriginCity(item);setOriginInput(citySuggestionLabel(item));}}
-     onBlur={()=>{if(departureCity)setOriginInput(departureCity);}} maxLength={100} required placeholder="e.g. Melbourne, Australia" aria-describedby="pip-draft-departure-hint"/>
+    <CitySearchInput id="pip-draft-departure" value={originValue} onChange={e=>{setOriginCity(null);setOriginInput(e.target.value);}} onCityPick={item=>{const label=citySuggestionLabel(item);setOriginCity(item);setOriginInput(label);rememberOrigin(label,item);}}
+     onBlur={()=>{if(departureCity){setOriginInput(departureCity);rememberOrigin(departureCity,originCity);}}} maxLength={100} required placeholder="e.g. Melbourne, Australia" aria-describedby="pip-draft-departure-hint"/>
     <small id="pip-draft-departure-hint">{tripCityFormatHint}</small>
    </div>}
    {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}</p>}

@@ -30,3 +30,22 @@ test('verified ordered road batch seeds only the exact adjacent segment caches f
  assert.equal(calls,1);
  await fetchRoute({...query,origin:pts[1],destination:pts[0]},signal,f);assert.equal(calls,2);
 });
+
+test('network failure and gateway timeout remain distinct; both are retryable, without weakening cancellation',async()=>{
+ let calls=0;
+ const f:typeof fetch=async()=>{
+  if(++calls===1)throw new TypeError('Failed to fetch');
+  if(calls===2)return new Response(null,{status:504});
+  return Response.json(success);
+ };
+ assert.equal((await fetchRoute(query,signal,f)).notice,'route_network_error');
+ assert.equal((await fetchRoute(query,signal,f)).status,'timed_out');
+ assert.equal((await fetchRoute(query,signal,f)).status,'ok');
+ assert.equal(calls,3);
+ const aborted=new AbortController();
+ const waiting:typeof fetch=async(_input,init)=>new Promise((_resolve,reject)=>{
+  init?.signal?.addEventListener('abort',()=>reject(new TypeError('Aborted')),{once:true});
+ });
+ const request=fetchRoute(query,aborted.signal,waiting);
+ aborted.abort();await assert.rejects(request);
+});

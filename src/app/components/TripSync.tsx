@@ -165,10 +165,10 @@ function VerifiedTripSync({itineraries,signInRequest}: TripSyncProps) {
      tx.set(ref,{schema:1,revision:current.revision+1,trips});
      return 'saved';
     });
-    setNotice(outcome==='local-changed'?'This device already has a changed copy of this trip. Review the latest local trip before uploading.':outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'You already have three cloud trips. Remove one before adding another.':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip copied to your account. On another device, sign in to the same account and choose “Copy to this device.”');
+    setNotice(outcome==='local-changed'?'This device already has a changed copy of this trip. Review the latest local trip before uploading.':outcome==='changed'?'Your cloud trips changed. Review them and try again.':outcome==='full'?'Individual cloud copies are limited to three, including historical plans. Use your full device copy for more saved trips, or remove a cloud copy (your local trip stays).':outcome==='large'?'That set of trips is too large to sync. Your local trips haven’t changed.':selected.kind==='remove'?'Cloud copy removed. Local copies are unchanged.':'Trip copied to your account. On another device, sign in to the same account and choose “Copy to this device.”');
    }
   });}catch(e){
-   setNotice(selected.kind==='download'&&e instanceof Error&&e.message.startsWith('This device already has')?e.message:'Could not finish syncing. Your local trips are still on this device.');
+   setNotice(selected.kind==='download'&&e instanceof Error&&(e.message.startsWith('This device already has')||e.message.startsWith('You can keep up to 3 active trips'))?e.message:'Could not finish syncing. Your local trips are still on this device.');
   }finally{setAction(null);setBusy(false);}
  }
  if(!auth||(!ready&&!user))return <section className="ww-panel ww-trip-panel ww-trip-backup-panel" aria-label="Trip sync"><div className="ww-balance"><h2>Back up and move trips</h2><p className="ww-small" role="status">{auth?'Opening email sign-in…':'Email sign-in is unavailable. You can still plan and save trips on this device.'}</p></div></section>;
@@ -215,7 +215,7 @@ function VerifiedTripSync({itineraries,signInRequest}: TripSyncProps) {
    {verified&&(!mine?<p className="ww-small">Checking for individual trips saved to your account.</p>:
     <details className="ww-backup-tools ww-individual-copies">
      <summary>Manage individual trip copies</summary>
-     <p className="ww-small">Move or remove one trip at a time. Individual copies contain the itinerary only; use a full device copy to include accommodation and day-route choices.</p>
+     <p className="ww-small">Individual cloud copies are limited to three plans, including history. They contain itineraries only. A full device backup includes up to 12 saved trips, their history, accommodation and day-route choices.</p>
      <div className="ww-backup-tool-grid">
       <section aria-label="Trips on this device">
        <h3>On this device <span>{itineraries.length}</span></h3>

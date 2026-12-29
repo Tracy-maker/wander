@@ -153,3 +153,23 @@ test('partial routes retain verified paths and cannot authorize an optimized pla
  assert.ok(r.partialRoute?.after.paths?.length);assert.ok(r.block);assert.equal(r.after,null);
  assert.equal(confirmScenario(p,life,c,r,true,true),null);
 });
+
+test('time-based walking goal accepts verified shorter walking time while exposing a longer distance',async()=>{
+ const p=base(),[a,b,r]=p.days[0].items;
+ p.days[0].items=[a,b,r];
+ const c={...ctx(p),lockedIds:[a.id,r.id]};
+ const fixture:WalkLookup=async q=>{
+  const direct=q.origin[0]===a.place!.latitude&&q.destination[0]===r.place!.latitude;
+  return {metres:direct?900:300,seconds:direct?480:600,source:'test-network',paths:[[q.origin,q.destination]]};
+ };
+ const result=await proposeWalkGoal(p,life,c,0,fixture,signal,[],10);
+ assert.equal(result.status,'ready');if(result.status!=='ready')return;
+ const review=await reviewScenario(p,life,c,result,fixture,signal);
+ assert.equal(review.status,'ready');if(review.status!=='ready')return;
+ assert.equal(review.block,null);
+ assert.equal(review.before?.seconds,1200);assert.equal(review.after?.seconds,480);
+ assert.equal(review.before?.metres,600);assert.equal(review.after?.metres,900);
+ assert.deepEqual(review.suggested,[a,r]);
+ assert.ok(confirmScenario(p,life,c,review,true,true));
+ assert.equal((await proposeWalkGoal(p,life,c,100,fixture,signal)).status,'unavailable');
+});
