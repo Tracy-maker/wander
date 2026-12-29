@@ -13,12 +13,12 @@ import type {WalkLookup,WalkMetric,WalkPoint} from './walkLessSimulation.ts';
 import {stayRouteRows,stayIncomplete,stayStamp} from './whatIfStayEvidence.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
-export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number;setAsideOnly?:true}|{status:'unavailable';reason:string};
+export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number;setAsideOnly?:true;preparationOnly?:true}|{status:'unavailable';reason:string};
 type CheckedCoverage={legs:number;verified:number;metres:number;seconds:number;paths?:WalkMetric['paths'];sources:WalkMetric['sources']};
 export type ReadyReview={
  status:'ready'; proposal:Extract<ScenarioProposal,{status:'ready'}>; original:EditableActivity[]; suggested:EditableActivity[];
  before:WalkMetric|null;after:WalkMetric|null;block:string|null;hoursNeeded:boolean;manualOnly?:true;
- routeItems:{before:EditableActivity[];after:EditableActivity[]};partialRoute?:{before:CheckedCoverage;after:CheckedCoverage};remainingOnly:boolean;mealDetourUnverified?:boolean; accommodation?:{start?:string;return?:string;beforeDeparture?:number;afterDeparture?:number;beforeReturn?:number;afterReturn?:number;checkinAt?:number};
+ routeItems:{before:EditableActivity[];after:EditableActivity[]};partialRoute?:{before:CheckedCoverage;after:CheckedCoverage};remainingOnly:boolean;remainingStarts?:{before?:number;after?:number};mealDetourUnverified?:boolean; accommodation?:{start?:string;return?:string;beforeDeparture?:number;afterDeparture?:number;beforeReturn?:number;afterReturn?:number;checkinAt?:number};
 };
 export type ScenarioReview=ReadyReview|Extract<ScenarioProposal,{status:'unavailable'}>;
 export type ScenarioUndo=Readonly<{tripId:string;dayId:string}>;
@@ -185,8 +185,9 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
  if(withoutPins.length)block??='Missing map pin: '+withoutPins.map(({item})=>item.title).join(', ')+'.';
  if(toSpatial.length>1&&!after)block??='Walking routes couldn’t be verified. Try again or review the map locations.';
  if(after&&!after.fits)block??='The suggested schedule doesn’t leave enough verified walking time.';
+ const nextStart=(rows:EditableActivity[])=>{const item=rows.find(item=>!isUnpinnedMealSlot(item)&&!whatIfStopStarted(item,date,c));return item?exactTime(item)?.from:undefined;};
  const review:ReadyReview={status:'ready',proposal,original:structuredClone(original),suggested:next,before,after,
-  routeItems:{before:fromSpatial.map(({item})=>item),after:toSpatial.map(({item})=>item)},remainingOnly:date===c.localToday,accommodation,...(partialRoute?{partialRoute}:{}),
+  routeItems:{before:fromSpatial.map(({item})=>item),after:toSpatial.map(({item})=>item)},remainingOnly:date===c.localToday,remainingStarts:{before:nextStart(original),after:nextStart(next)},accommodation,...(partialRoute?{partialRoute}:{}),
   ...(to.some(isUnpinnedMealSlot)?{mealDetourUnverified:true}:{}),block,hoursNeeded:shifts.length>0};
  session.set(review,{before:fingerprint(plan),scope:scope(life,c),dayId:c.dayId,items:JSON.stringify(next),
   validUntil:Date.now()+5*60_000,allowed:!block,hoursNeeded:review.hoursNeeded,...(date===c.localToday&&toRoute.start&&at.depart!==undefined?{latestDeparture:at.depart}:{}) ,...(date===c.localToday&&fromRoute.start&&bt.depart!==undefined?{originalDeparture:bt.depart}:{})});

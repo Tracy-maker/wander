@@ -173,3 +173,18 @@ test('time-based walking goal accepts verified shorter walking time while exposi
  assert.ok(confirmScenario(p,life,c,review,true,true));
  assert.equal((await proposeWalkGoal(p,life,c,100,fixture,signal)).status,'unavailable');
 });
+
+import {proposeClockWindowDraft} from '../src/utils/whatIfAdaptive.ts';
+test('schedule-window fallback changes the later start even with an unrelated missing visit time',async()=>{
+ const p=base(),c=ctx(p);p.days[0].items[4].time='23:50';
+ const snapshot=JSON.stringify(p);
+ const result=proposeClockWindowDraft(p,life,c,{kind:'sleep',start:10*60+30,finishBy:16*60});
+ assert.equal(result.status,'ready');if(result.status!=='ready')return;
+ assert.equal(result.items[0].id,'favorite gallery');assert.equal(result.items[0].time,'10:30–12:00');
+ assert.deepEqual(result.items.find(i=>i.id==='reservation'),p.days[0].items[2]);assert.deepEqual(result.items.find(i=>i.id==='meal'),p.days[0].items[3]);
+ assert.ok(!result.items.some(i=>i.id==='optional shops'));
+ const missing=await reviewScenario(p,life,c,result,async()=>null,signal);assert.equal(missing.status,'ready');if(missing.status==='ready'){assert.ok(missing.block);assert.equal(confirmScenario(p,life,c,missing,true,true),null);}
+ const checked=await reviewScenario(p,life,c,result,route,signal);assert.equal(checked.status,'ready');if(checked.status==='ready'){assert.equal(checked.block,null);assert.ok(confirmScenario(p,life,c,checked,true,true));}
+ assert.equal(JSON.stringify(p),snapshot);
+ const conflict=proposeClockWindowDraft(p,life,{...c,lockedIds:['optional park']},{kind:'sleep',start:10*60+30,finishBy:16*60});assert.equal(conflict.status,'unavailable');if(conflict.status==='unavailable')assert.match(conflict.reason,/10:30.*protected stop optional park/);
+});

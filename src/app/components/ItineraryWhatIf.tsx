@@ -336,9 +336,9 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    {budget.otherCurrencies>0&&<p className="ww-small">Other recorded currencies are not included without a verified conversion.</p>}
    <ActionButton onClick={()=>choose('spend',false)}>Look for savings</ActionButton>
   </aside>}
-  {!sample&&!parallel&&<section className="ww-what-if-stage ww-what-if-picker" aria-label="Choose a scenario">
+  {!scenario&&!sample&&!parallel&&<section className="ww-what-if-stage ww-what-if-picker" aria-label="Choose a scenario">
    <h3>What would you like to change today?</h3>
-   {!scenario&&plan.days.length>1&&<label className="ww-what-if-day">Day to compare
+   {plan.days.length>1&&<label className="ww-what-if-day">Day to compare
     <select value={dayIndex} onChange={e=>{clear();onDayChange(Number(e.target.value));}}>
      {plan.days.map((d,i)=><option key={d.id} value={i}>Day {i+1} · {tripDate(plan.startDate,i)}</option>)}
     </select>
@@ -359,14 +359,14 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     <ActionButton onClick={()=>{clear();setHelp(false);setPinId(null);setScenario(null);}}><FiArrowLeft aria-hidden="true"/> Back to scenarios</ActionButton>
     <h3 ref={scenarioTitle} tabIndex={-1}>{ActiveIcon&&<ActiveIcon aria-hidden="true"/>}{scenarios.find(([id])=>id===scenario)?.[1]}</h3>
    </div>
-   <p className="ww-reading-note">{scenarioGuidance[scenario].purpose}</p>
+   <p className="ww-small">{scenarioGuidance[scenario].purpose}</p>
    {!walkResult&&plan.days.length>1&&<label className="ww-what-if-day">Day to compare
     <select value={dayIndex} onChange={e=>{clear();onDayChange(Number(e.target.value));}}>
      {plan.days.map((d,i)=><option key={d.id} value={i}>Day {i+1} · {tripDate(plan.startDate,i)}</option>)}
     </select>
    </label>}
   </div>}
-  {scenario&&!sample&&(helpVisible||editablePins.length>0)&&<details open={help||undefined} className="ww-walk-detail ww-what-if-diagnostics"><summary aria-label="View missing details">View details</summary>
+  {scenario&&!sample&&(helpVisible||editablePins.length>0)&&<details open={help||undefined} className="ww-walk-detail ww-what-if-diagnostics"><summary>{helpVisible?editablePins.length>0?'Edit visit times and map pins':'Edit visit times':'Edit missing map pins'}</summary>
   {helpVisible&&<div ref={helpRef} tabIndex={-1}>
    <WhatIfTimeHelp key={day.id} items={day.items} locked={current?.context.lockedIds??day.items.map(item=>item.id)} edits={draft}
     savedStart={dayTimeSlot(day.items[0]?.time??'')?.from??(plan.arrival?.date===date&&plan.arrival.planThatDay?dayTimeSlot(plan.arrival.time??'')?.until:undefined)}
@@ -440,7 +440,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    </>}
    <div className="ww-what-if-actions"><ActionButton onClick={showHelp}>Review schedule details</ActionButton>{walkResult.status==='unavailable'&&walkResult.reason==='coverage'&&<ActionButton onClick={preview}>Retry route check</ActionButton>}{!!flexible.length&&<ActionButton onClick={clear}>Change which stops stay fixed</ActionButton>}</div>
   </div>}
-  {!sample&&visible&&scenario&&(scenario!=='walk'||walkGoalMode)&&<ScenarioStage key={scenario+':'+day.id+':'+JSON.stringify([day.items.map(i=>[i.time,i.place]),draft,accommodationStamp])} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} staySelection={staySelection} openHelp={showHelp} helpVisible={helpVisible} autoPreview={autoScenarioPreview}
+  {!sample&&visible&&scenario&&(scenario!=='walk'||walkGoalMode)&&<ScenarioStage key={plan.id+':'+scenario+':'+day.id} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} staySelection={staySelection} openHelp={showHelp} helpVisible={helpVisible} autoPreview={autoScenarioPreview}
     onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setDraft({});setUndo(rollback);setScenario(null);setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
   {!sample&&!scenario&&!parallel&&later.length>0&&<LaterStops stops={later} actions={id=>{
    const entry=later.find(item=>item.stop.id===id)!;

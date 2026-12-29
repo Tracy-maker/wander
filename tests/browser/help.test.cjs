@@ -229,11 +229,13 @@ test('Pip stays in the guide panel, never on a photo, and opens the real assista
 test('My Trip recovers valid records and reflects an explicitly saved Pip draft immediately',async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const page=await browser.newPage();await installArtworkFixture(page);
+  const page=await browser.newPage({timezoneId:'UTC'});await installArtworkFixture(page);
+  // Keep this recovery fixture active even when the destination has crossed midnight.
+  await page.clock.setFixedTime(new Date('2031-03-09T20:00:00Z'));
   const itineraryKey='wander.pip.itineraries.v1';
-  const draft={destination:'Tokyo',currency:'JPY',budget:50000,days:[{items:[{title:'Visit a museum',time:'10:00'}]}]};
+  const draft={destination:'Tokyo',currency:'JPY',budget:50000,startDate:'2031-03-12',days:[{items:[{title:'Visit a museum',time:'10:00'}]}]};
   await page.addInitScript(({key,draft})=>{if(!sessionStorage.getItem('seeded')){localStorage.setItem(key,JSON.stringify([null,{id:'bad',days:[null]},{...draft,id:'existing',name:'Existing itinerary'}]));sessionStorage.setItem('seeded','1');}},{key:itineraryKey,draft});
-  await page.route('**/api/travel-agent',route=>{const {question}=route.request().postDataJSON();return route.fulfill({json:question==='Plan a trip to Tokyo for 2 days with a JPY 8000 budget and museums.'?{answer:'Tokyo draft ready.',itinerary:{...draft,budget:8000,days:[...draft.days,{items:[{title:'Visit another museum',time:'10:00'}]}]}}:{answer:'A later chat reply.'}});});
+  await page.route('**/api/travel-agent',route=>{const {question}=route.request().postDataJSON();return route.fulfill({json:question==='Plan a trip to Tokyo for 2 days with a JPY 8000 budget and museums.'?{answer:'Tokyo draft ready.',itinerary:{...draft,budget:8000,startDate:'2031-03-20',days:[...draft.days,{items:[{title:'Visit another museum',time:'10:00'}]}]}}:{answer:'A later chat reply.'}});});
   await page.goto(base+'/trip');
   await page.getByRole('link',{name:'Tokyo · 1 days'}).waitFor();
   assert.equal(await page.getByRole('link',{name:/Tokyo · 1 days/}).count(),1);

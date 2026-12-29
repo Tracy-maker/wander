@@ -44,10 +44,7 @@
 [data-fieldnotes] .ww-itinerary-map-pane,[data-fieldnotes] .ww-itinerary-list-pane{border-radius:12px;box-shadow:none}
 .ww-fieldnotes-schedule-toggle{min-height:44px;margin-inline-start:auto}
 .ww-fieldnotes-day .ww-itinerary-list-pane{max-height:none}
-[data-fieldnotes] .ww-walk-card{border-radius:10px;border:1px solid var(--ww-line);border-top:3px solid var(--ww-teal);background:var(--folio-paper)}
-[data-fieldnotes] .ww-walk-card[data-proposed=true]{border-top-color:var(--ww-coral)}
 [data-fieldnotes] .ww-parallel-map .ww-myplan-map-surface{height:clamp(300px,46svh,490px)}
-[data-fieldnotes] .ww-what-if-choice{border-radius:9px;border-color:var(--folio-rule)}[data-fieldnotes] .ww-what-if-choice[aria-pressed=true]{border-color:var(--ww-teal)}
 [data-fieldnotes] .ww-trip-lifecycle .ww-memory-summary{border-block:1px solid var(--folio-rule)}
 .ww-pip-review-page .ww-heading{background:var(--folio-forest);padding:20px;margin:10px 0}
 .ww-pip-review-page .ww-trip-panel{border-radius:14px;box-shadow:none}
