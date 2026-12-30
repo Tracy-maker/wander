@@ -268,13 +268,13 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const manualChoices=(kind==='spend'?eligible:remaining.filter(item=>!isOpenMeal(item))).filter(item=>kind!=='rain'||stopWeatherSetting(item.category)!=='indoor');
  const offerManual=!!base&&kind!=='skip'&&!severe&&!loading&&!manualSkip&&manualChoices.length>0&&(result?.status==='unavailable'||result?.status==='ready'&&!!result.block||!!notice||kind==='spend'&&!hasSavedPrices);
  const hotelEstimates=stayEstimateLabels(staySelection.stay);
- const missingTimes=hasMissing&&!loading&&!severe&&<section className="ww-what-if-note" aria-label="Missing visit times">
+ const missingTimes=hasMissing&&!severe&&<section className="ww-what-if-note" aria-label="Missing visit times" aria-busy={loading}>
    <strong>Some visits need times</strong><p>Suggested visit lengths are estimates, not opening hours. We check routes separately. Fixed and already-started stops stay protected.</p>
    {untimed.length>0&&<><p className="ww-small">{untimed.map(i=>i.title).join(', ')}</p><div className="ww-what-if-actions">
-    <ActionButton aria-pressed={timingChoice==='estimate'} onClick={()=>{setTimingChoice('estimate');if(lastRequest.current)void compare(lastRequest.current,false,'estimate');}}>Suggest visit times</ActionButton>
-    <ActionButton aria-pressed={timingChoice==='defer'} onClick={()=>{setTimingChoice('defer');if(lastRequest.current)void compare(lastRequest.current,false,'defer');}}>Set untimed visits aside</ActionButton>
+    <ActionButton disabled={loading} aria-pressed={timingChoice==='estimate'} onClick={()=>{setTimingChoice('estimate');if(lastRequest.current)void compare(lastRequest.current,false,'estimate');}}>Suggest visit times</ActionButton>
+    <ActionButton disabled={loading} aria-pressed={timingChoice==='defer'} onClick={()=>{setTimingChoice('defer');if(lastRequest.current)void compare(lastRequest.current,false,'defer');}}>Set untimed visits aside</ActionButton>
    </div>{!lastRequest.current&&<p className="ww-small" role="status">{timingChoice==='estimate'?'The next comparison will suggest visit times.':'The next comparison will try setting untimed flexible visits aside.'}</p>}</>}
-   <ActionButton onClick={openHelp}>Review or enter times here</ActionButton>
+   <ActionButton disabled={loading} onClick={openHelp}>Review or enter times here</ActionButton>
   </section>;
  const form=<fieldset className="ww-what-if-stage" disabled={loading} aria-label="Sleep more settings">
    <p>{base?.context.localToday===date?'How much later should the next stop start?':'How much later?'}</p>
@@ -362,7 +362,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
 
   {loading&&<div className="ww-what-if-pending"><p role="status">Pip is checking your plan…</p>{kind!=='sleep'&&goalLabel&&<p className="ww-small">{goalLabel}</p>}<ActionButton onClick={cancel}>Cancel comparison</ActionButton></div>}
   {dailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
-  {!result&&missingTimes}
+  {missingTimes}
   {notice&&<p role={notice==='Original plan kept.'?'status':'alert'}>{notice}</p>}
   {kind==='rain'&&!loading&&!result&&weatherForm}
 
@@ -412,7 +412,6 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   </section>}
   {result&&kind==='rain'&&<details className="ww-walk-detail"><summary>Edit weather condition</summary>{weatherForm}</details>}
   {result&&<details className="ww-walk-detail"><summary>What happens next?</summary><p>{scenarioGuidance[kind].next}</p></details>}
-  {result&&missingTimes&&<details className="ww-walk-detail ww-what-if-preferences"><summary>Review missing visit times</summary>{missingTimes}</details>}
   {offerManual&&<details className="ww-walk-detail"><summary>Set a flexible stop aside instead</summary>
    <p className="ww-small">Choose a stop yourself. Other visits keep their saved times. We won’t claim a shorter route, an estimated saving or a verified scenario result.</p>
    <ChoiceList label="Choose a flexible stop to set aside">{manualChoices.map(stop=><ActionButton key={stop.id} data-scroll-item onClick={()=>chooseManualSkip(stop.id)}>Set aside: {stop.title}</ActionButton>)}</ChoiceList>

@@ -22,14 +22,16 @@ for(const width of [320,390,768,1024,1280])test('My Plan puts routes beside or a
  await openPlanPage(p,'Map');
  await map.waitFor();
  const surface=map.locator('.ww-myplan-map-surface');
- const initial=await surface.boundingBox();
- assert.ok(initial.height>=(width<700?330:420));
  const schedule=p.getByRole('region',{name:'Schedule',exact:true});
  assert.equal(await schedule.isVisible(),width>=960);
  const planner=map.getByRole('region',{name:'Travel estimate'});
  const modes=planner.getByRole('group',{name:'Travel mode'});
  await modes.waitFor();
- const pane=await planner.boundingBox();
+ // Snapshot after fonts, responsive layout and controls have settled. Both boxes
+ // must come from the same rendering frame, not two asynchronous layout reads.
+ await p.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+ const {initial,pane}=await planner.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('[aria-label="Map of this day\'s confirmed stops"]').querySelector('.ww-myplan-map-surface').getBoundingClientRect();return {pane:{x:a.x,y:a.y,width:a.width,height:a.height},initial:{x:b.x,y:b.y,width:b.width,height:b.height}};});
+ assert.ok(initial.height>=(width<700?330:420));
  const desktop=width>=960;
  assert.ok(initial&&pane);
  assert.ok(pane.y+pane.height<=initial.y+2,'route controls stay above the map without covering it');
