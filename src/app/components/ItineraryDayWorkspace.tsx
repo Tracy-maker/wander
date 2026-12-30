@@ -128,7 +128,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
 
 
     <details className="ww-studio-menu" ref={moreMenu} onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
-     <summary aria-label="More options"><FiMoreHorizontal aria-hidden="true"/> <span>More</span></summary>
+     <summary aria-label="More options" onClick={()=>{if(addMenu.current)addMenu.current.open=false;}}><FiMoreHorizontal aria-hidden="true"/> <span>More</span></summary>
      <div className="ww-studio-menu-items">
       {mapCity&&!preview&&      <Link to={tripDiscoveryLink('/events',mapCity,date,id)} aria-label={AGENDA_LABEL+' for this day'}><FiCalendar aria-hidden="true"/> {AGENDA_LABEL}</Link>}
       <Link to={planPageTo('settings')} state={location.state} preventScrollReset>Trip settings</Link>
@@ -139,7 +139,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
      </div>
     </details>
     {!archived?<details className="ww-studio-menu ww-studio-add" ref={addMenu} onKeyDown={event=>{if(event.key==='Escape'&&!event.currentTarget.querySelector('dialog[open]')){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
-     <summary aria-label="Add stop"><FiPlus aria-hidden="true"/> Add stop</summary>
+     <summary aria-label="Add stop" onClick={()=>{if(moreMenu.current)moreMenu.current.open=false;}}><FiPlus aria-hidden="true"/> Add stop</summary>
      <div className="ww-studio-menu-items">
       <button type="button" onClick={event=>{closeItineraryMenu(event);showEditor({kind:'add'});}}>Enter a place manually</button>
       {!preview&&placePicker.exploreLink&&<Link to={placePicker.exploreLink} onClick={placePicker.onExplore}>Add from Explore</Link>}
@@ -256,11 +256,9 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     </select></label>)}</div>
    </details>}
    <div hidden={!showDay&&!showMap} className="ww-split-plan-day-tools ww-day-utility">
-   <div className="ww-day-context">
    {mapCity&&tomorrowRisk&&<TripWeatherNotice key={'tomorrow:'+tomorrow} city={plan.destination} date={tomorrow} risk={tomorrowRisk}
     soon onView={()=>{selectDay(tomorrowIndex);requestAnimationFrame(()=>actionHead.current?.focus());}}/>}
 
-   </div>
    {hasPlanTools&&<dialog ref={planToolsDialog} className="ww-studio-editor" aria-label="Review or replan this day"><header className="ww-studio-dialog-head"><h3>Review or replan this day</h3><button className="ww-secondary" type="button" onClick={()=>planToolsDialog.current?.close()}>Close</button></header><section aria-label="Plan tools" className="ww-day-plan-tools">
    {!preview&&!archived&&(active.items.length>0||showBudget)&&<TripDecisionReview
     key={JSON.stringify([id,active.id,date,mapCity])} plan={{...plan,days:withLegacyEventDates(plan,plan.days,events)}} day={datedActive} date={date} city={mapCity} expenses={expenses} budgetLink={budgetLink}

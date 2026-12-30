@@ -57,7 +57,6 @@
 @media(max-width:420px){
  .ww-studio-workbench .ww-route-dock .ww-trip-route-check{grid-template-columns:1fr}
 }
-#trip-workspace-plan .ww-studio-bar .ww-studio-actions .ww-trip-associated-guides{display:flex;flex:0 0 auto;width:auto}
 #trip-workspace-plan .ww-studio-bar .ww-trip-associated-guides>button{white-space:nowrap;padding-inline:10px;min-width:0}
 [data-fieldnotes="plan"] .ww-trip-quick-nav{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin-bottom:3px}
 [data-fieldnotes="plan"] .ww-trip-quick-nav .ww-control{min-height:32px;padding:3px 8px;border:0;background:transparent}
@@ -66,10 +65,10 @@
 [data-fieldnotes="plan"] .ww-studio-workbench .ww-itinerary-stops>li:has(>.ww-stop-options){min-block-size:64px}
 .ww-studio-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 @media(max-width:700px){
- #trip-workspace-plan .ww-studio-actions{justify-content:space-between;flex-wrap:wrap}
+ #trip-workspace-plan .ww-studio-actions{justify-content:space-between;flex-wrap:wrap;position:relative}
+ .ww-studio-actions>.ww-studio-menu{position:static}
  #trip-workspace-plan .ww-studio-bar .ww-trip-date-picker summary{gap:4px;font-size:.8rem}
  #trip-workspace-plan .ww-studio-bar .ww-trip-day-nav{grid-template-columns:40px minmax(0,1fr) 40px}
- #trip-workspace-plan .ww-studio-bar .ww-trip-day-nav button{width:40px;padding:0;min-width:40px}
 }
 @media(max-width:360px){
  #trip-workspace-plan .ww-studio-bar .ww-trip-date-picker summary svg{display:block;width:16px;height:16px}

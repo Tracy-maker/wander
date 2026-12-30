@@ -3,7 +3,7 @@
 .ww-trip-detail-page .ww-trip-section-heading h2{margin:3px 0}
 .ww-trip-detail-page .ww-trip-section-heading p{margin:0}
 .ww-trip-day-panel .ww-trip-section-heading>div:first-child{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.ww-trip-associated-guides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.55rem;width:min(100%,18rem)}
+.ww-trip-associated-guides{display:flex;flex:none}
 .ww-trip-detail-page .ww-trip-associated-guides>:is(a,button){display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.4rem;border:1px solid var(--ww-line);border-radius:9px;background:var(--ww-mint,#edf5f0);color:var(--ww-dark);text-decoration:none;font-size:.875rem;font-weight:650}
 .ww-trip-associated-guides svg{flex:none;width:1rem;height:1rem}
 .ww-trip-detail-page .ww-trip-associated-guides>:is(a,button):is(:hover,:focus-visible){border-color:var(--ww-teal)}
@@ -39,7 +39,7 @@
 .ww-trip-feedback.ww-trip-error{background:#fceee7;color:#7a342a}
 .ww-trip-detail-page .ww-trip-inline button.ww-trip-danger{background:#7a342a;color:#fff}
 @media(max-width:580px){
- .ww-trip-day-panel .ww-trip-section-heading>div:first-child,.ww-trip-associated-guides{width:100%}
+ .ww-trip-day-panel .ww-trip-section-heading>div:first-child{width:100%}
 }
 @media(max-width:460px){
  .ww-trip-edit-grid{grid-template-columns:1fr}
@@ -312,10 +312,6 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 /* Keep the planning shortcuts on the existing back bar; no extra header row. */
 @media(max-width:560px){.ww-trip-quick-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2rem),1fr));gap:4px;font-size:.875rem}.ww-page .ww-trip-quick-nav .ww-control[data-variant]{padding-inline:3px;min-width:0}.ww-trip-quick-nav .ww-control svg{display:none}}
 
-.ww-day-context{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
-.ww-day-context>*{min-width:0;max-width:100%}
-.ww-day-context>:not(.ww-trip-actions,.ww-trip-associated-guides){width:100%}
-.ww-day-context>.ww-trip-actions,.ww-day-context>.ww-trip-associated-guides{margin:0}.ww-day-context>.ww-trip-actions>button{display:inline-flex;align-items:center;gap:4px}
 .ww-day-plan-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:8px}
 .ww-day-plan-tools>details[open]{grid-column:1/-1}
 .ww-day-plan-tools summary small{display:block;font-weight:400;margin-left:1rem}

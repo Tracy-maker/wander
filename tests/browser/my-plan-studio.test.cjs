@@ -26,6 +26,7 @@ for(const width of [320,390,768,1024,1440])test('My Plan studio: actual saved it
   const weather=page.getByRole('button',{name:'Weather for this day'});
   assert.ok(await weather.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   await page.locator('summary[aria-label="More options"]').click();
+  const menu=await page.locator('.ww-studio-menu[open] .ww-studio-menu-items').boundingBox();assert.ok(menu.x>=0&&menu.x+menu.width<=width+1);
   await page.getByRole('link',{name:'Trip settings'}).waitFor();
   await page.getByRole('link',{name:'Agenda for this day'}).waitFor();
   await page.locator('summary[aria-label="More options"]').click();
