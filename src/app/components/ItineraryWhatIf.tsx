@@ -204,7 +204,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     rollback={kind:'walk',token:change.undo,selection:context,ledger:localStorage.getItem(STORAGE)};return {days:change.days};
    });
    if(rollback)setUndo(rollback);
-   clear();setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();
+   clear();setStatus('My Itinerary is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();
   }catch(e){setError(e instanceof Error?e.message:'No changes were saved.');}
  }
  function restore(){
@@ -236,7 +236,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    if(!target)throw Error('No matching day in this trip. The place is saved for later.');
    const targetStay=forStayDate(targetDate),sourceStay=readCurrentStaySimulation?.(entry.originalDate);
    moveScope.current={dayId,date,accommodationStamp,targetDate,sourceDate:entry.originalDate,stays:JSON.stringify([targetStay.stay,sourceStay])};
-   if(targetStay.stay?.uncertain)throw Error('Confirm this date’s hotel location or choice in My Plan. Other dates can still be checked.');
+   if(targetStay.stay?.uncertain)throw Error('Confirm this date’s hotel location or choice in My Itinerary. Other dates can still be checked.');
    const s=readForReview(plan,{dayId:target.id,movableIds:[],userLocks:locked,...targetStay},localStorage);
    if(targetDate<s.context.localToday||!whatIfDay(s.latest,s.life,s.context))throw Error('Choose today or another future, unreviewed trip date.');
    const city=favoriteTripCity(s.latest);
@@ -328,7 +328,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   </header>
   {showHow&&<section id="ww-what-if-how-steps" className="ww-walk-card" aria-label="How it works"><ol className="ww-what-if-actions"><li>Choose a scenario</li><li>Review your new plan</li><li>Apply your changes</li></ol><p className="ww-small">Keep your original if you prefer. Undo is available after applying. <Link to="/help?tool=what-if">See examples in the User Guide</Link>.</p></section>}
   {sample&&<p className="ww-what-if-note">This sample is read-only. Open one of your trips to try a comparison.</p>}
-  {!sample&&stay?.uncertain&&<p className="ww-small" role="status">You can compare your ideas. Confirm the hotel's location or selected endpoint in My Plan before saving a change that needs hotel-route evidence.</p>}
+  {!sample&&stay?.uncertain&&<p className="ww-small" role="status">You can compare your ideas. Confirm the hotel's location or selected endpoint in My Itinerary before saving a change that needs hotel-route evidence.</p>}
   {!sample&&!stay?.uncertain&&(stay?.start||stay?.return)&&<p className="ww-small">{[stay.start&&'Depart from '+stay.start.name,stay.return&&'Return to '+stay.return.name].filter(Boolean).join(' · ')}. Hotel reservations and payments are unchanged.</p>}
   {!scenario&&!sample&&!parallel&&budget&&budget.comparable>0&&budget.remainingMinor<0&&whatIfDay(plan,current!.life,current!.context)&&<aside className="ww-what-if-note">
    <strong>{pipSuggestion}</strong>
@@ -441,7 +441,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
    <div className="ww-what-if-actions"><ActionButton onClick={showHelp}>Review schedule details</ActionButton>{walkResult.status==='unavailable'&&walkResult.reason==='coverage'&&<ActionButton onClick={preview}>Retry route check</ActionButton>}{!!flexible.length&&<ActionButton onClick={clear}>Change which stops stay fixed</ActionButton>}</div>
   </div>}
   {!sample&&visible&&scenario&&(scenario!=='walk'||walkGoalMode)&&<ScenarioStage key={plan.id+':'+scenario+':'+day.id} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} staySelection={staySelection} openHelp={showHelp} helpVisible={helpVisible} autoPreview={autoScenarioPreview}
-    onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setDraft({});setUndo(rollback);setScenario(null);setStatus('My Plan is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
+    onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setDraft({});setUndo(rollback);setScenario(null);setStatus('My Itinerary is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}
   {!sample&&!scenario&&!parallel&&later.length>0&&<LaterStops stops={later} actions={id=>{
    const entry=later.find(item=>item.stop.id===id)!;
    const first=entry.originalDate,next=tripDate(first,1);

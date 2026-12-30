@@ -65,7 +65,7 @@ test('confirmed hotel transfer flows through one shared whole-day route request'
  localStorage.setItem('wander.trip.stays.v1.guest:hotel-route',JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:'hotel-route',stays:[stay('Hotel A','2030-01-01',date,-31.95,115.86),stay('Hotel B',date,'2030-01-03',-31.97,115.88)]}));
  },date);
  await p.goto(base+'/trip/pip/hotel-route');
- await p.getByLabel('Itinerary day',{exact:true}).selectOption({index:1});
+ await require('./my-plan-navigation.cjs').chooseDay(p,{index:1});
  await openPlanPage(p,'Map');
  await p.getByRole('button',{name:'Walk',exact:true}).click();
  await p.getByRole('button',{name:'Show route',exact:true}).click();

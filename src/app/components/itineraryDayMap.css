@@ -15,7 +15,7 @@
 .ww-trip-stop-copy p,.ww-itinerary-empty{margin:0;color:var(--ww-muted);font-size:13px}
 .ww-itinerary-empty{padding:14px}
 .ww-itinerary-map,.ww-itinerary-map-empty{flex:1 1 auto;min-height:0;width:100%}
-.ww-itinerary-map-empty{display:grid;place-content:center;justify-items:center;align-content:center;text-align:center;background:#eff5f0;padding:20px}
+.ww-itinerary-map-empty{display:grid;place-content:center;justify-items:center;align-content:center;text-align:center;background:#eff5f0;padding:20px;min-height:180px}
 .ww-itinerary-map-empty svg{font-size:2rem;color:#226865}
 .ww-itinerary-map-pane>.ww-small{margin:0;padding:5px 10px;font-size:12px}
 .ww-itinerary-pin{display:grid!important;place-items:center;border-radius:50%;background:#256864;color:white;border:2px solid white;box-shadow:0 2px 5px #203b3a55;font-weight:800;box-sizing:border-box}
@@ -24,7 +24,7 @@
 @media(max-width:700px){
  .ww-itinerary-view-toggle{display:flex;gap:8px}
  .ww-itinerary-workspace{display:block}
- .ww-itinerary-list-pane{height:auto}
+ .ww-itinerary-list-pane{height:auto;max-height:none}
  .ww-itinerary-stops{overflow:visible}
 
 }
@@ -64,17 +64,15 @@
 .ww-full-map-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px}
 .ww-full-map-bar h3{margin:0}
 .ww-full-map-bar button{min-height:44px;display:flex;align-items:center;gap:5px}
-.ww-itinerary-map-empty{min-height:180px}
 .ww-trip-stop-copy .ww-itinerary-no-location{color:#49665e;margin:4px 0}
 @media(max-width:700px){
  .ww-myplan-map-surface{height:clamp(330px,49svh,460px)}
- .ww-itinerary-list-pane{max-height:none}
 }
 
 /* The schedule title and count stay together; wrap the action, not the count. */
 .ww-itinerary-list-pane .ww-itinerary-pane-title{flex-wrap:wrap;justify-content:flex-start;column-gap:8px;row-gap:4px}
-.ww-itinerary-list-pane .ww-itinerary-pane-title h3{flex:0 1 auto}
-.ww-itinerary-list-pane .ww-itinerary-pane-title span{white-space:nowrap}.ww-itinerary-list-pane .ww-itinerary-pane-title h3{font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
+.ww-itinerary-list-pane .ww-itinerary-pane-title h3{flex:0 1 auto;font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
+.ww-itinerary-list-pane .ww-itinerary-pane-title span{white-space:nowrap}
 .ww-itinerary-list-pane .ww-itinerary-pane-title .ww-order-toggle{margin-inline-start:auto;min-height:44px;font-size:.8125rem;padding-inline:.5rem}
 
 .ww-trip-detail-page .ww-itinerary-map-pane h3,

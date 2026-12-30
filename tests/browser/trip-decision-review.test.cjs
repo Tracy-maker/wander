@@ -51,7 +51,7 @@ for(const width of [390,1280])test('saved day review explains results without AI
  const explore=page.getByRole('link',{name:'Add from Explore',exact:true});
  await explore.waitFor();
  assert.match(await explore.getAttribute('href'),/\/attractions\?/);
- await openMenu(page,'More options');assert.ok(await page.getByRole('button',{name:'Add day',exact:true}).isVisible());await openReview(page);
+ await openMenu(page,'Manage dates');assert.ok(await page.getByRole('button',{name:'Add day',exact:true}).isVisible());await openReview(page);
 
  await review.getByText('Check this day’s plan',{exact:true}).click();
  await review.getByRole('heading',{name:/Overlapping stop times.*Confirmed issue/}).waitFor();

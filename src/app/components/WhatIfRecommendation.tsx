@@ -22,7 +22,7 @@ export function LaterStops({stops,draft=false,canApply=true,actions}:{stops:read
  if(!stops.length)return null;
  return <aside className="ww-walk-card" aria-label="Still want to visit?">
   <h4>Still want to visit?</h4>
-  <p className="ww-small">{draft?canApply?'Use this plan to keep these places for later.':'These visits would be set aside in this preview. My Plan is unchanged.':'Places saved for later in this trip.'}</p>
+  <p className="ww-small">{draft?canApply?'Use this plan to keep these places for later.':'These visits would be set aside in this preview. My Itinerary is unchanged.':'Places saved for later in this trip.'}</p>
   <ScrollablePanel label="Places for later" initialItems={4} mobileItems={3} compactOnMobile>
    <ul className="ww-time-issues">{stops.map(({stop,kind})=><li key={stop.id} data-scroll-item>
     <div><strong>{stop.title}</strong><p className="ww-small">{reasons[kind]??'Saved for later.'}</p></div>{actions?.(stop.id)}

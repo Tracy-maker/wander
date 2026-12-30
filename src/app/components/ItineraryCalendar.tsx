@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import {FiCalendar,FiFileText} from 'react-icons/fi';
 import {StayTransportForm} from './ItineraryControls';
 
-export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all',stayEditor,openStayEditor,onStayClose}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics';stayEditor?:ReactNode;openStayEditor?:boolean;onStayClose?:()=>void}){
+export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all',stayEditor,openStayEditor,onStayClose,calendarLabel,dayIds}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics';stayEditor?:ReactNode;openStayEditor?:boolean;onStayClose?:()=>void;calendarLabel?:string;dayIds?:readonly string[]}){
  const logisticsDialog=useRef<HTMLDialogElement>(null);
  const calendarDisclosure=useRef<HTMLDetailsElement>(null);
  const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
@@ -25,11 +25,12 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
  const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
  return <>
   {surface!=='logistics'&&<details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
-   <summary role="button" aria-label="Calendar"><FiCalendar aria-hidden="true"/><span className="ww-calendar-copy">Calendar</span></summary>
+   <summary role="button" aria-label="Calendar"><FiCalendar aria-hidden="true"/><span className="ww-calendar-copy">{calendarLabel||'Calendar'}</span></summary>
    <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
   <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2 className="ww-section-title">{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
    <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>
   </div>
+  {dayIds&&<label className="ww-small">Jump to day <select aria-label="Itinerary day" value={dayIds[active]} onChange={event=>{const index=dayIds.indexOf(event.target.value);if(index>=0){onSelect(index);if(calendarDisclosure.current)calendarDisclosure.current.open=false;onDayPicked();}}}>{dates.map((d,i)=><option key={dayIds[i]} value={dayIds[i]}>Day {i+1} · {d}</option>)}</select></label>}
   {months.length>1&&<label className="ww-small">Calendar month <select aria-label="Calendar month" value={displayMonth} onChange={event=>setBrowsingMonth(event.target.value)}>{months.map(key=><option key={key} value={key}>{new Date(key+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}</select></label>}
    <div className="ww-pip-calendar">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><small key={d}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={'blank'+i}/>)}{Array.from({length:count},(_,i)=>{
     const d=displayMonth+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);

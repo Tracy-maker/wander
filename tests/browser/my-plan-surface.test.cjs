@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Use a local server.');
-for(const width of [320,390,768,1024,1280])test('My Plan puts routes beside or above a stable map at '+width,async t=>{
+for(const width of [320,390,768,1024,1280])test('My Itinerary puts routes beside or above a stable map at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width,height:840},reducedMotion:'reduce'});
  let routeComputations=0;
@@ -23,7 +23,7 @@ for(const width of [320,390,768,1024,1280])test('My Plan puts routes beside or a
  await map.waitFor();
  const surface=map.locator('.ww-myplan-map-surface');
  const schedule=p.getByRole('region',{name:'Schedule',exact:true});
- assert.equal(await schedule.isVisible(),width>=960);
+ assert.equal(await schedule.isVisible(),false);
  const planner=map.getByRole('region',{name:'Travel estimate'});
  const modes=planner.getByRole('group',{name:'Travel mode'});
  await modes.waitFor();
@@ -31,18 +31,18 @@ for(const width of [320,390,768,1024,1280])test('My Plan puts routes beside or a
  // must come from the same rendering frame, not two asynchronous layout reads.
  await p.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
  const {initial,pane}=await planner.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.closest('[aria-label="Map of this day\'s confirmed stops"]').querySelector('.ww-myplan-map-surface').getBoundingClientRect();return {pane:{x:a.x,y:a.y,width:a.width,height:a.height},initial:{x:b.x,y:b.y,width:b.width,height:b.height}};});
- assert.ok(initial.height>=(width<700?330:420));
+ assert.ok(initial.height>=(width<960?340:380));
  const desktop=width>=960;
  assert.ok(initial&&pane);
  assert.ok(pane.y+pane.height<=initial.y+2,'route controls stay above the map without covering it');
  assert.ok(Math.abs(pane.width-initial.width)<=2,'route controls align to map edges');
- if(desktop)assert.ok(initial.width>=Math.min(width,1440)*.50,'desktop map retains the majority of the workspace');
+ if(desktop)assert.ok(initial.width>=Math.min(width,1440)*.70,'desktop map retains the majority of the workspace');
  assert.ok(pane.y<840,'route controls are initially in the viewport');
  await modes.getByRole('button',{name:'Walk',exact:true}).click();
  await planner.getByText(/Confirm each stop.s map location/).waitFor();
  assert.equal(routeComputations,0,'opening or changing modes does not calculate a route');
  const after=await surface.boundingBox();
- assert.ok(Math.abs(after.height-initial.height)<1&&Math.abs(after.width-initial.width)<1,'opening route planner must not change map size');
+ assert.ok(after.height>=(width<960?340:380)&&Math.abs(after.width-initial.width)<1,'route coverage notices may reflow remaining map height without shrinking it below the usable size');
  const buttons=await modes.getByRole('button').all();
  const bounds=await Promise.all(buttons.map(m=>m.boundingBox()));
  assert.ok(bounds.every(b=>Math.abs(b.width-bounds[0].width)<1&&b.height>=44));

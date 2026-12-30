@@ -1,7 +1,7 @@
 'use strict';
 // Keep the live-data regression deterministically inside NYC's current review
 // window, independently of the French fixture. The adapter still has to route
-// and map the official row, render it, and write the exact event to My Plan.
+// and map the official row, render it, and write the exact event to My Itinerary.
 const {events,checkedOn,expiresOn}=require('../../server/events/data/nyc-parks-events.json');
 const scoped=events.filter(row=>row.date>=checkedOn&&row.date<=expiresOn);
 const witness=scoped.find(row=>row.title==='44th Annual Wreath Interpretations at the Arsenal Gallery')

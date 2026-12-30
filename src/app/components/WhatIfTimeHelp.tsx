@@ -84,11 +84,11 @@ export default function WhatIfTimeHelp({items,locked,edits,estimate,onPreview,on
    </fieldset>;
   })}
   </ScrollablePanel>}
-  {Object.keys(edits).length>0&&<p>Draft visit times are estimates or your entries, not verified opening hours. My Plan is unchanged.</p>}
+  {Object.keys(edits).length>0&&<p>Draft visit times are estimates or your entries, not verified opening hours. My Itinerary is unchanged.</p>}
   {geoapify&&Object.keys(edits).length>0&&<GeoapifyAttribution/>}
   {canSave&&(Object.keys(edits).length>0||Object.keys(times).length>0)&&<div className="ww-what-if-stage">
    <label><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/> I’ve checked that these visit times work and the places are open.</label>
-   <div className="ww-what-if-actions"><ActionButton disabled={!checked||busy} onClick={()=>void run(true)}>Save reviewed times to My Plan</ActionButton></div>
+   <div className="ww-what-if-actions"><ActionButton disabled={!checked||busy} onClick={()=>void run(true)}>Save reviewed times to My Itinerary</ActionButton></div>
   </div>}
   {messages.length>0&&<div role="status"><ScrollablePanel label="Time check messages" initialItems={4} mobileItems={3} compactOnMobile><ul>
    {messages.map(message=><li data-scroll-item key={message}>{message}</li>)}

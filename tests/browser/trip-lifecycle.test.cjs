@@ -43,7 +43,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await lifecycle.getByText('Planning',{exact:true}).waitFor();
  assert.equal(await page.getByText('Review this day',{exact:true}).count(),0);
  await lifecycle.getByRole('button',{name:'Start trip'}).click();
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Plan',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  await page.getByText('Review this day',{exact:true}).click();
  const museum=page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true});
  assert.equal(await museum.isChecked(),false);
@@ -150,7 +150,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await lifecycle.getByRole('button',{name:'Reopen trip'}).click();
  await lifecycle.getByRole('button',{name:'Confirm reopen'}).click();
  await lifecycle.getByText('Traveling',{exact:true}).waitFor();
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Plan',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  await page.getByRole('button',{name:'Add stop',exact:true}).waitFor();
  await page.getByRole('button',{name:'Previous day'}).click();
  await page.getByText('Review this day',{exact:true}).click();
@@ -177,7 +177,7 @@ test('destination evening invites optional review and never confirms a future st
  await page.goto(base+'/trip/pip/eve-osaka');
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await page.getByRole('button',{name:'Start trip'}).click();
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Plan',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  await page.getByText('Where did you go today?',{exact:true}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Castle',exact:true}).isChecked(),false);
  await page.getByRole('button',{name:'Mark day reviewed'}).click();

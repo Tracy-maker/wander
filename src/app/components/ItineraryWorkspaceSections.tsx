@@ -12,7 +12,7 @@ import {useState} from 'react';
 import {ExpenseEditor,type ExpenseFormDraft} from './SpendingCalendar';
 import {useTrip} from './TripContext';
 import {inspectSavedItineraries} from '../../utils/pipItinerary.mjs';
-import {FiBookOpen,FiCalendar,FiCompass,FiCreditCard,FiGrid} from 'react-icons/fi';
+import {FiBookOpen,FiCalendar,FiCompass,FiCreditCard,FiGrid,FiMap} from 'react-icons/fi';
 import {Link,useLocation} from 'react-router-dom';
 import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {actualExpenseDateError,localDay,money} from '../../utils/tripPlan.mjs';
@@ -26,7 +26,8 @@ import './itinerary-workspace.css';
 
 const workspaceSections=[
  {id:'overview',label:'Overview',Icon:FiGrid},
- {id:'plan',label:'My Plan',Icon:FiCalendar},
+ {id:'plan',label:'My Itinerary',Icon:FiCalendar},
+ {id:'routes',label:'My Routes',Icon:FiMap},
  {id:'what-if',label:'What If',Icon:FiCompass},
  {id:'spending',label:'My Spending',Icon:FiCreditCard},
  {id:'memories',label:'My Memories',Icon:FiBookOpen},
@@ -35,13 +36,17 @@ type WorkspaceView=typeof workspaceSections[number]['id'];
 
 export function itineraryWorkspaceView(search:string,hash:string):WorkspaceView{
  const legacy=workspaceSections.find(({id})=>hash==='#trip-workspace-'+id);
- const view=new URLSearchParams(search).get('view');
- return legacy?.id??workspaceSections.find(({id})=>id===view)?.id??'plan';
+ const params=new URLSearchParams(search),view=params.get('view'),page=params.get('page');
+ // Old shared links, saved bookmarks and Pip handoffs continue to resolve.
+ const resolved=legacy?.id??workspaceSections.find(({id})=>id===view)?.id??'plan';
+ if(resolved==='plan'&&page==='map')return 'routes';
+ if(resolved==='plan'&&page==='settings')return 'overview';
+ return resolved;
 }
 
 export function TripOverviewLink({active}:{active:WorkspaceView}){
  const {pathname,search}=useLocation();
- const next=new URLSearchParams(search);next.set('view','overview');next.delete('review');
+ const next=new URLSearchParams(search);next.set('view','overview');next.delete('page');next.delete('review');
  return <Link className="ww-control" data-variant="secondary" to={{pathname,search:next.toString()}} aria-current={active==='overview'?'page':undefined}><FiGrid aria-hidden="true"/><span>Overview</span></Link>;
 }
 
@@ -50,8 +55,7 @@ export function ItineraryWorkspaceNav({active}:{active:WorkspaceView}){
  return <nav className="ww-workspace-nav" aria-label="Trip workspace">
   {workspaceSections.filter(section=>section.id!=='overview').map(({id,label,Icon})=>{
    const next=new URLSearchParams(search);
-   next.set('view',id);
-   if(id!=='plan')next.delete('review');
+   next.set('view',id);if(id==='plan')next.set('page','day');else next.delete('page');next.delete('review');
    return <Link key={id} data-workspace-view={id} to={{pathname,search:next.toString()}} aria-current={active===id?'page':undefined}><Icon aria-hidden="true"/><span>{label}</span></Link>;
   })}
  </nav>;
@@ -61,7 +65,7 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
  plan:SavedItinerary;dates:string[];preview:boolean;stage?:'planning'|'traveling'|'finished';travelers:number;city:EventCity|null;
 }){
  const {pathname,search}=useLocation();
- const viewLink=(view:string)=>{const next=new URLSearchParams(search);next.set('view',view);return {pathname,search:next.toString()};};
+ const viewLink=(view:string)=>{const next=new URLSearchParams(search);next.set('view',view);next.delete('page');next.delete('review');return {pathname,search:next.toString()};};
  const brief=destinationBrief(city);
  const location=city?{...city,label:plan.destination}:null;
  const stopCount=plan.days.reduce((sum,day)=>sum+day.items.length,0);
@@ -78,7 +82,8 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
   <p>{dates.length} {dates.length===1?'day':'days'} · {stopCount} planned {stopCount===1?'stop':'stops'}</p>
   {preview&&<p>Explore this sample before creating your own trip.</p>}
   <div className="ww-overview-actions">
-   <Link className="ww-control" data-variant="primary" to={viewLink('plan')}><FiCalendar aria-hidden="true"/>Open My Plan</Link>
+   <Link className="ww-control" data-variant="primary" to={viewLink('plan')}><FiCalendar aria-hidden="true"/>Open My Itinerary</Link>
+   {!preview&&<Link className="ww-control" data-variant="secondary" to={{...viewLink('overview'),search:new URLSearchParams({...Object.fromEntries(new URLSearchParams(search)),view:'overview',page:'settings'}).toString()}}>Trip settings</Link>}
    {!preview&&stage!=='finished'&&<Link className="ww-control" data-variant="secondary" to={{...viewLink('plan'),search:new URLSearchParams({...Object.fromEntries(new URLSearchParams(search)),view:'plan',page:'places'}).toString(),hash:'#trip-pip-actions'}}><FiCompass aria-hidden="true"/>Plan with Pip</Link>}
    {!preview&&<Link className="ww-control" data-variant="secondary" to={viewLink('memories')}><FiBookOpen aria-hidden="true"/>Open My Memories</Link>}
    {!brief&&location&&<Link className="ww-control" data-variant="secondary" to={!preview&&dates[0]?tripDiscoveryLink('/attractions',location,dates[0],plan.id):publicExploreLink(location)}><FiCompass aria-hidden="true"/>Explore {city?.name.split(',')[0]}</Link>}

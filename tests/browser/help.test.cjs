@@ -259,7 +259,7 @@ test('My Trip recovers valid records and reflects an explicitly saved Pip draft 
   await page.locator('a[href="/trip/pip/'+saved.id+'"]').click();
   await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
   assert.equal(await page.getByText('View conversation with Pip',{exact:true}).count(),0);
-  const previous=await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count();
+  const previous=await page.locator('select[aria-label=\"Itinerary day\"]').locator('option').count();
   assert.equal(previous,2);
   await page.goto(base+'/trip/pip/does-not-exist');
   await page.waitForURL('**/trip');
@@ -313,7 +313,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
  await page.getByRole('button',{name:'Save planned budget',exact:true}).click();
  await page.getByText('Budget saved: JPY 25,000.',{exact:true}).waitFor();
  await page.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true}).click();
-  assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count(),11);
+  assert.equal(await page.locator('select[aria-label=\"Itinerary day\"]').locator('option').count(),11);
   await page.getByRole('heading',{name:'Day 1 · 2027-04-10'}).waitFor();
   await addStop(page);
   const change=page.getByLabel('Stop name',{exact:true});

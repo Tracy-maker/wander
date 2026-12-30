@@ -208,7 +208,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   }finally{
    window.clearTimeout(timer);
    if(pending.current===controller){pending.current=null;setLoading(false);
-    if(controller.signal.aborted)setNotice('The comparison timed out. My Plan is unchanged.');}
+    if(controller.signal.aborted)setNotice('The comparison timed out. My Itinerary is unchanged.');}
   }
  }
  useEffect(()=>{
@@ -389,7 +389,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     {weather&&kind==='rain'&&<p className="ww-small">{weather.source==='scenario'?weather.label+' · simulation':weather.source==='forecast'?weather.label+' · destination forecast':'Forecast unavailable · assuming rain for this preview'}{weather.windows[0]?' from about '+clockLabel(weather.windows[0].start):''}</p>}
     {kind==='rain'&&result.proposal.details?.[0]&&weather?.source!=='forecast'&&<p className="ww-small">{result.proposal.details[0]}</p>}
     {kind==='rain'&&weather?.risk===2&&<p>Check <a href={weather.official.url} target="_blank" rel="noreferrer">official warnings</a> and local closures before travelling. The route is not a safety clearance.</p>}
-    {hasDraft&&<p className="ww-small">Preview with draft times. My Plan is unchanged. Suggested visit lengths are estimates, not verified opening hours.</p>}
+    {hasDraft&&<p className="ww-small">Preview with draft times. My Itinerary is unchanged. Suggested visit lengths are estimates, not verified opening hours.</p>}
     {result.proposal.setAsideOnly&&<p className="ww-small">{result.proposal.details?.[0]} Your scenario goal has not been verified. This option only sets the untimed visits aside.</p>}
     {result.block&&<p className="ww-what-if-note">{result.block} The suggested plan is a preview, not a verified itinerary.</p>}
     {draftOnly&&<p>Check and save the reviewed times before applying a replacement venue.</p>}

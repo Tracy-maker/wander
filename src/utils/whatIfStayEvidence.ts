@@ -23,7 +23,7 @@ export function staySimulation(date:string,anchors?:StayDayAnchors,stays:readonl
  return {start,return:end,uncertain,structured:stays.length>0||Boolean(start||end),names:stays.map(s=>s.name),checkoutBy,checkinAt,estimates:relevant.flatMap(s=>s.estimate?[{name:s.name,amountMinor:s.estimate.amountMinor,currency:s.estimate.currency,basis:s.estimate.basis??'total'}]:[])};
 }
 export function stayStamp(c:SimulationContext){return JSON.stringify(c.stay??null);}
-export const stayIncomplete='Accommodation location or selection is not confirmed. The activity suggestion is only a preview until you check the hotel in My Plan.';
+export const stayIncomplete='Accommodation location or selection is not confirmed. The activity suggestion is only a preview until you check the hotel in My Itinerary.';
 export const hotelClock=(minute:number)=>String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
 export function hotelRouteActivity(endpoint:StayEndpoint,direction:'start'|'return',used:readonly EditableActivity[]):EditableActivity{
  let id='what-if-hotel:'+direction+':'+endpoint.stayId;

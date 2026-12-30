@@ -236,7 +236,7 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  const {page,probes}=await setup(t,mobile,plans,true);
  const snapshot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')));
  await page.goto(base+'/trip/pip/fixture-tokyo?date=2026-12-18');
- await page.getByRole('combobox',{name:'Itinerary day',exact:true}).selectOption('tokyo-1');
+ await require('./my-plan-navigation.cjs').chooseDay(page,'tokyo-1');
  await page.getByRole('heading',{name:'Day 1 · 2026-12-17',exact:true}).waitFor();
  const warning=page.getByRole('dialog',{name:'Weather may affect this day',exact:true});
  const weatherButton=page.getByRole('button',{name:'Weather for this day',exact:true});
@@ -261,7 +261,7 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await page.keyboard.press('Escape');
  await warning.waitFor({state:'hidden'});
  assert.equal(await weatherButton.evaluate(el=>el===document.activeElement),true);
- await page.getByRole('combobox',{name:'Itinerary day',exact:true}).selectOption('tokyo-2');
+ await require('./my-plan-navigation.cjs').chooseDay(page,'tokyo-2');
  await weatherButton.click();
  const forecast=page.getByRole('dialog',{name:'Weather for this day',exact:true});
  await forecast.getByText(/No forecast/).waitFor();

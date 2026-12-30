@@ -127,7 +127,7 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
   'Skipping '+labels.join(', ')+' may save '+format(savings)+', less than your '+format(goal/scale)+' goal.';
  return {status:'ready',items:day.items.filter(item=>!picked.has(item.id)),affected:labels,summary,
   details:[
-   confirmed?'Includes the optional, unpaid price you checked.':'Based on optional, unpaid estimates saved in My Plan.',
+   confirmed?'Includes the optional, unpaid price you checked.':'Based on optional, unpaid estimates saved in My Itinerary.',
    known.length===1?'Only this activity cost is compared. Other costs and transport fares are not included.':
     'Only checked optional, unpaid activity costs are compared. Unknown costs and transport fares are not included.',
    ...(ceiling!==undefined?['The entered limit applies to checked optional costs only. The full remaining cost is not verified.']:[]),

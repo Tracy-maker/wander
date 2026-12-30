@@ -289,7 +289,7 @@ for(const width of [320,1440])test('spending limit only warns above the saved am
  assert.equal(await summary.getByText('Over spending limit',{exact:true}).count(),0);
 });
 
-for(const width of [320,1440])test('finance views are distinct and share My Plan tabs at '+width,async t=>{
+for(const width of [320,1440])test('finance views are distinct and share My Itinerary tabs at '+width,async t=>{
  const b=await chromium.launch();t.after(()=>b.close());
  const page=await b.newPage({viewport:{width,height:920},hasTouch:width<600});
  await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
@@ -326,7 +326,7 @@ for(const width of [320,1440])test('finance views are distinct and share My Plan
  assert.equal(await subview(page,'Trip Budgets').getAttribute('aria-current'),'page');
  assert.equal(await page.getByLabel('Trip for budget').inputValue(),'mel');
  await page.goto(base+'/trip/pip/mel?view=plan&page=settings');
- const myPlan=page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'← Back to itinerary',exact:true});
+ const myPlan=page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true});
  await myPlan.waitFor();
  assert.ok((await myPlan.boundingBox()).height>=44,'return to itinerary remains a full-size navigation control');
  if(process.env.SPENDING_VIEWS_SCREENSHOTS)await page.screenshot({path:process.env.SPENDING_VIEWS_SCREENSHOTS+'/plan-'+width+'.png'});

@@ -1,7 +1,7 @@
 import {type TransportLocation} from '../../utils/officialTransport';
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import L from 'leaflet';
-import {FiMaximize2,FiMinimize2} from 'react-icons/fi';
+import {FiMaximize2,FiMinimize2,FiMapPin} from 'react-icons/fi';
 import type {LatLngTuple} from 'leaflet';
 import {MapContainer,Marker,Polyline,Popup,TileLayer,Tooltip,useMap} from 'react-leaflet';
 import type {RoutePath,RouteLayer} from './TripRouteCheck';
@@ -56,7 +56,7 @@ function ComparisonViewport({camera}:{camera:ComparisonMapCamera}){
  return null;
 }
 
-function DayViewport({ stops, selectedPoint, view, center, routePoints, pinsCamera, pinsReset }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View; center: LatLngTuple; routePoints:LatLngTuple[];pinsCamera?:React.MutableRefObject<PinsCamera|null>;pinsReset?:number}) {
+function DayViewport({ stops, selectedPoint, view, center, routePoints, pinsCamera, pinsReset,fitReset }: {stops: Stop[]; selectedPoint?: LatLngTuple; view: View; center: LatLngTuple; routePoints:LatLngTuple[];pinsCamera?:React.MutableRefObject<PinsCamera|null>;pinsReset?:number;fitReset?:number}) {
   const map = useMap();
   const fitted=useRef<string|null>(null);
   const pinKey=pinsCamera?JSON.stringify([pinsReset,stops.length?null:center,stops.map(stop=>[stop.id,stop.point] as const).sort((a,b)=>a[0].localeCompare(b[0]))]):null;
@@ -96,9 +96,9 @@ function DayViewport({ stops, selectedPoint, view, center, routePoints, pinsCame
       map.fitBounds([...stops.map(stop => stop.point),...routePoints], { paddingTopLeft:[38+left,38],paddingBottomRight:[38+right,38],maxZoom:16,animate:false });
     }
     if(pinsCamera&&pinKey!==null){const c=map.getCenter();pinsCamera.current={key:pinKey,center:[c.lat,c.lng],zoom:map.getZoom()};}
-  }, [map, stops, view, center, routePoints,pinsCamera,pinKey]);
+  }, [map, stops, view, center, routePoints,pinsCamera,pinKey,fitReset]);
   useEffect(() => {
-    if (!pinsCamera && selectedPoint && map.getSize().x && !map.getBounds().pad(-.12).contains(selectedPoint)) {
+    if (!pinsCamera && selectedPoint && map.getSize().x) {
       map.panTo(selectedPoint, { animate: false });
     }
   }, [map, selectedPoint,pinsCamera]);
@@ -183,9 +183,10 @@ const routeStyles={
 const routeKind=(mode:string):keyof typeof routeStyles=>mode==='WALK'?'walk':mode==='CAR'?'drive':'transit';
 const routeStroke=(mode:string)=>routeStyles[routeKind(mode)].color;
 
-export default function ItineraryMapCanvas({ stops, selected, onSelect, view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false,routeBlocked=false,pinsOnly=false,pinsReset,routeSurface,comparisonCamera }: {comparisonCamera?:ComparisonMapCamera;routeSurface?:string;pinsOnly?:boolean;pinsReset?:number;routeBlocked?:boolean;routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; view: View; center: LatLngTuple}) {
+export default function ItineraryMapCanvas({ stops, selected, onSelect, onClearSelection,view, center, routeDate, cityName, transportLocation, totalStops, onApplyOrder, comparisonPaths, active=true, routeDock=false,routeBlocked=false,pinsOnly=false,pinsReset,routeSurface,comparisonCamera }: {comparisonCamera?:ComparisonMapCamera;routeSurface?:string;pinsOnly?:boolean;pinsReset?:number;routeBlocked?:boolean;routeDock?:boolean;active?:boolean;comparisonPaths?:RoutePath[];totalStops:number;onApplyOrder?: (ids:string[])=>void;routeDate?:string;cityName:string;transportLocation?:TransportLocation;stops: Stop[]; selected: string | null; onSelect: (id: string) => void; onClearSelection?:()=>void; view: View; center: LatLngTuple}) {
   const [tileError, setTileError] = useState(false);
   const [expandedMap,setExpandedMap]=useState(false);
+  const [fitReset,setFitReset]=useState(0);
   const pinsCamera=useRef<PinsCamera|null>(null);
   const fullDialog=useRef<HTMLDialogElement>(null);
   const expandButton=useRef<HTMLButtonElement>(null);
@@ -204,7 +205,7 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
   const canCheck=Boolean(routeDate)&&stops.some((stop,i)=>i>0&&stops[i-1].index+1===stop.index);
   const mapSurface=()=>(
     <MapContainer className="ww-itinerary-map" center={center} zoom={stops.length?14:12} scrollWheelZoom={false} fadeAnimation={!comparisonCamera}>
-      {comparisonCamera?<ComparisonViewport camera={comparisonCamera}/>:<DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} routePoints={routePoints} pinsCamera={pinsOnly?pinsCamera:undefined} pinsReset={pinsReset}/>}
+      {comparisonCamera?<ComparisonViewport camera={comparisonCamera}/>:<DayViewport center={center} stops={stops} selectedPoint={stops.find(stop => stop.id === selected)?.point} view={view} routePoints={routePoints} pinsCamera={pinsOnly?pinsCamera:undefined} pinsReset={pinsReset} fitReset={fitReset}/>}
       <TileLayer url={process.env.REACT_APP_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}
         attribution={process.env.REACT_APP_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
         eventHandlers={{ tileerror: () => setTileError(true), tileload: () => setTileError(false) }} maxZoom={19} />
@@ -217,12 +218,13 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
    ? <Suspense fallback={routeDock?<p className="ww-route-dock-empty" role="status">Opening route planner…</p>:null}>
       <TripRouteCheck key={key} active={active} dock={routeDock} surface={routeSurface} stops={stops} city={cityName} transportLocation={transportLocation??{name:cityName,point:[center[0],center[1]]}} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/>
      </Suspense>
-   : routeDock?<div className="ww-route-dock-empty"><h4>Day route</h4><p>Confirm map locations for two consecutive stops in Day to plan a route.</p><ExternalTripDirections stops={stops} totalStops={totalStops} mode="walk"/></div>:null;
+   : routeDock?<div className="ww-route-dock-empty"><h4>Day route</h4><p>Confirm map locations for two consecutive stops in My Itinerary to plan a route.</p><ExternalTripDirections stops={stops} totalStops={totalStops} mode="walk"/></div>:null;
   return <div className={'ww-route-map-layout'+(routeDock?' ww-route-map-docked':'')}>
     {routeDock&&<div className="ww-route-dock">{routeControls}</div>}
     <div className="ww-route-map-canvas">
      <div className="ww-myplan-map-surface">
       {!expandedMap&&mapSurface()}
+      {routeDock&&onClearSelection&&<button type="button" className="ww-secondary ww-map-expand ww-map-fit" onClick={()=>{onClearSelection();setFitReset(n=>n+1);}}><FiMapPin aria-hidden="true"/> All stops</button>}
       <button type="button" className="ww-secondary ww-map-expand" ref={expandButton} aria-haspopup="dialog" onClick={()=>{
        fullDialog.current?.showModal();setExpandedMap(true);
       }}><FiMaximize2 aria-hidden="true"/> Full screen</button>

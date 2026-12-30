@@ -216,7 +216,7 @@ test('existing Osaka and Dalian plans show both overlapping dates without rewrit
  await p.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await p.getByRole('button',{name:'Start trip',exact:true}).click();
  await p.getByRole('alert').filter({hasText:'Change the dates in Plan settings before starting'}).waitFor();
- await p.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Plan',exact:true}).click();
+ await p.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  await notice.getByRole('link',{name:'Osaka, Japan'}).click();
  await notice.getByRole('link',{name:'Dalian, China'}).waitFor();
  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),storage),original);

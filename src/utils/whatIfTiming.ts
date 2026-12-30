@@ -27,7 +27,7 @@ function readDay(plan:SavedItinerary,life:Scope,c:SimulationContext,requireDurat
  if(new Set(plan.days.map(day=>day.id)).size!==plan.days.length||new Set(ids).size!==ids.length)
   return {reason:'The saved day could not be identified safely.'};
  const items=day.items;
- if(!items.length)return {reason:'Add a stop to this day in My Plan first.'};
+ if(!items.length)return {reason:'Add a stop to this day in My Itinerary first.'};
  const slots:Slot[]=[];
  for(const item of items){
   const slot=itinerarySlot(item),previous=slots.at(-1);
@@ -38,14 +38,14 @@ function readDay(plan:SavedItinerary,life:Scope,c:SimulationContext,requireDurat
  }
  if(plan.arrival?.date===date&&plan.arrival.planThatDay){
   const arrival=dayTimeSlot(plan.arrival.time??'');
-  if(!arrival||arrival.until>slots[0].from)return {reason:'Check the arrival and first stop times in My Plan.'};
+  if(!arrival||arrival.until>slots[0].from)return {reason:'Check the arrival and first stop times in My Itinerary.'};
  }
  return {items,slots,date};
 }
 const shiftFailure={
  'invalid-selection':'Choose a later local start time.',
  'protected-day':protectedWhatIfDay,
- 'uncertain-clock':'Check the saved activity and arrival times in My Plan.',
+ 'uncertain-clock':'Check the saved activity and arrival times in My Itinerary.',
  'existing-conflict':'Review overlapping or out-of-order visit times here.',
  'protected-stop':'That start would move a fixed stop. Try starting a little earlier.',
  'out-of-day':'That start would run past midnight. Try a shorter delay.',
@@ -69,7 +69,7 @@ export function proposeSleep(plan:SavedItinerary,life:Scope,c:SimulationContext,
  if(base.status==='conflict'){
   const failed=items.find(item=>item.id===base.stopId);
   if(base.reason==='protected-stop'&&failed&&!fixed(failed,life,c,plan,date)&&!coordinate(failed.place?.latitude,failed.place?.longitude))
-   return no('Confirm the map pin for '+failed.title+' in My Plan, then try again.');
+   return no('Confirm the map pin for '+failed.title+' in My Itinerary, then try again.');
   return no(shiftFailure[base.reason]);
  }
  if(base.status!=='ready')return no('There’s no safe later start for this day.');

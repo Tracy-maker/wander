@@ -44,7 +44,7 @@ test('two aligned road route buttons, no public transport, and no itinerary chan
    const aside=document.createElement('aside');aside.className='pip-greeting';aside.id='synthetic-route-greeting';aside.textContent='A greeting that should not cover route controls';document.body.append(aside);
   });
   const greeting=page.locator('#synthetic-route-greeting');
-  assert.equal(await greeting.isVisible(),false,'the My Plan workspace hides the decorative greeting so it cannot obstruct core controls');
+  assert.equal(await greeting.isVisible(),false,'the My Itinerary workspace hides the decorative greeting so it cannot obstruct core controls');
   await page.getByText('Numbered pins show your stop order.',{exact:false}).waitFor();
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0,'default map must not draw straight stop connectors');
 
@@ -86,7 +86,7 @@ test('two aligned road route buttons, no public transport, and no itinerary chan
   }
   await openPlanPage(page,'Day');
   await page.getByRole('list',{name:'Stops for this day'}).waitFor();
-  assert.equal(await line.isVisible(),viewport.width>=960,'mobile itinerary hides the map; desktop retains verified geometry');
+  assert.equal(await line.isVisible(),false,'the independent itinerary never displays the map');
   await openPlanPage(page,'Map');
   await line.waitFor();
   assert.deepEqual(seen,['walk'],'view changes reuse the verified route instead of calling the service again');
@@ -562,7 +562,8 @@ test('Sydney without confirmed consecutive pins prompts to confirm locations wit
  });
  await page.goto(base+'/trip/pip/unlocated-sydney');
  await openPlanPage(page,'Map');
- await page.getByText('Confirm map locations for two consecutive stops in Day to plan a route.').waitFor();
+ await page.getByText('Confirm map locations for two consecutive stops in My Itinerary to plan a route.').waitFor();
+ await page.getByRole('button',{name:/Show stops/}).click();await page.getByRole('button',{name:'Confirm in itinerary'}).click();await page.getByRole('region',{name:'Schedule'}).waitFor();await page.getByLabel('Options for Unconfirmed stop',{exact:true}).click();await page.getByRole('button',{name:'Confirm map location for Unconfirmed stop'}).waitFor();
  assert.equal(await page.getByRole('link',{name:/Official transport information/}).count(),0);
  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
  assert.equal(calls,0);

@@ -47,13 +47,13 @@ for(const width of [320,390,768,1440])test('Fieldnotes: all sixteen real views, 
   if(name==='day'){
    const schedule=page.getByRole('region',{name:'Schedule',exact:true});
    await schedule.waitFor();
-   if(width<960){assert.equal(await page.locator('.ww-itinerary-map-pane:visible').count(),0);await openPlanPage(page,'Map');}
+   assert.equal(await page.locator('.ww-itinerary-map-pane:visible').count(),0,'My Itinerary is independent at every width');await openPlanPage(page,'Map');assert.equal(await schedule.isVisible(),false);
    const map=page.locator('.ww-itinerary-map-pane:visible .ww-myplan-map-surface');
    await map.waitFor();assert.ok((await map.boundingBox()).height>=350);
-   if(width>=960){const [m,l]=await Promise.all([map.boundingBox(),schedule.boundingBox()]);assert.ok(m.width>l.width);assert.ok(l.x+l.width<=m.x+1,'timeline is left of the map');}
+   if(width>=960){const [m,l]=await Promise.all([map.boundingBox(),page.getByRole('complementary',{name:'Map stops'}).boundingBox()]);assert.ok(m.width>=l.width*2.5);assert.ok(l.x+l.width<=m.x+1,'compact route stops are left of the map');}
    const expand=page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByRole('button',{name:'Full screen',exact:true});
    await expand.click();await page.getByRole('dialog',{name:'Full-screen itinerary map'}).waitFor();await page.keyboard.press('Escape');
-   if(width<960){await openPlanPage(page,'Day');assert.equal(await schedule.isVisible(),true);}
+   await openPlanPage(page,'Day');assert.equal(await schedule.isVisible(),true);assert.equal(await map.isVisible(),false);
   }
   if(name==='map'){const map=page.locator('.ww-itinerary-map-pane:visible .ww-myplan-map-surface');await map.waitFor();assert.ok((await map.boundingBox()).width>=width*(width<960?.85:.50));}
   if(name==='whatif'){for(const label of ['Bad weather','Sleep more','Walk less','Spend less','Less time','Skip a stop'])await page.getByRole('button',{name:label,exact:true}).waitFor();}

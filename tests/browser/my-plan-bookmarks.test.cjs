@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 assert.ok(['localhost','127.0.0.1'].includes(new URL(base).hostname));
 
-for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and map while preserving an edit and the selected day, with Explore beside the selected day at '+width,async t=>{
+for(const width of [320,390,1280])test('Itinerary actions split itinerary and map while preserving an edit and the selected day, with Explore beside the selected day at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<600});page.setDefaultTimeout(8500);
  const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
@@ -18,13 +18,13 @@ for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and ma
  });
  await page.goto(base+'/trip/pip/bookmarks');
  const mobile=width<960;
- if(mobile)assert.equal(await page.getByRole('link',{name:'Itinerary',exact:true}).getAttribute('aria-current'),'page');
+ assert.equal(await page.getByRole('link',{name:'My Itinerary',exact:true}).getAttribute('aria-current'),'page');
  await page.getByRole('button',{name:'Next day',exact:true}).click();
  const day=page.getByRole('heading',{name:'Day 2 · 2026-12-17',exact:true});
  await day.waitFor();
  const schedule=page.getByRole('region',{name:'Schedule',exact:true});
  await schedule.waitFor();
- assert.equal(await page.locator('.ww-itinerary-map:visible').count(),mobile?0:1,'Only the appropriate device view is visible');
+ assert.equal(await page.locator('.ww-itinerary-map:visible').count(),0,'Only the itinerary is initially visible on every device');
  assert.equal(await page.getByRole('button',{name:'Map',exact:true}).count(),0,'no duplicate mobile switch');
  await addStop(page);
  const name=page.getByRole('textbox',{name:'Stop name',exact:true});
@@ -37,7 +37,7 @@ for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and ma
  assert.equal(await page.getByRole('list',{name:'Stops for this day'}).getByRole('heading').count(),1,'escaping the editor does not save the draft');
  await schedule.getByRole('button',{name:'Show on map: Tokyo museum',exact:true}).click();
  await map.getByText('Stop 1: Tokyo museum',{exact:true}).waitFor();
- if(mobile)assert.equal(await page.getByRole('link',{name:'Map',exact:true}).getAttribute('aria-current'),'page');
+ assert.equal(await page.getByRole('link',{name:'My Routes',exact:true}).getAttribute('aria-current'),'page');
  const places=page.getByRole('region',{name:'Saved places for this city'});
  await openPlanPage(page,'Find places');
  await places.waitFor();
@@ -52,7 +52,7 @@ for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and ma
  assert.equal(await places.isVisible(),false);
  await page.getByRole('button',{name:'Download trip plan',exact:true}).waitFor();
  await openPlanPage(page,'Day');await day.waitFor();await schedule.waitFor();
- assert.equal(await map.isVisible(),!mobile);
+ assert.equal(await map.isVisible(),false);
  await openPlanPage(page,'Map');await map.waitFor();
  await page.reload();await map.waitFor();await day.waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
