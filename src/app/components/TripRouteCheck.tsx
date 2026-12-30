@@ -512,7 +512,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const summaryText=dayBusy||loading||orderBusy?'Checking route…':dayEstimate?
   dayEstimate.checked===dayEstimate.expected?
    `${Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min${dayEstimate.distanceMetres===null?'':` · ${(dayEstimate.distanceMetres/1000).toFixed(2)} km`} · travel only · ${dayEstimate.checked}/${dayEstimate.expected} verified`:
-   `${dayEstimate.checked} of ${dayEstimate.expected} connections verified`:
+   `${dayEstimate.checked} of ${dayEstimate.expected} connections verified${dayQuotaReached?' · daily allowance reached':!dayEstimate.checked&&dayResults.every(row=>!row.ok&&row.reason==='not_covered')?' · coverage unavailable':!dayEstimate.checked?' · review route issue':''}`:
   estimate&&checked?`${Math.max(1,Math.round(estimate.totalSeconds/60))} min${singleDistance===null?'':` · ${(singleDistance/1000).toFixed(2)} km`}`:dayNote||'No verified route — review details';
  const recoveryLabel=mode==='car'?(dayEstimate?.checked?'Check remaining driving routes':'Show available driving routes'):(dayEstimate?.checked?'Check remaining connections':'Check individual connections');
  return <section className="ww-trip-route-check" data-route-visible={visible} data-route-engaged={expanded} aria-label="Travel estimate">

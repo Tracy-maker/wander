@@ -95,7 +95,7 @@
  .ww-trip-date-picker summary{justify-content:center;padding-inline:4px}
  .ww-studio-menu>summary{padding-inline:8px;font-size:.875rem}
 }
-html:has(.ww-trip-detail-page) :is(.pip-greeting,.pip-launch){display:none}
+html:has(.ww-trip-detail-page) .pip-greeting,html:has([data-fieldnotes=routes]) .pip-launch{display:none}
 .ww-trip-workspace-content>[id^="trip-workspace-"]{margin-block-start:4px}
 .ww-itinerary-day-brief{padding:12px;min-width:0}.ww-itinerary-day-brief dl{margin:8px 0}.ww-itinerary-day-brief dl>div{display:flex;justify-content:space-between;gap:6px;padding-block:6px;border-bottom:1px solid var(--ww-line)}.ww-itinerary-day-brief dd{margin:0;font-weight:650}
 @media(min-width:960px){.ww-itinerary-workspace.ww-itinerary-only{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(210px,1fr);gap:24px}}

@@ -1,3 +1,4 @@
+const {openRouteDetails}=require('./route-results-ui.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -52,7 +53,7 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
  const estimate=p.getByRole('region',{name:"Map of this day's confirmed stops"});
  await estimate.getByRole('button',{name:'Drive',exact:true}).click();
  assert.equal(await estimate.getByLabel('Stop order').count(),0);
- await estimate.getByRole('button',{name:'Show route',exact:true}).click();
+ await estimate.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(p);
  if(!configured){
   await estimate.getByText('Routing coverage unavailable for this day',{exact:true}).waitFor();
   const missing=estimate.getByRole('list',{name:'Unverified connections'});

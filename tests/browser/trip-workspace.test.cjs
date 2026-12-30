@@ -115,7 +115,7 @@ test('workspace link labels reflow inside their controls with enlarged text on a
   await page.evaluate(scale=>{document.documentElement.style.fontSize=scale+'%';},scale);
   for(const label of labels){
    const link=nav.getByRole('link',{name:label,exact:true});
-   assert.equal(await link.innerText(),label);
+   assert.equal(await link.getAttribute('aria-label'),label);assert.equal(await link.innerText(),label.replace(/^My /,''));
    const fits=await link.evaluate(a=>{
     const frame=a.getBoundingClientRect();const range=document.createRange();range.selectNodeContents(a.querySelector('span'));
     return frame.height>=43.9&&[...range.getClientRects()].every(r=>r.left>=frame.left-.5&&r.right<=frame.right+.5&&r.top>=frame.top-.5&&r.bottom<=frame.bottom+.5);
