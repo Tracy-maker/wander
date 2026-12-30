@@ -63,7 +63,7 @@ test('saved date edits confirm local arrival; the actual editor blocks earlier s
  await p.getByRole('heading',{name:'Early gallery',exact:true}).waitFor();
  assert.deepEqual((await stored()).days[0].items.map(s=>s.time),['19:00','18:30']);
 
- await p.getByRole('combobox',{name:'Itinerary day'}).selectOption('next');
+ await require('./my-plan-navigation.cjs').chooseDay(p,'next');
  await p.getByLabel('Options for Morning park',{exact:true}).click();
  await button('Move to another day').click();
  await p.getByLabel('Move to',{exact:true}).selectOption('arrival');

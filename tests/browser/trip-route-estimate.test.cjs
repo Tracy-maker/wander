@@ -44,7 +44,7 @@ test('two aligned road route buttons, no public transport, and no itinerary chan
    const aside=document.createElement('aside');aside.className='pip-greeting';aside.id='synthetic-route-greeting';aside.textContent='A greeting that should not cover route controls';document.body.append(aside);
   });
   const greeting=page.locator('#synthetic-route-greeting');
-  assert.equal(await greeting.isVisible(),false,'the My Plan workspace hides the decorative greeting so it cannot obstruct core controls');
+  assert.equal(await greeting.isVisible(),false,'the My Itinerary workspace hides the decorative greeting so it cannot obstruct core controls');
   await page.getByText('Numbered pins show your stop order.',{exact:false}).waitFor();
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0,'default map must not draw straight stop connectors');
 

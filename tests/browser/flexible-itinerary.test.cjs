@@ -12,8 +12,8 @@ const actualKey='wanderwhiz.trip.v1';
 const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 const heading=(p,name)=>p.getByRole('heading',{name,exact:true});
-const day=p=>p.getByRole('combobox',{name:'Itinerary day'});
-const dayOptions=p=>p.getByLabel('More options',{exact:true});
+const day=p=>p.locator('select[aria-label="Itinerary day"]');
+const dayOptions=p=>p.getByLabel('Manage dates',{exact:true});
 const options=(p,title)=>p.getByLabel('Options for '+title,{exact:true});
 const stops=p=>p.getByRole('list',{name:'Stops for this day'}).getByRole('heading');
 const seed=async(p,useTiles=false,extraSaved=[])=>{
@@ -61,18 +61,18 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(await calendar.isVisible(),false,'a calendar selection directly returns to the itinerary');
  await heading(p,'Day 2 · 2027-04-27').waitFor();
 
- await openMenu(p,'More options');await button(p,'Add day').click();
+ await openMenu(p,'Manage dates');await button(p,'Add day').click();
  await heading(p,'Day 3 · 2027-04-28').waitFor();
  await p.getByText(/No stops planned/).waitFor();
  await dayOptions(p).click();
  await button(p,'Remove day').click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await p.getByRole('group',{name:'Confirm removing day'}).count(),0,'an empty day removes directly');
- for(let i=0;i<9;i++){await openMenu(p,'More options');await button(p,'Add day').click();}
+ for(let i=0;i<9;i++){await openMenu(p,'Manage dates');await button(p,'Add day').click();}
  await heading(p,'Day 11 · 2027-05-06').waitFor();
  await button(p,'Previous day').click();
  await heading(p,'Day 10 · 2027-05-05').waitFor();
- await day(p).selectOption({index:0});
+ await require('./my-plan-navigation.cjs').chooseDay(p,{index:0});
 
  for(let i=4;i<=11;i++)await addStop(p,'Additional stop '+i);
  assert.equal(await stops(p).count(),11);
@@ -217,8 +217,8 @@ if(process.env.WW_SCREENSHOTS)test('capture actual desktop and mobile itinerary 
   await heading(p,'Day 1 · 2027-04-26').waitFor();
   await addStop(p,'Federation Square photo stop');
   await addStop(p,'Yarra River walk');
-  for(let i=0;i<9;i++){await openMenu(p,'More options');await button(p,'Add day').click();}
-  await day(p).selectOption({index:0});
+  for(let i=0;i<9;i++){await openMenu(p,'Manage dates');await button(p,'Add day').click();}
+  await require('./my-plan-navigation.cjs').chooseDay(p,{index:0});
   const panel=p.getByRole('region',{name:'Itinerary',exact:true});
   async function screenshot(path){
    const close=button(p,'Dismiss Pip greeting');

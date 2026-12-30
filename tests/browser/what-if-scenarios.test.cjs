@@ -229,7 +229,7 @@ test('all six scenes offer in-place recovery; Sleep more can apply reviewed time
  await panel.getByRole('button',{name:'30 min',exact:true}).click();
  await panel.getByRole('button',{name:'Preview a later start'}).click();
  const result=panel.getByRole('region',{name:'Timing comparison'});
- await result.getByText('Preview with draft times. My Plan is unchanged.').waitFor();
+ await result.getByText('Preview with draft times. My Itinerary is unchanged.').waitFor();
  const apply=result.getByRole('button',{name:'Use this plan'});
  assert.equal(await apply.isDisabled(),true);
  assert.equal(await raw(),saved);

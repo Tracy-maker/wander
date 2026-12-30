@@ -46,7 +46,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  const lifecycle=page.getByRole('region',{name:'Trip status',exact:true});
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await lifecycle.getByRole('button',{name:'Start trip',exact:true}).click();
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Plan',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  await page.getByText('Where did you go today?',{exact:true}).click();
  await page.getByRole('checkbox',{name:'Tokyo Pocket Garden',exact:true}).check();
  await page.getByRole('button',{name:'Mark day reviewed',exact:true}).click();

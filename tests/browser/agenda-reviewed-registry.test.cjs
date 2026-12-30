@@ -9,7 +9,7 @@ const city={name:'New York, United States',country:'US',lat:40.7128,lng:-74.006,
 const draft={id:'registry-nyc-qa',destination:city.name,currency:'USD',source:'manual',budget:0,name:'NYC synthetic acceptance',startDate:date,
  days:[{id:'ny-day-1',items:[]},{id:'ny-day-2',items:[]}]};
 
-test('a real reviewed NYC Parks listing retains date, map pin and official URL in My Plan', {skip:process.env.TEST_NYC_SNAPSHOT_CLOCK!=='true'},async()=>{
+test('a real reviewed NYC Parks listing retains date, map pin and official URL in My Itinerary', {skip:process.env.TEST_NYC_SNAPSHOT_CLOCK!=='true'},async()=>{
  const browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{});
  try{
   const page=await browser.newPage({viewport:{width:390,height:850},timezoneId:city.zone});

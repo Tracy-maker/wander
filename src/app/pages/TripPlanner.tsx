@@ -297,7 +297,7 @@ export default function TripPlanner(){
    {tripSyncEnabled?<Suspense fallback={<p className="ww-balance ww-small" role="status">Opening trip sync…</p>}><TripSync itineraries={itineraries} signInRequest={signInRequest}/></Suspense>:
     <div className="ww-sync-unavailable" aria-label="Cloud status">
      <dl className="ww-sync-summary"><div><dt>Account</dt><dd>Not connected in this build</dd></div><div><dt>Data location</dt><dd>This device</dd></div><div><dt>Cloud connection</dt><dd>Unavailable</dd></div></dl>
-     <p className="ww-balance ww-small">Email sign-in and cloud sync are unavailable in this build. You can still use your local trips and download an offline plan from My Plan.</p>
+     <p className="ww-balance ww-small">Email sign-in and cloud sync are unavailable in this build. You can still use your local trips and download an offline plan from My Itinerary.</p>
     </div>}
   </div>
   <p className="ww-small">Trips and spending stay on this device unless you explicitly copy or back them up.</p>

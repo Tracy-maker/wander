@@ -79,7 +79,7 @@ export function proposeRain(plan:SavedItinerary,life:Scope,c:SimulationContext,e
   ...(protectedOutdoor?['Fixed outdoor stops remain. Check the conditions with the organisers.']:[]),
   'No replacement venue was added without verified opening hours.'];
  if(!retained.length)return {status:'ready',items:retained,summary:'Leave affected outdoor time open.',details,
-  previewOnly:'No indoor or fixed stops would remain. Add a confirmed indoor option in My Plan first.'};
+  previewOnly:'No indoor or fixed stops would remain. Add a confirmed indoor option in My Itinerary first.'};
  return {status:'ready',items:retained,
   summary:`Leave time open instead of ${countLabel(optional.length,'outdoor stop','outdoor stops')}.`,details};
 }

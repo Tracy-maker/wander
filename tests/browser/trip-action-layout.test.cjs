@@ -40,10 +40,10 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
  assert.ok(await amount.evaluate(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1));
  await openPlanPage(p,'Day');
  const weather=action('button','Weather for this day'),agenda=action('link','Agenda for this day');
- assert.ok(await weather.isVisible()&&!await agenda.isVisible());await openMenu(p,'More options');assert.ok(await agenda.isVisible());await p.getByLabel('More options',{exact:true}).click();
- const day=action('combobox','Itinerary day');
- await day.selectOption({index:10});
- await openMenu(p,'More options');assert.match(await agenda.getAttribute('href'),/date=2031-02-24/);await p.getByLabel('More options',{exact:true}).click();
+ assert.ok(await weather.isVisible()&&!await agenda.isVisible());await openMenu(p,'Manage dates');assert.equal(await agenda.count(),0);await p.getByLabel('Manage dates',{exact:true}).click();
+ const day=action('button','Calendar');
+ await require('./my-plan-navigation.cjs').chooseDay(p,{index:10});
+ assert.match(await day.innerText(),/Day 11/);
  await weather.click();
  const forecast=action('dialog','Weather for this day');
  await forecast.getByText(/2031-02-24/).waitFor();
@@ -51,7 +51,7 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
  assert.ok(await day.evaluate(el=>{
   const s=getComputedStyle(el),c=document.createElement('canvas').getContext('2d');
   c.font=s.fontSize+' '+s.fontFamily;
-  return c.measureText(el.selectedOptions[0].text).width+parseFloat(s.paddingLeft)+22<=el.clientWidth;
+  return c.measureText(el.textContent.trim()).width+parseFloat(s.paddingLeft)+12<=el.clientWidth;
  }),'leave room for the full date and the dropdown arrow');
  await openPlanPage(p,'Settings');
  await alignedPair(action('link','Make a trip'),action('button','Plan with Pip'));

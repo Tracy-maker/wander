@@ -21,7 +21,7 @@ export type Selection=Pick<SimulationContext,'dayId'|'movableIds'>&StaySelection
 export function freshContext(plan:SavedItinerary,selection:Selection,storage=workspaceLocalStorage()){
  storage.assertCurrent();
  const zone=favoriteTripCity(plan)?.zone;
- if(!zone)throw Error('Confirm the destination city in My Plan so we can use the correct local date.');
+ if(!zone)throw Error('Confirm the destination city in My Itinerary so we can use the correct local date.');
  const raw=storage.getItem(lifecycleKey(plan.id));
  const life=readTripLifecycleForWrite(plan.id,storage);
  if(raw!==null){

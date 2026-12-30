@@ -74,7 +74,9 @@ function ItineraryWorkspace({id}: {id: string}){
   hasGuestStayCopy,copyGuestStays,incomingStay,clearStayHandoff,downloadStayBackup}=
   useItineraryAccommodation({id,preview,onError:setError});
  const now=useTripDateNow();
- const workspace=itineraryWorkspaceView(location.search,location.hash);
+ const requestedWorkspace=itineraryWorkspaceView(location.search,location.hash);
+ const requestedParams=new URLSearchParams(location.search);
+ const workspace=requestedWorkspace==='plan'&&!requestedParams.has('page')&&location.state?.openDiscoveryMapDate===requestedParams.get('date')&&location.state?.openDiscoveryMapDate?'routes':requestedWorkspace;
  const [whatIfOpened,setWhatIfOpened]=useState(workspace==='what-if');
  useEffect(()=>{if(workspace==='what-if')setWhatIfOpened(true);},[workspace]);
  const bookmarkParams=new URLSearchParams(location.search);
@@ -84,7 +86,9 @@ function ItineraryWorkspace({id}: {id: string}){
   location.state?.favoriteId||location.hash==='#trip-pip-actions'?'places':'day';
  const planPageTo=(page:'day'|'map'|'places'|'settings')=>{
   const params=new URLSearchParams(location.search);
-  params.set('view','plan');params.set('page',page);
+  params.set('view',page==='map'?'routes':page==='settings'?'overview':'plan');
+  if(page==='map')params.delete('page');else params.set('page',page);
+  params.delete('review');
   return {pathname:location.pathname,search:params.toString()};
  };
  const [compactDate,setCompactDate]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:520px)').matches);
@@ -101,8 +105,8 @@ function ItineraryWorkspace({id}: {id: string}){
   document.querySelector<HTMLElement>('.ww-trip-detail-page [data-workspace-heading]')?.focus();
  },[workspace]);
  const lifecycle=useTripLifecycle(id,!preview),archived=lifecycle.life?.stage==='finished';
- const planPage=requestedBookmark==='places'&&(archived||preview)?'day':requestedBookmark;
- const showDay=planPage==='day',showMap=planPage==='map';
+ const planPage=workspace==='routes'?'map':workspace==='overview'&&requestedBookmark==='settings'?'settings':workspace==='plan'&&requestedBookmark==='places'&&!archived&&!preview?'places':'day';
+ const showDay=workspace==='plan'&&planPage==='day',showMap=workspace==='routes';
  const {trip,setTrip,storageReadError}=useTrip();
  const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[{
   ...validateEditableItinerary({...demo,name:'Melbourne trip example',startDate:localDate(),accommodation:'Central Melbourne (sample)',transport:'Walking (sample)'}),id:'preview',
@@ -456,10 +460,10 @@ function ItineraryWorkspace({id}: {id: string}){
      <ul>{shownEvents.slice(0,4).map(renderSavedPlace)}</ul>
      {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
    </section>);
- const bookmarks=<nav className="ww-plan-bookmarks ww-plan-actions" aria-label="My Plan bookmarks">
+ const bookmarks=<nav className="ww-plan-bookmarks ww-plan-actions" aria-label="Itinerary actions">
    <Link to={planPageTo('day')} state={location.state} preventScrollReset>← Back to itinerary</Link>
   </nav>;
- return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell">
+ return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell"><div className="ww-trip-introbar">
   <nav className="ww-itinerary-backbar ww-trip-quick-nav" aria-label="Plan navigation">
    <Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link>
    <TripOverviewLink active={workspace}/>
@@ -478,12 +482,12 @@ function ItineraryWorkspace({id}: {id: string}){
    {preview&&<p>Sample data only. Edits are not saved. Times and costs are examples.</p>}
    {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free activities only</p>}
   </div>
-  </header>
+  </header></div>
   <ItineraryWorkspaceNav active={workspace}/>
   {!preview&&!archived&&workspace!=='memories'&&journeyDatesPassed(plan,localStorage,now)&&
    <p className="ww-trip-inline"><strong>Your travel dates have passed.</strong> Your itinerary is still here. <Link to="?view=memories" style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
-  {workspace==='overview'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
-  {workspace==='plan'&&<>
+  {workspace==='overview'&&planPage!=='settings'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
+  {(workspace==='plan'||workspace==='routes')&&<>
   {!showDay&&!showMap&&bookmarks}
   <TripDateOverlapNotice overlaps={dateOverlaps}/>
   <ItineraryDayWorkspace
@@ -512,7 +516,10 @@ function ItineraryWorkspace({id}: {id: string}){
     onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
   </section>}
 
-  <ItineraryPlanSettings visible={planPage==='settings'}
+  </>}
+  {workspace==='overview'&&planPage==='settings'&&<>
+  <nav className="ww-plan-actions" aria-label="Trip settings navigation"><TripOverviewLink active={workspace}/></nav>
+  <ItineraryPlanSettings visible
    trip={{id,plan,plans,preview,archived,travelerCount,dateOverlaps}}
    editor={{arrivalEdit,setArrivalEdit,dateError,setDateError,editStartDate,confirmArrivalEdit,update}}
    actions={{navigate,saveOffline,removePlan,budgetLink,showBudget,newPipDialog,newPipOpen,setNewPipOpen}}

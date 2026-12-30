@@ -159,7 +159,7 @@ export function WalkComparison({review,items,city,currency,fixed,onApply,onKeep,
    {[...review.changes].sort((a,b)=>a.to-b.to).map(move=><li key={move.to}><strong>{move.to}. {move.title}</strong> <span>{move.before} → {move.after}</span></li>)}
   </ol>
  <div className="ww-what-if-actions">
-  {review.accommodationIncomplete?<p>Activity-only or partial walking preview. A complete hotel route could not be checked; My Plan is unchanged.</p>:draftPreview?<p>Preview with draft times. My Plan is unchanged.</p>:<ActionButton variant="primary" onClick={onApply}>Use this plan</ActionButton>}
+  {review.accommodationIncomplete?<p>Activity-only or partial walking preview. A complete hotel route could not be checked; My Itinerary is unchanged.</p>:draftPreview?<p>Preview with draft times. My Itinerary is unchanged.</p>:<ActionButton variant="primary" onClick={onApply}>Use this plan</ActionButton>}
   <ActionButton onClick={onKeep}>Keep original</ActionButton>
  </div>
   {review.original.paths?.length&&review.proposed.paths?.length?<details className="ww-walk-detail" onToggle={event=>setShowMap(event.currentTarget.open)}>

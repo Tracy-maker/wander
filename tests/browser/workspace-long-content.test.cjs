@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
 
-test('full My Plan and expanded Memories keep long titles within their content at 100% and 200%',async t=>{
+test('full My Itinerary and expanded Memories keep long titles within their content at 100% and 200%',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const day='2027-01-12',title='Bröadway'+'Museum'.repeat(10);
  for(const width of [320,390,768,1024,1440,1920]){
@@ -24,8 +24,8 @@ test('full My Plan and expanded Memories keep long titles within their content a
   await secondary.getByText(title,{exact:false}).first().waitFor();
   for(const scale of [100,200]){
    await page.evaluate(v=>document.documentElement.style.fontSize=v+'%',scale);
-   assert.ok(await secondary.evaluate(el=>el.scrollWidth<=el.clientWidth+1),width+' My Plan secondary details '+scale+'%');
-   assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1),width+' whole My Plan '+scale+'%');
+   assert.ok(await secondary.evaluate(el=>el.scrollWidth<=el.clientWidth+1),width+' My Itinerary secondary details '+scale+'%');
+   assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1),width+' whole My Itinerary '+scale+'%');
   }
   await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories'}).click();
   const summary=page.getByText('Compare the saved plan with recorded visits',{exact:true});

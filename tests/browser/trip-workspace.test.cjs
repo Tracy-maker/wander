@@ -27,7 +27,7 @@ for(const width of [320,390,768,1280]){
   const baseline=await read();
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
   await nav.waitFor();
-  assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.textContent?.trim())),['My Plan','What If','My Spending','My Memories']);
+  assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.textContent?.trim())),['My Itinerary','My Routes','What If','My Spending','My Memories']);
   await page.getByRole('link',{name:'Overview',exact:true}).click();
   await page.waitForURL(/view=overview/);
   await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
@@ -49,11 +49,11 @@ for(const width of [320,390,768,1280]){
   assert.equal(await spending.getByRole('link',{name:'Estimate a currency conversion'}).getAttribute('href'),'/currency');
   await spending.getByText('Spending by category').click();
   await spending.locator('dt').getByText('Food',{exact:true}).waitFor();
-  await nav.getByRole('link',{name:'My Plan'}).click();
-  assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).inputValue(),'d1');
+  await nav.getByRole('link',{name:'My Itinerary'}).click();
+  assert.equal(await page.locator('select[aria-label=\"Itinerary day\"]').inputValue(),'d1');
   await page.getByRole('button',{name:'Calendar',exact:true}).waitFor();
   await page.getByRole('button',{name:'Add stop',exact:true}).waitFor();
-  await page.getByRole('combobox',{name:'Itinerary day'}).selectOption('d2');
+  await require('./my-plan-navigation.cjs').chooseDay(page,'d2');
   await addStop(page);
   const form=page.getByRole('form',{name:'Add a stop',exact:true});
   await form.getByRole('textbox',{name:'Stop name'}).fill('Unsaved stop on day two');
@@ -63,8 +63,8 @@ for(const width of [320,390,768,1280]){
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
   await nav.getByRole('link',{name:'What If',exact:true}).click();
   assert.equal(await form.isVisible(),false,'only the selected workspace panel is shown');
-  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
-  assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).inputValue(),'d2');
+  await nav.getByRole('link',{name:'My Itinerary',exact:true}).click();
+  assert.equal(await page.locator('select[aria-label=\"Itinerary day\"]').inputValue(),'d2');
   assert.equal(await form.isVisible(),false);
   assert.equal(await page.getByRole('heading',{name:'Unsaved stop on day two',exact:true}).count(),0);
   await nav.getByRole('link',{name:'My Memories'}).click();
@@ -108,7 +108,7 @@ test('workspace link labels reflow inside their controls with enlarged text on a
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  await page.goto(base+'/trip/pip/preview');
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
- const labels=['My Plan','What If','My Spending','My Memories'];
+ const labels=['My Itinerary','My Routes','What If','My Spending','My Memories'];
  for(const scale of [100,200]){
   await page.evaluate(scale=>{document.documentElement.style.fontSize=scale+'%';},scale);
   for(const label of labels){
@@ -126,8 +126,8 @@ test('workspace link labels reflow inside their controls with enlarged text on a
  await page.keyboard.press('Enter');
  await page.waitForFunction(()=>document.activeElement?.textContent==='My Spending');
  await page.goBack();
- await nav.getByRole('link',{name:'My Plan',exact:true}).waitFor();
- assert.equal(await nav.getByRole('link',{name:'My Plan',exact:true}).getAttribute('aria-current'),'page');
+ await nav.getByRole('link',{name:'My Itinerary',exact:true}).waitFor();
+ assert.equal(await nav.getByRole('link',{name:'My Itinerary',exact:true}).getAttribute('aria-current'),'page');
  await page.getByRole('navigation',{name:'Plan navigation'}).getByRole('link',{name:'All trips',exact:true}).click();
  await page.getByRole('heading',{name:'My Trip',exact:true}).waitFor();
 });
@@ -172,37 +172,35 @@ test('What If makes unverified scenarios unavailable and leaves unsupported days
  assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));
 });
 
-for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls aligned and stays within the screen with enlarged text at '+width,async t=>{
+for(const width of [320,390,768,1024,1440,1920])test('My Itinerary keeps controls aligned and stays within the screen with enlarged text at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin&&!new URL(r.request().url()).pathname.startsWith('/api/')?r.continue():r.abort());
  await page.goto(base+'/trip/pip/preview');
  const toolbar=page.locator('.ww-studio-bar');
- const date=toolbar.getByRole('combobox',{name:'Itinerary day'});
  const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true});
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
- await date.waitFor();
+ await calendar.waitFor();
  const height=async el=>(await el.boundingBox()).height;
+ const previous=toolbar.getByRole('button',{name:'Previous day',exact:true}),next=toolbar.getByRole('button',{name:'Next day',exact:true});
+ const row=await Promise.all([previous,calendar,next].map(el=>el.boundingBox()));
+ assert.ok(row.every(box=>Math.abs(box.y-row[0].y)<=1 && Math.abs(box.height-row[0].height)<=1),'date controls share baseline');
  if(width>=1024) {
-  const row=await Promise.all([date,calendar].map(el=>el.boundingBox()));
-  assert.ok(row.every(box=>Math.abs(box.y-row[0].y)<=1 && Math.abs(box.height-row[0].height)<=1),'date controls share baseline');
   const schedule=page.getByRole('region',{name:'Schedule',exact:true});
-  const dayWidth=(await page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true}).boundingBox()).width;
-  await openPlanPage(page,'Map');
   const map=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});
-  await map.waitFor();
-  assert.equal(await schedule.isVisible(),true);
-  assert.ok((await map.boundingBox()).width>=dayWidth,'focused map can expand once the adjacent itinerary is hidden');
-  assert.ok(dayWidth>=Math.min(width,1440)*.55,'day workbench retains at least 55% for the map');
+  assert.equal(await map.isVisible(),false);
+  await openPlanPage(page,'Map');await map.waitFor();
+  assert.equal(await schedule.isVisible(),false);
+  assert.ok((await map.boundingBox()).width>=Math.min(width,1440)*.70);
   await openPlanPage(page,'Day');
  }
- assert.ok(await height(date)>=44);
+ assert.ok(await height(calendar)>=44);
  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
  const noOverflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
  assert.ok(await noOverflow(),'closed controls and map reflow');
  await calendar.click();
  await page.getByRole('region',{name:'Trip calendar',exact:true}).waitFor();
- assert.ok(await noOverflow(),'open calendar does not widen My Plan');
+ assert.ok(await noOverflow(),'open calendar does not widen My Itinerary');
  if(width<=390){
   assert.ok(await height(add)<110,'the Add stop button must not stretch to the height of an open calendar');
   assert.ok(await height(calendar)<110,'a readable Calendar label must not be stacked letter by letter');
@@ -222,14 +220,14 @@ for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('sa
  await page.goto(base+'/trip/pip/toolbar-fixture');
  const toolbar=page.locator('.ww-studio-bar');
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
- const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true}).locator('..');
+ const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true});
  const stay=toolbar.getByRole('button',{name:hasStay?'Stay & transport':'Add stay & transport',exact:true});
  await add.waitFor();await openMenu(page,'Add stop');await stay.waitFor();
  await page.getByRole('heading',{name:'7th arrondissement',exact:true}).waitFor();assert.ok(await page.getByText(/Place name needs review/).isVisible());assert.match(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),/\[\[Paris\/7th arrondissement#Q243/);
  if(hasStay)await page.locator('.ww-stay-card').getByText('Hotel de Paris',{exact:true}).waitFor();
  const [a,c,l]=await Promise.all([add,calendar,stay].map(el=>el.boundingBox()));
  assert.ok(a&&c&&l,'both date and trip action groups are present');
- const date=await toolbar.getByRole('combobox',{name:'Itinerary day'}).boundingBox();
+ const date=await toolbar.getByRole('button',{name:'Previous day'}).boundingBox();
  assert.ok(date);
  assert.ok(Math.abs(date.y-c.y)<=1&&Math.abs(date.height-c.height)<=1,'date and calendar aligned together');
  assert.ok(l.y>=a.y+a.height,'stay action is nested below the primary entry on every device');
@@ -333,7 +331,7 @@ test('verified destination notes appear only in Overview and never borrow anothe
   await brief.getByText('Local food',{exact:true}).waitFor();
   assert.equal(await brief.getByRole('link',{name:'Visitor guide'}).count(),3);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Plan',exact:true}).click();
+  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
   await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
   assert.equal(await brief.count(),0);
   await page.goto(base+'/trip/pip/osaka-brief?view=overview');
@@ -351,7 +349,7 @@ for(const width of [320,390,834,1280])test('Overview actions look and behave lik
  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
  await page.addInitScript(()=>{localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'overview-perth',name:'Perth',destination:'Perth, Australia',currency:'AUD',budget:200,startDate:'2026-12-15',source:'manual',days:[{id:'d1',day:1,items:[]}]}]));});
  await page.goto(base+'/trip/pip/overview-perth?view=overview');const region=page.getByRole('region',{name:'Overview',exact:true});await region.waitFor();
- const group=region.locator('.ww-overview-actions');const pip=group.getByRole('link',{name:'Plan with Pip',exact:true}),plan=group.getByRole('link',{name:'Open My Plan',exact:true}),memories=group.getByRole('link',{name:'Open My Memories',exact:true}),explore=group.getByRole('link',{name:'Explore Perth',exact:true});
+ const group=region.locator('.ww-overview-actions');const pip=group.getByRole('link',{name:'Plan with Pip',exact:true}),plan=group.getByRole('link',{name:'Open My Itinerary',exact:true}),memories=group.getByRole('link',{name:'Open My Memories',exact:true}),explore=group.getByRole('link',{name:'Explore Perth',exact:true});
  await explore.waitFor();assert.match(await pip.getAttribute('href'),/view=plan.*page=places.*#trip-pip-actions/);assert.match(await plan.getAttribute('href'),/view=plan/);assert.match(await memories.getAttribute('href'),/view=memories/);assert.match(await explore.getAttribute('href'),/attractions/);
  const bounds=await group.locator('a').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {x:r.x,y:r.y,w:r.width,h:r.height,bg:s.backgroundColor,border:s.borderTopWidth};}));assert.equal(bounds.length,4);assert.ok(bounds.every(b=>b.h>=44&&b.border==='1px'));assert.notEqual(bounds[0].bg,bounds[1].bg);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  if(width<560)assert.ok(bounds.slice(1).every((b,i)=>bounds[i].y+bounds[i].h<=b.y));else for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){const a=bounds[i],b=bounds[j];assert.ok(a.x+a.w<=b.x+1||b.x+b.w<=a.x+1||a.y+a.h<=b.y+1||b.y+b.h<=a.y+1,'actions may wrap in the right-hand overview column but cannot cover one another');}

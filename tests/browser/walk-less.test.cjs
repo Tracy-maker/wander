@@ -79,7 +79,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  }
  if(width===1440){
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
-  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+  await nav.getByRole('link',{name:'My Itinerary',exact:true}).click();
   await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
@@ -175,12 +175,12 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  const dayPicker=panel.getByLabel('Day to compare');
  await dayPicker.selectOption('1');
  assert.equal(await panel.getByRole('button',{name:'Undo last change'}).count(),0,'day two must not offer undo for day one');
- assert.equal(await panel.getByText('My Plan is updated.',{exact:false}).count(),0,'save status belongs to the changed day');
+ assert.equal(await panel.getByText('My Itinerary is updated.',{exact:false}).count(),0,'save status belongs to the changed day');
  assert.deepEqual(await read(),changed);
  await dayPicker.selectOption('0');
  await panel.getByRole('button',{name:'Undo last change'}).waitFor();
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
- await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+ await nav.getByRole('link',{name:'My Itinerary',exact:true}).click();
  await openPlanPage(page,'Day');
  await page.getByRole('region',{name:'Schedule',exact:true}).waitFor();
  assert.match(await page.getByRole('region',{name:'Schedule',exact:true}).innerText(),/Flexible B[\s\S]*Flexible D[\s\S]*Flexible C/);

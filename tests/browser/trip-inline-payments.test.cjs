@@ -40,7 +40,7 @@ for(const width of [320,390,768,1280]){
   await add.getByLabel('Category',{exact:true}).selectOption('Tickets');
   await add.getByLabel('Expense date').fill('2026-12-11');
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
-  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
+  await nav.getByRole('link',{name:'My Itinerary',exact:true}).click();
   assert.equal(await add.count(),0);
   await nav.getByRole('link',{name:'My Spending',exact:true}).click();
   assert.deepEqual(await Promise.all(['Expense name','Currency','Amount','Category','Expense date'].map(name=>add.getByLabel(name,{exact:true}).inputValue())),['First receipt','JPY','1200','Tickets','2026-12-11']);

@@ -186,6 +186,11 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   setPick(next);
   void checkDay(next);
  },[stopsKey,visible]);
+ const ResultTray=surface==='map'?'details':'div';
+ const resultTray=useRef<HTMLDetailsElement|null>(null);
+ useEffect(()=>{
+  if(surface==='map'&&(dayBusy||loading||orderBusy||dayEstimate||checked)&&resultTray.current)resultTray.current.open=true;
+ },[surface,dayBusy,loading,orderBusy,dayEstimate,checked]);
  if(!pair)return null;
  const source=sourceHost(match(pair.from,pair.to)?.attributionUrl);
  const confirm=mode==='transit'?officialTransport(transportLocation):null;
@@ -530,6 +535,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
     {hasPinGaps&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.{canCheckKnownConnections?' You can still check the connections with two confirmed locations.':''}</p>}
    </form>
+   <ResultTray hidden={surface==='map'&&!expanded&&!checked&&!dayEstimate&&!dayBusy&&!loading&&!proposed&&!orderBusy} className={surface==='map'?'ww-route-results-tray ww-panel':undefined} ref={(node:HTMLElement|null)=>{resultTray.current=node instanceof HTMLDetailsElement?node:null;}}>
+    {surface==='map'&&<summary>Route results {dayEstimate?dayEstimate.checked+' / '+dayEstimate.expected+' verified':''}</summary>}
+    <div className={surface==='map'?'ww-route-results-content':undefined}>
    {dayBusy&&<p role="status">{hasPinGaps?'Checking connections with confirmed locations…':'Checking the whole day in your stop order…'}</p>}
    {dayNote&&<p role="status">{dayNote}</p>}
    {expanded&&!coverage&&!loadingCoverage&&(hiddenStops||exceedsDayLimit)&&coverageFailure&&<p role="status">{failureText[coverageFailure]}</p>}
@@ -601,6 +609,8 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     {checked&&!estimate&&!dayEstimate&&<><p className="ww-route-no-result ww-reading-note" role="status">{fallbackReason(failure)} {fallbackLink} {officialLink}</p>{transitFallbackNote}</>}
     {checked&&!dayEstimate&&<ActionButton onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</ActionButton>}
    </div>
+    </div>
+   </ResultTray>
   </>}
   <dialog ref={dialog} className="ww-route-dialog" aria-labelledby="ww-route-dialog-heading" onClose={()=>{setWarning(null);(details.current??trigger.current)?.focus();}}>
    <span className="ww-route-dialog-tag">Travel estimate</span>
