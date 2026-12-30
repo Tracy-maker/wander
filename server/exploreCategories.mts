@@ -18,10 +18,6 @@ type PhotonFeature = {
 };
 const osmTypes: Partial<Record<string,string>>={N:'node',W:'way',R:'relation'};
 
-const RAIL=[['railway','station|halt']];
-const BUS=[['amenity','bus_station'],['highway','bus_stop']];
-const TRAM=[['railway','tram_stop']];
-const FERRY=[['amenity','ferry_terminal']];
 const TAGS={
  nature:[['leisure','park|garden|nature_reserve'],['boundary','national_park']],
  culture:[['tourism','museum|gallery']],
@@ -29,7 +25,6 @@ const TAGS={
  beaches:[['natural','beach']],family:[['tourism','zoo|aquarium|theme_park']],
  groceries:[['shop','supermarket|convenience']],malls:[['shop','mall']],lodging:[['tourism','hotel|motel|hostel|guest_house|apartment|chalet|camp_site|caravan_site|holiday_village']],
  markets:[['amenity','marketplace']],medical:[['amenity','hospital|clinic'],['healthcare','hospital|clinic']],police:[['amenity','police']],water:[['amenity','drinking_water']],
- transit:[...RAIL,...BUS,...TRAM,...FERRY,['public_transport','station']],rail:RAIL,bus:BUS,tram:TRAM,ferry:FERRY,
  carHire:[['amenity','car_rental']],charging:[['amenity','charging_station']],
  toilets:[['amenity','toilets']],
  pharmacies:[['amenity','pharmacy']],fuel:[['amenity','fuel']],parking:[['amenity','parking']],

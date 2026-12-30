@@ -122,32 +122,11 @@ test('429, large payload, and thrown errors expose no secret and cannot refund u
  }
 });
 
-test('official transit profile requires boarding evidence; returns a provider path without invented schedules',async()=>{
- const value=shape(),props=value.features[0].properties;
- props.mode='transit';props.distance=760;props.time=300;
- props.legs=[{distance:760,time:300,steps:[{from_index:0,to_index:2,instruction:{type:'Transit',text:'Take the train'}}]}];
- value.features[0].geometry.coordinates=[paths[0]];
+test('retired transit cannot call Geoapify even with a valid key',async()=>{
  const input={...sample,waypoints:undefined,destination:sample.waypoints[0],mode:'transit'};
- const fetcher=async url=>{
-  assert.equal(url.searchParams.get('mode'),'transit');
-  assert.equal(url.searchParams.get('details'),'instruction_details');
-  assert.equal(url.searchParams.has('departure_time'),false);
-  return Response.json(value);
- };
- const {result,actualCredits}=await queryGeoapify(input,{apiKey:key,fetcher});
- assert.equal(result.status,'ok');assert.equal(actualCredits,1);
- assert.equal(result.scheduleBased,false);
- const route=result.routes[0];
- assert.equal(route.arriveAt,undefined);assert.equal(route.leaveAt,undefined);
- assert.equal(route.legs[0].start,undefined);
- assert.equal(route.transferCount,undefined);
- assert.equal(route.legs[0].geometrySource,'transit_provider');
- assert.deepEqual(route.legs[0].transitInstructions,['Take the train']);
- props.legs[0].steps[0].instruction.type='Straight';
- const rejected=await queryGeoapify(input,{apiKey:key,fetcher});
- assert.equal(rejected.result.status,'no_verified_route');assert.equal(rejected.actualCredits,1);
+ const {result}=await queryGeoapify(input,{apiKey:key,fetcher:()=>assert.fail('No transit provider request')});
+ assert.deepEqual(result.routes,[]);
 });
-
 
 test('native Singapore seven-stop driving returns independently snapped real segments and full reconciled credits',async()=>{
  const sg=Array.from({length:7},(_,i)=>[1.29+i*.002,103.85+i*.002]);

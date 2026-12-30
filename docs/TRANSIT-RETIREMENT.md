@@ -1,0 +1,7 @@
+# Public transport feature retirement — 30 December 2026
+
+The owner explicitly chose Walk and Drive only across every device. The public transport route picker, station/stop discovery categories, official timetable fallback, and What If transit route check are no longer offered. Stale client route mode requests are rejected before regional routing, Geoapify or shared Redis quota admission; the coverage manifest strips transit-only regions and transit modes from mixed regions. Road engine and quota authorization are unchanged (including the 95% ceiling). No data migration: historic travel notes, train bookings, itinerary stops, payment and expense records are still readable and editable.
+
+Scheduled GTFS lifecycle planning is disabled and global route samples now select Walk/Drive only. Old lab artifacts and audit evidence remain historical; do not rebuild or deploy transit graphs, activate transit credentials, or run transit probes. Shared regional engines may also serve road routes, so do not delete their configurations, provider credentials or deployments. Revisit only on explicit new product approval.
+
+Verification: test route rejection and no provider calls, stale flags and discovery requests, two aligned road modes on phone/tablet/desktop, verified road routes and fallback, preserved itinerary data, security and release gates. The production site is not updated until the exact release is verified.

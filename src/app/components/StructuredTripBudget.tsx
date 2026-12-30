@@ -11,7 +11,7 @@ import BudgetDaySummary from './BudgetDaySummary';
 import BudgetScopeEditor from './BudgetScopeEditor';
 
 const modeAdvice:Record<BudgetMode,string>={
- 'money-saver':'Consider confirmed free sights, economical meals and available public transport. Keep essential stays, meals, rest and a reserve.',
+ 'money-saver':'Consider confirmed free sights, economical meals and confirmed travel costs. Keep essential stays, meals, rest and a reserve.',
  balanced:'Balance experiences, convenient journeys, meals and a reserve.',
  comfort:'Allow more for convenient transportation and accommodation; avoid unnecessary walking.',
  custom:'Set your own category percentages, including any reserve you need.',

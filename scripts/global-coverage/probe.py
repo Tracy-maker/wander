@@ -242,7 +242,7 @@ def execute(manifest, live=False, budget=CAP, fetcher=fetch_json, clock=time.tim
         rows = [group[n] for n in range(max(map(len, ordered))) for group in ordered if n < len(group)]
         for row in rows:
             with_check(row, ("Currency",), RATES, lambda d: [check_rate(d, row, now)])
-        route_rows = [row for row in rows if row["id"] in pairs]
+        route_rows = [row for row in rows if row["id"] in pairs and row["route_mode"] in ("walk", "car")]
         if route_rows:
             row = route_rows[cycle % len(route_rows)]
             pair = pairs[row["id"]]

@@ -61,7 +61,7 @@ export function geoapifyConfig(env,fetcher=fetch,{pilot=false}={}){
  const quota=createGeoapifyQuota({env,fetchImpl:fetcher});
  if(!quota)return null;
  return {apiKey,quota,pilot,pilotStep,account:env.GEOAPIFY_QUOTA_ACCOUNT,
-  transit:!pilot&&env.VERCEL_ENV==='preview'&&env.GEOAPIFY_PREVIEW_TRANSIT_ENABLED==='true'};
+  transit:false};
 }
 
 const digest=(...parts)=>createHash('sha256').update(JSON.stringify(parts)).digest('hex');
@@ -72,7 +72,7 @@ const memoFor=(config,body,fingerprint)=>digest(config.account,config.apiKey,con
 // charging a caller for *new* route work. No Redis/provider request occurs
 // during lookup; a failed, expired or unmatched request cannot bypass admission.
 export function reusableGeoapifyRoute(config,body){
- if(!config||config.pilot||!(['walk','car'].includes(body.mode)||body.mode==='transit'&&config.transit))return null;
+ if(!config||config.pilot||!['walk','car'].includes(body.mode))return null;
  const points=geoapifyWaypoints(body);
  if(!points||points.length<2||points.length>APP_MAX_STOPS)return null;
  const memo=memoFor(config,body,fingerprintFor(body,points));
@@ -84,12 +84,12 @@ export function reusableGeoapifyRoute(config,body){
 }
 
 export function geoapifyCapability(config){
- return config&&!config.pilot?{maxWaypoints:APP_MAX_STOPS,...(config.transit?{transit:true}:{})}:undefined;
+ return config&&!config.pilot?{maxWaypoints:APP_MAX_STOPS}:undefined;
 }
 
 export async function fallbackViaGeoapify(config,body,deadline,fetcher){
  const now=performance.now();
- if(!config||!(['walk','car'].includes(body.mode)||(body.mode==='transit'&&config.transit&&!config.pilot))||deadline-now<2000||
+ if(!config||!['walk','car'].includes(body.mode)||deadline-now<2000||
   (config.pilot&&(!Number.isSafeInteger(config.pilotStep)||config.pilotStep<1||config.pilotStep>10)))return null;
  const points=geoapifyWaypoints(body);
  if(!points||points.length<2||points.length>APP_MAX_STOPS)return null;

@@ -18,7 +18,7 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
      return route.fulfill({json:{places:[{id:'food-fixture',name:'Example restaurant',latitude:Number(chosen.get('lat')),longitude:Number(chosen.get('lng')),kind:'restaurant',cuisine:['Italian'],rating:4.5}]}});
     }
     if(category==='pharmacies')return route.fulfill({status:503,json:{message:'Unavailable'}});
-    const name={'':'Example park',culture:'Example gallery',groceries:'Example supermarket',malls:'Example shopping centre',lodging:'Example guesthouse',transit:'Example train station',bus:'Example bus stop',police:'Example police station',fuel:'Example fuel'}[category];
+    const name={'':'Example park',culture:'Example gallery',groceries:'Example supermarket',malls:'Example shopping centre',lodging:'Example guesthouse',carHire:'Example car hire',charging:'Example EV charging',police:'Example police station',fuel:'Example fuel'}[category];
     return route.fulfill({json:{places:name?[{id:category||'park',name,latitude:Number(chosen.get('lat')),longitude:Number(chosen.get('lng')),kind:category||'park',rating:null}]:[]}});
    }
    return u.origin===new URL(base).origin?route.continue():route.abort();
@@ -82,11 +82,9 @@ for(const width of [390,1280])test('Explore filters by category and retains a se
   await heading('Example shopping centre').waitFor();assert.equal(chosen.get('category'),'malls');
   assert.equal(await heading('Example supermarket').count(),0);
   await page.getByRole('button',{name:'Transport',exact:true}).click();
-  await heading('Example train station').waitFor();assert.equal(chosen.get('category'),'transit');
-  assert.equal(chosen.get('lat'),'35.6762');
-  await type.selectOption('bus');
-  await heading('Example bus stop').waitFor();assert.equal(chosen.get('category'),'bus');
-  assert.equal(await heading('Example train station').count(),0);
+  await type.getByRole('option',{name:'Car hire'}).waitFor({state:'attached'});
+  assert.deepEqual(await type.locator('option').allTextContents(),['Car hire','EV charging']);
+  assert.ok(!['transit','rail','bus','tram','ferry'].includes(chosen.get('category')));
   await page.getByRole('button',{name:'Stays',exact:true}).click();
   await page.getByLabel('Accommodation type').waitFor();
   assert.equal(await type.isVisible(),false);

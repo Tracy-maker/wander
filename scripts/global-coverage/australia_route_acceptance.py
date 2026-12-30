@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from probe import check_route, fetch_json, write_json
 
-MODES = ('walk','car','transit')
+MODES = ('walk','car')
 CAP = 12
 CASES = Path(__file__).with_name('australia-route-cases.json')
 

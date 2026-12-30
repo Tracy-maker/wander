@@ -6,7 +6,7 @@ const origin=new URL(base).origin;
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test server required');
 
 const topics=[
- ['Data Sources','/data-sources',['Places and maps','Walking, driving and public transport','Events and holidays','Weather, time and currency','Pip, planning and What If'],[/Geoapify/,/partially verified route is not a complete day’s total/,/rule-based estimate is not an official confirmation/,/not bank or card quotes/,/no worldwide coverage/]],
+ ['Data Sources','/data-sources',['Places and maps','Walking and driving','Events and holidays','Weather, time and currency','Pip, planning and What If'],[/Geoapify/,/partially verified route is not a complete day’s total/,/rule-based estimate is not an official confirmation/,/not bank or card quotes/,/no worldwide coverage/]],
  ['Price Transparency','/price-transparency',['What you paid','Budget and estimates','Published prices, fares and bookings','Currencies and exchange rates'],[/actual expenses you enter/,/unknown, not free or zero/,/per night or for the whole stay/,/no rate is invented/]],
  ['Terms of Use','/terms',['Using WanderWhiz','Check the details before you travel','Your account and records','Fair use and third-party information','Questions and concerns'],[/Draft for owner and legal review, not adopted terms/,/No acceptance or consent is requested/,/not a booking or a binding quote/]],
 ];

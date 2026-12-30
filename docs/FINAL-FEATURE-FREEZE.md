@@ -11,7 +11,7 @@ Starting Main: `041735bb61b531a54ed8260d3cf298c2fece7d4b`. Unified candidate PR 
 | P0 | Make a Trip | Re-run only affected manual/location and save/reload paths; inspect search identity, retry/error, duplicate action, budget and unsaved draft. |
 | P0 | Pip | Existing AI/rule fallback, actual review/save/reopen, destination/time/party/budget/currency/preferences; live free model checked separately, not inferred from fixtures. |
 | P0 | What If | Existing six scenarios: original/suggested, causes and comparables, known/unknown evidence, manual recovery, protected appointments/actual spending, explicit use/keep/settings/undo. |
-| P0 | Routing | Retain existing regional network + gated global road fallback; preserve verified partial legs, no fake totals; official local transit planner when in-app data absent. Distinguish quota/config/network/coverage. |
+| P0 | Routing | Retain existing regional network + gated global road fallback; preserve verified partial legs, no fake totals; only walking and driving; public transport and automated GTFS work retired by owner decision 30 Dec 2026. Historical transport notes and expenses remain. Distinguish quota/config/network/coverage. |
 | P0 | Spending/Accommodation | Planned vs estimated vs actual, original currency, reliable FX and no duplicate counts; date and link consistency, safe sync. |
 | P0 | Security/data | Existing auth/permissions, private data and conflict protection; isolated real hosted verification in addition to emulators. |
 | P1 | Agenda | Preserve current licensed/verified sources; current dated review is not live feed; use official calendars for missing coverage, expire snapshots, no manual maintenance promises. |

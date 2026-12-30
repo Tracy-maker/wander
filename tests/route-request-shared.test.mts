@@ -9,9 +9,9 @@ test('identical concurrent routes and repeated checks share one request; other m
  const f:typeof fetch=async()=>{calls++;return Response.json(success);};
  await Promise.all([fetchRoute(query,signal,f),fetchRoute(query,signal,f),fetchRoute(query,signal,f)]);
  assert.equal(calls,1);await fetchRoute(query,signal,f);assert.equal(calls,1);
- await fetchRoute({...query,mode:'car'},signal,f);await fetchRoute({...query,mode:'transit'},signal,f);
- await fetchRoute({...query,date:'2027-03-21'},signal,f);assert.equal(calls,4);
- await fetchRoute(query,signal,f);assert.equal(calls,4);
+ await fetchRoute({...query,mode:'car'},signal,f);assert.equal((await fetchRoute({...query,mode:'transit'},signal,f)).notice,'route_mode_retired');
+ await fetchRoute({...query,date:'2027-03-21'},signal,f);assert.equal(calls,3);
+ await fetchRoute(query,signal,f);assert.equal(calls,3);
 });
 test('HTTP 429 is not mislabelled as daily allowance or cached, and recovers on explicit next request',async()=>{
  let calls=0;

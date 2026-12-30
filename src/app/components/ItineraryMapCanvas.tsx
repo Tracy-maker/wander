@@ -1,4 +1,4 @@
-import {officialTransport,type TransportLocation} from '../../utils/officialTransport';
+import {type TransportLocation} from '../../utils/officialTransport';
 import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import L from 'leaflet';
 import {FiMaximize2,FiMinimize2} from 'react-icons/fi';
@@ -213,12 +213,11 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, view, ce
       {pinsOnly?<PlacePins stops={stops} selected={selected} onSelect={onSelect}/>:<StopMarkers stops={stops} selected={selected} onSelect={onSelect}/>}
     </MapContainer>
   );
-  const official=routeDock&&!canCheck?officialTransport(transportLocation??{name:cityName,point:[center[0],center[1]]}):null;
   const routeControls=routeBlocked?<div className="ww-route-dock-empty" role="status"><h4>Day route</h4><p>Choose which accommodation to use, or turn off the hotel endpoints, before checking this route.</p></div>:!comparisonPaths&&canCheck&&routeDate
    ? <Suspense fallback={routeDock?<p className="ww-route-dock-empty" role="status">Opening route planner…</p>:null}>
       <TripRouteCheck key={key} active={active} dock={routeDock} surface={routeSurface} stops={stops} city={cityName} transportLocation={transportLocation??{name:cityName,point:[center[0],center[1]]}} date={routeDate} totalStops={totalStops} onPaths={onPaths} onApplyOrder={onApplyOrder}/>
      </Suspense>
-   : routeDock?<div className="ww-route-dock-empty"><h4>Day route</h4><p>Confirm map locations for two consecutive stops in Day to plan a route.</p>{official&&<p><a href={official.href} target="_blank" rel="noopener noreferrer">Official transport information · {official.authority}</a> <span>Check your travel date and departure time there.</span></p>}<ExternalTripDirections stops={stops} totalStops={totalStops} mode="transit"/></div>:null;
+   : routeDock?<div className="ww-route-dock-empty"><h4>Day route</h4><p>Confirm map locations for two consecutive stops in Day to plan a route.</p><ExternalTripDirections stops={stops} totalStops={totalStops} mode="walk"/></div>:null;
   return <div className={'ww-route-map-layout'+(routeDock?' ww-route-map-docked':'')}>
     {routeDock&&<div className="ww-route-dock">{routeControls}</div>}
     <div className="ww-route-map-canvas">

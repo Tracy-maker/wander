@@ -41,18 +41,18 @@ test('existing routing never receives the deployment identity',async()=>{
  }
 });
 
-test('trusted preview allows the shared graph to cold-start for all modes, not ordinary providers',async t=>{
+test('trusted preview allows the shared graph to cold-start for both road modes, not ordinary providers',async t=>{
  const timeouts=[];
  t.mock.method(AbortSignal,'timeout',ms=>{timeouts.push(ms);return new AbortController().signal;});
  const regions=JSON.stringify([{id:'sample',bounds:[-32.43,-31.6,115.61,116.1],modes:['walk','car','transit'],urlEnv:'ROUTE_ESTIMATE_QA_URL'}]);
  const preview={...env,ROUTE_ESTIMATE_REGIONS:regions};
  const production={...preview,VERCEL_ENV:'production',ROUTE_ESTIMATE_QA_URL:'https://regular-router.vercel.app'};
  const fetch=async(_url,opts)=>Response.json(fixtureRoad(JSON.parse(opts.body)));
- for(const mode of ['walk','car','transit']){
+ for(const mode of ['walk','car']){
   assert.equal((await resolveRoute({...trip,mode},'cold-preview',preview,fetch,async()=>'test-fixture-oidc')).status,'ok');
   assert.equal((await resolveRoute({...trip,mode},'ordinary-production',production,fetch,()=>assert.fail('no production OIDC'))).status,'ok');
  }
- assert.deepEqual(timeouts,[37000,25500,37000,25500,37000,25500]);
+ assert.deepEqual(timeouts,[37000,25500,37000,25500]);
  assert.equal(routeCoverage(production).regions[0].coldStart,undefined);
 });
 
