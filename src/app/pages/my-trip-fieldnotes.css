@@ -63,10 +63,10 @@
 .ww-fieldnotes-day .ww-itinerary-list-pane{order:1;width:100%}
 .ww-itinerary-split .ww-route-map-docked .ww-myplan-map-surface{height:clamp(520px,65svh,710px)}
 
-.ww-trip-detail-page .ww-plan-actions{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:3px;border:1px solid var(--ww-line);border-radius:10px;background:#f1f5ee}
-[data-fieldnotes] .ww-plan-actions>a{display:flex;align-items:center;justify-content:center;min-height:44px;flex:1;padding:5px 12px;border-radius:7px;text-decoration:none;font-size:.875rem;white-space:normal;text-align:center}
-[data-fieldnotes] .ww-plan-actions>a[aria-current=page]{background:var(--ww-teal);color:white;border:0;font-weight:650}
-@media(max-width:700px){.ww-trip-detail-page .ww-plan-actions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}[data-fieldnotes] .ww-plan-actions>a{padding-inline:3px}}
+.ww-trip-detail-page .ww-plan-actions{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;border-bottom:1px solid var(--ww-line);min-width:0}
+[data-fieldnotes] .ww-plan-actions>a{display:flex;align-items:center;justify-content:center;min-height:44px;flex:1 1 4.5rem;min-width:0;padding:5px 12px;text-decoration:none;font-size:.875rem;white-space:normal;overflow-wrap:anywhere;text-align:center}
+[data-fieldnotes] .ww-plan-actions>a[aria-current=page]{font-weight:700}
+@media(max-width:700px){.ww-trip-detail-page .ww-plan-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4rem),1fr))}[data-fieldnotes] .ww-plan-actions>a{padding-inline:3px}}
 .ww-journey-more summary{display:flex;align-items:center;min-height:44px;cursor:pointer;text-decoration:underline}
 .ww-journey-more[open]{background:var(--folio-paper);color:var(--folio-forest);padding:.5rem}
 @media(min-width:960px){

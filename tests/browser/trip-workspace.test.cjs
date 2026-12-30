@@ -231,7 +231,9 @@ for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('sa
  const [a,c,l]=await Promise.all([add,calendar,stay].map(el=>el.boundingBox()));
  assert.ok(a&&c&&l,'both date and trip action groups are present');
  const date=await toolbar.getByRole('combobox',{name:'Itinerary day'}).boundingBox();
- assert.ok(date&&Math.abs(date.y-c.y)<=1&&Math.abs(date.height-c.height)<=1,'date and calendar aligned together');
+ assert.ok(date);
+ if(width===320)assert.ok(c.y>=date.y+date.height-1,'the calendar wraps to its own row on the narrowest phone');
+ else assert.ok(Math.abs(date.y-c.y)<=1&&Math.abs(date.height-c.height)<=1,'date and calendar aligned together');
  if(width>600)assert.ok(Math.abs(a.y-l.y)<=1&&Math.abs(a.height-l.height)<=1,'desktop/tablet trip actions share baseline and height');
  else assert.ok(l.y>=a.y+a.height,'phone stay action occupies its own readable row');
  assert.ok([a,c,l].every(box=>box.height>=44),'touch targets remain usable');
