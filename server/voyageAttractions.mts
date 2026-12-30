@@ -7,7 +7,13 @@ import {createHash} from 'node:crypto';
 // Keep the guide link and attribution; text summaries are deliberately not copied.
 type VoyagePage = {missing?: boolean; ns: number; title: string; coordinates?: {lat: number; lon: number}[]; revisions?: {slots?: {main?: {content?: string}}}[]};
 type VoyageResponse = {query?: {pages?: VoyagePage[]}};
-const strip=(s: unknown)=>String(s||'').replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,'$2').replace(/\[\[([^\]]+)\]\]/g,(_,target:string)=>target.split('#')[0].split('/').at(-1)||'').replace(/<[^>]*>/g,'').replace(/'{2,}/g,'').trim();
+// These provider fields are plain-text labels, not HTML. Reject markup outright
+// instead of trying to strip tags: nested fragments can survive a regex sanitizer.
+const strip=(s: unknown)=>{
+ const raw=String(s||'');
+ if(raw.includes('<')||raw.includes('>'))return '';
+ return raw.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,'$2').replace(/\[\[([^\]]+)\]\]/g,(_,target:string)=>target.split('#')[0].split('/').at(-1)||'').replace(/'{2,}/g,'').trim();
+};
 // Listing fields are split only at top-level pipes. Wiki links such as
 // [[Paris/7th arrondissement#Q243|Musée d’Orsay]] contain their own pipe.
 function listingFields(body:string){

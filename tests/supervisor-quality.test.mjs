@@ -37,3 +37,10 @@ test('unknown city uses broad geographic fallback after duplicate entity records
 
 test('global city guide searches district subpages when the main article is sparse',async()=>{const point={lat:38.914,lng:121.6147};const mk=(title,content)=>({ns:0,title,revisions:[{slots:{main:{content}}}]});const rows=await voyageAttractions('Example city',point,async url=>{const p=new URL(url).searchParams;if(p.get('generator')==='allpages'){assert.equal(p.get('gapprefix'),'Example city/');return Response.json({query:{pages:[mk('Example city/District','{{see|name=District Museum|lat=38.915|long=121.615}}'),mk('Other city','{{see|name=Wrong result|lat=38.915|long=121.615}}')]}});}return Response.json({query:{pages:[mk('Example city','')]}});});assert.deepEqual(rows.map(p=>p.name),['District Museum']);});
 test('destroyed buildings do not appear as current attractions',()=>{const point={lat:38.4,lng:27.1};assert.equal(normalizeWikiAttractions({query:{pages:{1:{ns:0,pageid:1,title:'Historic Church',coordinates:[{lat:38.4,lon:27.1}],categories:[{title:'Category:Destroyed churches'},{title:'Category:Tourist attractions'}]}}}},point).length,0);});
+
+test('guide labels reject nested and incomplete HTML rather than partially stripping tags',()=>{
+ const point={lat:39.9334,lng:32.8597};
+ const rows=parseVoyageListings('{{see|name=<scr<script>ipt>alert(1)|lat=39.94|long=32.86}}{{see|name=Bad <img|lat=39.94|long=32.86}}{{see|name=Safe Museum|address=Street<br>Somewhere|lat=39.94|long=32.86}}',point,'Ankara');
+ assert.deepEqual(rows.map(p=>p.name),['Safe Museum']);
+ assert.equal(rows[0].address,'');
+});
