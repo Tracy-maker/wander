@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 assert.ok(['localhost','127.0.0.1'].includes(new URL(base).hostname));
 
-for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and map while preserving an edit and the selected day, with a right-side Explore action at '+width,async t=>{
+for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and map while preserving an edit and the selected day, with Explore beside the selected day at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<600});page.setDefaultTimeout(8500);
  const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
@@ -46,10 +46,10 @@ for(const width of [320,390,1280])test('My Plan bookmarks split itinerary and ma
  await places.waitFor();
  assert.equal(await day.isVisible(),false);
  assert.match(await page.getByRole('combobox',{name:'Add places to'}).locator('option:checked').innerText(),/Day 2/);
- const action=places.getByRole('link',{name:'Explore Tokyo',exact:true});
- const header=places.locator('header');
- const [a,h]=await Promise.all([action.boundingBox(),header.boundingBox()]);
- assert.ok(a&&h&&(width===320||h.x+h.width-a.x-a.width<3));
+ const action=page.getByRole('region',{name:'Find places',exact:true}).getByRole('link',{name:'Explore Tokyo',exact:true});
+ const dayPicker=page.getByRole('combobox',{name:'Add places to'});
+ const [a,h]=await Promise.all([action.boundingBox(),dayPicker.boundingBox()]);
+ assert.ok(a&&h&&a.y>=h.y+h.height-1&&a.y<=h.y+h.height+32,'Explore is next to the selected-day control, before the saved-place list');
  await bookmark('Settings').click();
  await page.getByRole('heading',{name:'Plan settings',exact:true}).waitFor();
  assert.equal(await places.isVisible(),false);

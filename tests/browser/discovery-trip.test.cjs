@@ -294,8 +294,7 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
 });
 
 async function openTokyoStop(page){
- await page.getByRole('button',{name:'Explore Tokyo Trip Garden',exact:true}).click();
- await page.getByRole('dialog',{name:'Tokyo Trip Garden'}).getByRole('button',{name:'Add Tokyo Trip Garden to a trip'}).click();
+ await page.getByRole('region',{name:'Nearby places'}).getByRole('button',{name:'Add Tokyo Trip Garden to a trip',exact:true}).click();
  return page.getByRole('dialog',{name:'Add to a trip'});
 }
 
@@ -375,4 +374,54 @@ test('an unnamed coordinate does not prefill a destination with an invented city
  const dialog=await openTokyoStop(page);
  await dialog.getByText(/Search for a named city/).waitFor();
  assert.equal(await dialog.getByRole('link',{name:'Create a trip with this place'}).count(),0);
+});
+
+for(const mobile of [true,false])test('direct Explore add from result and map focus keeps the selected trip day on '+(mobile?'mobile':'desktop'),async t=>{
+ const {page}=await setup(t,mobile);
+ const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')));
+ const dayUrl=base+'/trip/pip/fixture-tokyo?date=2026-12-18';
+ await page.goto(dayUrl);
+ await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ const panel=page.getByRole('region',{name:'Find places',exact:true});
+ assert.equal(await panel.getByRole('combobox',{name:'Add places to'}).inputValue(),'tokyo-2');
+ if(process.env.DISCOVERY_SCREENSHOTS)await page.screenshot({path:process.env.DISCOVERY_SCREENSHOTS+'/find-places-'+(mobile?'390':'1280')+'.png'});
+ await panel.getByRole('link',{name:'Explore Tokyo',exact:true}).click();
+ await page.waitForURL(/\/attractions\?.*trip=fixture-tokyo/);
+ const back=page.getByRole('link',{name:'Back to this trip day',exact:true});
+ assert.equal(await back.getAttribute('href'),'/trip/pip/fixture-tokyo?date=2026-12-18');
+ const card=page.getByRole('region',{name:'Nearby places'}).getByRole('article').filter({has:page.getByRole('heading',{name:'Tokyo Trip Garden',exact:true})});
+ const add=card.getByRole('button',{name:'Add Tokyo Trip Garden to a trip',exact:true});
+ await add.waitFor();
+ await card.scrollIntoViewIfNeeded();
+ if(process.env.DISCOVERY_SCREENSHOTS)await page.screenshot({path:process.env.DISCOVERY_SCREENSHOTS+'/explore-results-'+(mobile?'390':'1280')+'.png'});
+ const boxes=await card.locator('.ww-card-action-row > :is(a,button)').evaluateAll(nodes=>nodes.map(node=>({w:node.clientWidth,h:node.getBoundingClientRect().height,content:node.scrollWidth})));
+ assert.equal(boxes.length,4);assert.ok(boxes.every(b=>b.h>=44&&b.content<=b.w+1),'all immediate actions must fit at the selected device width');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await card.getByRole('button',{name:'Save Tokyo Trip Garden',exact:true}).click();
+ await card.getByRole('button',{name:'Unsave Tokyo Trip Garden',exact:true}).waitFor();
+ assert.deepEqual(await stored(),plans,'favorites do not schedule a stop');
+ await add.click();
+ const dialog=page.getByRole('dialog',{name:'Add to a trip'});await dialog.waitFor();
+ assert.equal(await dialog.getByLabel('Trip and day').locator('option:checked').textContent(),'Pacific holiday · 2026-12-18');
+ await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+ assert.deepEqual(await stored(),plans,'cancel does not schedule a stop');
+ const focus=page.getByRole('region',{name:'Place in focus'}).getByRole('button',{name:'Add Tokyo Trip Garden to a trip in focus',exact:true});
+ await focus.click();await dialog.waitFor();
+ assert.equal(await dialog.getByLabel('Trip and day').locator('option:checked').textContent(),'Pacific holiday · 2026-12-18');
+ await dialog.getByRole('button',{name:'Add to day',exact:true}).click();
+ await dialog.getByRole('status').getByText('Added to Pacific holiday · 2026-12-18.').waitFor();
+ if(process.env.DISCOVERY_SCREENSHOTS)await page.screenshot({path:process.env.DISCOVERY_SCREENSHOTS+'/added-confirmation-'+(mobile?'390':'1280')+'.png'});
+ const after=await stored();
+ assert.deepEqual(after[1],plans[1]);assert.equal(after[0].days[0].items.length,0);
+ assert.equal(after[0].days[1].items[0].title,'Tokyo Trip Garden');
+ assert.deepEqual(after[0].days[1].items[0].place,{id:'attraction:tested-park',name:'Tokyo Trip Garden',latitude:35.69,longitude:139.745});
+ await dialog.getByRole('button',{name:'Keep exploring',exact:true}).click();
+ await add.click();await dialog.getByText(/Already planned in Pacific holiday · 2026-12-18/).waitFor();
+ assert.equal(await dialog.getByLabel('Trip and day').inputValue(),'');
+ assert.equal(await dialog.getByRole('button',{name:'Add to day',exact:true}).isDisabled(),true);
+ await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+ await back.click();await page.waitForURL(dayUrl);
+ await page.getByRole('region',{name:'Itinerary',exact:true}).getByRole('heading',{name:'Tokyo Trip Garden',exact:true}).waitFor();
+ await page.reload();await page.getByRole('region',{name:'Itinerary',exact:true}).getByRole('heading',{name:'Tokyo Trip Garden',exact:true}).waitFor();
+ assert.deepEqual(await stored(),after,'selected day and exact place survive refresh');
 });

@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import {FiCalendar,FiFileText} from 'react-icons/fi';
 import {StayTransportForm} from './ItineraryControls';
 
-export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all',staySummary,stayEditor,openStayEditor,onStayClose}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics';staySummary?:ReactNode;stayEditor?:ReactNode;openStayEditor?:boolean;onStayClose?:()=>void}){
+export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all',stayEditor,openStayEditor,onStayClose}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics';stayEditor?:ReactNode;openStayEditor?:boolean;onStayClose?:()=>void}){
  const logisticsDialog=useRef<HTMLDialogElement>(null);
  const calendarDisclosure=useRef<HTMLDetailsElement>(null);
  const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
@@ -30,7 +30,6 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
    })}</div>
    </section></details>}
   {surface!=='calendar'&&(hasLogistics||onSaveLogistics||stayEditor)&&<div className="ww-trip-notes-indicator">
-   {staySummary&&<div className="ww-stay-card">{staySummary}</div>}
    <button type="button" className="ww-secondary" onClick={()=>{setEditingLogistics(!hasLogistics&&Boolean(onSaveLogistics));setLogisticsOpen(true);logisticsDialog.current?.showModal();}} aria-haspopup="dialog">
     {hasLogistics?<><FiFileText aria-hidden="true"/> Stay &amp; transport</>:'Add stay & transport'}
    </button>

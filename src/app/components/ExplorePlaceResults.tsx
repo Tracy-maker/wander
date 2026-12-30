@@ -49,14 +49,14 @@ type PlacePresentation={
  failedPhotos:FailedPhotos;reportPhotoError:(id:string,url:string)=>void;
 };
 type ResultsProps=PlacePresentation&{
- visible:RankedPlace[];type:'attractions'|'restaurants';busy:boolean;error:string;hasSearched:boolean;limitedResults:boolean;
+ tripLocation:DiscoveryTripLocation|null;visible:RankedPlace[];type:'attractions'|'restaurants';busy:boolean;error:string;hasSearched:boolean;limitedResults:boolean;
  accommodationFiltered:boolean;externalFood?:{label:string;href:string};onRetry:()=>void;listRevision:number;
  selected:string|null;onSelect:(place:RankedPlace)=>void;registerCard:(id:string,element:HTMLElement|null)=>void;onOpen:(place:RankedPlace)=>void;
 };
 
 export function ExplorePlaceResults({
  explore,category,essentials,staleResults,activeLocationLabel,cityAnchor,failedPhotos,reportPhotoError,
- visible,type,busy,error,hasSearched,limitedResults,accommodationFiltered,externalFood,onRetry,listRevision,selected,onSelect,registerCard,onOpen,
+ tripLocation,visible,type,busy,error,hasSearched,limitedResults,accommodationFiltered,externalFood,onRetry,listRevision,selected,onSelect,registerCard,onOpen,
 }:ResultsProps){
  const attractions=type==='attractions',historical=visible.some(place=>place.historical);
  return <section id="explore-results" tabIndex={-1} aria-label="Nearby places" className={(explore?"":"bg-white ")+"ww-place-list p-4"}><div className="ww-nearby-heading">{explore&&<span className="ww-kicker">Discover nearby</span>}
@@ -82,22 +82,22 @@ export function ExplorePlaceResults({
  {!attractions&&<FoodDietFacts place={p}/>}
  {Array.isArray(p.cuisine)&&p.cuisine.length>0&&<p className="text-sm">{p.cuisine.map(c=>typeof c==='string'?c:c.name).filter(Boolean).join(', ')}</p>}
  {!explore&&!attractions&&typeof p.description==='string'&&p.description.trim()&&<p className="ww-food-description">{p.description.slice(0,240)}{p.description.length>240?'…':''}</p>}
- {!explore&&attractions&&(safeLink(p.web_url)!||(safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon'))||safeLink(p.guideUrl)!)&&<div className="ww-place-route-links">{safeLink(p.web_url)!&&<a href={safeLink(p.web_url)!} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon')&&<a href={safeLink(p.officialWebsite||p.website)!} target="_blank" rel="noreferrer">Website</a>}{attractions&&safeLink(p.guideUrl)!&&<a href={safeLink(p.guideUrl)!} target="_blank" rel="noreferrer">Visitor guide</a>}</div>}{category==='lodging'&&<StayFacts place={p} stale={staleResults}/>}<div className="ww-food-actions ww-card-action-row"><button type="button" className="ww-place-details-link" aria-label={"Explore "+p.name} onClick={()=>onOpen(p)}><FiInfo aria-hidden="true"/><span>Details</span></button>
+ {!explore&&attractions&&(safeLink(p.web_url)!||(safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon'))||safeLink(p.guideUrl)!)&&<div className="ww-place-route-links">{safeLink(p.web_url)!&&<a href={safeLink(p.web_url)!} target="_blank" rel="noreferrer">Tripadvisor</a>}{safeLink(p.officialWebsite||p.website)!&&!p.source?.includes('Photon')&&<a href={safeLink(p.officialWebsite||p.website)!} target="_blank" rel="noreferrer">Website</a>}{attractions&&safeLink(p.guideUrl)!&&<a href={safeLink(p.guideUrl)!} target="_blank" rel="noreferrer">Visitor guide</a>}</div>}{category==='lodging'&&<StayFacts place={p} stale={staleResults}/>}<div className="ww-food-actions ww-card-action-row">{explore&&tripLocation&&category!=='lodging'&&<AddDiscoveryTripStop item={placeItem(p,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))} location={tripLocation}/>}<button type="button" className="ww-place-details-link" aria-label={"Explore "+p.name} onClick={()=>onOpen(p)}><FiInfo aria-hidden="true"/><span>Details</span></button>
  <FoodDirections place={p}/>{category==='lodging'?<SaveAccommodationFavorite item={accommodationFavorite(p,favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))}/>:<SavePlace item={placeItem(p,attractions?'attraction':'food',favoriteCityFromSearch(activeLocationLabel,cityAnchor,p))}/>}</div></article>)}
     </ExploreResultCards>
     </section>;
 }
 
 type FocusProps=Pick<PlacePresentation,'category'|'activeLocationLabel'|'cityAnchor'>&{
- place:RankedPlace;position:number;total:number;attractions:boolean;onOpen:(place:RankedPlace)=>void;
+ tripLocation:DiscoveryTripLocation|null;place:RankedPlace;position:number;total:number;attractions:boolean;onOpen:(place:RankedPlace)=>void;
 };
-export function ExploreFocus({place,position,total,category,attractions,activeLocationLabel,cityAnchor,onOpen}:FocusProps){
+export function ExploreFocus({place,position,total,category,attractions,activeLocationLabel,cityAnchor,onOpen,tripLocation}:FocusProps){
  const city=favoriteCityFromSearch(activeLocationLabel,cityAnchor,place);
  return <section aria-label="Place in focus" tabIndex={-1} className="ww-atlas-focus">
   <span className="ww-kicker">{String(position).padStart(2,'0')} / {String(total).padStart(2,'0')}{place.kind?' · '+(category==='lodging'?accommodationTypeLabel(place.kind):place.kind.replaceAll('_',' ')):''}</span>
   <p className="ww-atlas-focus-name" aria-live="polite">{place.name}</p>
   <p className="ww-small">{Number.isFinite(place.distance)?place.distance.toFixed(1)+' km away · straight-line distance':place.address||'Use directions to check the location'}</p>
-  <div className="ww-detail-actions"><button className="ww-map-btn" type="button" aria-label={'Details for '+place.name+' in focus'} onClick={()=>onOpen(place)}><FiInfo aria-hidden="true"/> Details</button><FoodDirections place={place} labelSuffix=" in focus"/>
+  <div className="ww-detail-actions">{tripLocation&&category!=='lodging'&&<AddDiscoveryTripStop item={placeItem(place,attractions?'attraction':'food',city)} location={tripLocation} labelSuffix=" in focus"/>}<button className="ww-map-btn" type="button" aria-label={'Details for '+place.name+' in focus'} onClick={()=>onOpen(place)}><FiInfo aria-hidden="true"/> Details</button><FoodDirections place={place} labelSuffix=" in focus"/>
    {category==='lodging'?<SaveAccommodationFavorite item={accommodationFavorite(place,city)} labelSuffix=" in focus"/>:<SavePlace item={placeItem(place,attractions?'attraction':'food',city)} labelSuffix=" in focus"/>}
   </div>
  </section>;

@@ -84,7 +84,7 @@ export default function PipDayReplan({plan,day,life,city,places,onApply}:{
  const stale=review&&(review.snapshot!==snapshot||review.added.some(old=>!favorites.some(place=>
   old.id===place.id&&old.name===place.name&&old.latitude===place.latitude&&old.longitude===place.longitude)));
  return <details className="ww-trip-inline ww-trip-day-favorites ww-pip-day-replan">
-  <summary>Replan this day with Pip</summary>
+  <summary><span>Replan this day with Pip</span><small>Choose places, then review a new draft.</small></summary>
   <p className="ww-small">Choose what to keep and any saved places you’d like to add. Timed, visited and dated stops stay in place.</p>
   {plan.budgetIntent==='free'&&<p className="ww-small">Sightseeing favorites must have listed free admission. Meals may still cost extra.</p>}
   <p className="ww-small"><Link to="/trip#trip-favorites">Manage Favorites</Link> before requesting a new draft. Your current day stays as it is.</p>

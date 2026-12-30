@@ -171,8 +171,8 @@ export function StopForm({draft,stop,places,currency,destination,city,showLookup
    {choices.map(place=><option key={place.id} value={place.id}>{place.name}{place.address?' · '+place.address:''}</option>)}
   </select></label>}
   {showLookup&&<div className="ww-trip-lookup">
-   {city?<><p className="ww-small">{places.length?'Saved places near ':'No saved places near '}{city.name}{places.length?'.':'. You can search below or save a place in Explore.'}</p>
-    {!locationOnly&&!swapPlace&&<p className="ww-small"><Link className="ww-trip-explore-link" to={exploreLink??publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Save a place there, then return here. Save this stop first to keep any edits.</p>}</>:
+   {city?<><p className="ww-small">{places.length?'Saved places near ':'No saved places near '}{city.name}{places.length?'.':'. Search below or add a place directly from Explore.'}</p>
+    {!locationOnly&&!swapPlace&&<p className="ww-small"><Link className="ww-trip-explore-link" to={exploreLink??publicExploreLink({...city,label:city.name})} onClick={onExplore}>Explore {city.name}</Link> · Choose Add to trip on a place. Save this stop first to keep any edits.</p>}</>:
     <p className="ww-small">{cityOnly?<>Choose a city for {destination} so Pip can find nearby places.</>:countryOnly?<>Choose a city in {destination} before adding a map location.</>:<>Confirm the map location for {destination} before adding a pin.</>} Your current location is not used.</p>}
    <details open={locationOnly||(swapPlace&&!places.length)||(exploreFirst&&!city)||cityOnly?true:undefined}>
     <summary ref={lookupSummary}>{city?'Search places near '+city.name:countryOnly?'Choose destination city':'Confirm saved destination'}</summary>

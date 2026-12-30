@@ -1,7 +1,8 @@
 /* Explore is a city atlas: a single live map, an editorial focus and a continuous directory. */
 .ww-explore-map-credits{margin-top:.5rem;color:var(--ww-muted);font-size:.8125rem}
 .ww-explore-map-credits summary{min-height:44px;padding:.6875rem .375rem;cursor:pointer}
-.ww-explore .ww-place-list article .ww-card-action-row>:is(a,button){font-size:var(--ww-note-size)}
+.ww-explore .ww-place-list article .ww-card-action-row>:is(a,button){font-size:var(--ww-note-size);white-space:normal}
+.ww-explore .ww-card-action-row span{white-space:normal;overflow-wrap:anywhere}
 .ww-explore .ww-place-detail :is(.ww-detail-close,.ww-detail-actions>:is(a,button)){min-height:44px}
 .ww-explore .ww-place-detail .ww-detail-close{min-width:44px}
 .ww-explore.ww-explore-directory{padding-top:var(--ww-header-height)}
