@@ -47,7 +47,7 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
    const pane=await page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true}).boundingBox();
    assert.ok(map&&dock&&pane&&map.width>=pane.width*.85
     &&Math.abs(dock.width-map.width)<=2&&Math.abs(dock.x-map.x)<=2&&dock.y+dock.height<=map.y+2,'full map is primary; aligned route controls do not obstruct the canvas');
-   const routeStops=page.getByRole('complementary',{name:'Map stops'});await routeStops.getByRole('list').waitFor();assert.equal(await routeStops.getByRole('button',{name:/Go for a walk/}).getAttribute('aria-pressed'),'true');await routeStops.getByRole('button',{name:/Hide stops/}).click();assert.equal(await routeStops.getByRole('list').isVisible(),false);await routeStops.getByRole('button',{name:/Show stops/}).click();await routeStops.getByRole('list').waitFor();
+   const routeStops=page.getByRole('complementary',{name:'Map stops'});await routeStops.getByRole('list').waitFor();assert.equal(await routeStops.getByRole('button',{name:/Go for a walk/}).getAttribute('aria-pressed'),'true');await page.getByRole('button',{name:/Hide stops/}).click();assert.equal(await routeStops.getByRole('list').isVisible(),false);await page.getByRole('button',{name:/Show stops/}).click();await routeStops.getByRole('list').waitFor();
    await page.getByRole('button',{name:'Next day',exact:true}).click();
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
    assert.equal(await pins.count(),0);

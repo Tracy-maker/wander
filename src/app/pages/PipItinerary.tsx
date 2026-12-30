@@ -463,7 +463,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const bookmarks=<nav className="ww-plan-bookmarks ww-plan-actions" aria-label="Itinerary actions">
    <Link to={planPageTo('day')} state={location.state} preventScrollReset>← Back to itinerary</Link>
   </nav>;
- return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell"><div className="ww-trip-introbar">
+ return <main className={'ww-page ww-trip-detail-page'+(workspace==='plan'||workspace==='routes'?' ww-trip-planner':'')} data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell"><div className="ww-trip-introbar">
   <nav className="ww-itinerary-backbar ww-trip-quick-nav" aria-label="Plan navigation">
    <Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link>
    <TripOverviewLink active={workspace}/>

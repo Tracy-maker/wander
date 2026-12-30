@@ -1,4 +1,4 @@
-import {useEffect,useRef} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {ComponentProps,ReactNode,MutableRefObject,RefObject} from 'react';
 import {Link} from 'react-router-dom';
 import type {Location,NavigateFunction} from 'react-router-dom';
@@ -76,6 +76,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const addMenu=useRef<HTMLDetailsElement>(null);
  const moreMenu=useRef<HTMLDetailsElement>(null);
  const planToolsDialog=useRef<HTMLDialogElement>(null);
+ const [routeToggleHost,setRouteToggleHost]=useState<HTMLDivElement|null>(null);
  const hasPlanTools=!preview&&!archived&&((active.items.length>0||showBudget)||(!weatherRisk&&!isArrivalDay&&lifecycle.life&&mapCity));
  useEffect(()=>{
   const closeMenus=()=>{
@@ -115,6 +116,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     </div>
     </div>
     <div className="ww-studio-actions">
+    {showMap&&<div className="ww-route-toggle-host" ref={setRouteToggleHost}/>}
          {showDay&&mapCity&&!preview&&<div className="ww-trip-associated-guides">
       <TripWeatherDialog key={active.id+':'+date+':'+mapCity.lat+':'+mapCity.lng}
        tripId={id} dayId={active.id} city={plan.destination} date={date} risk={weatherRisk}
@@ -156,7 +158,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     </div>
    </div>
    <div className="ww-trip-manual-focus" role={(showDay||showMap)?'group':undefined} aria-label={(showDay||showMap)?'Edit or reorder day stops':undefined}>
-   <ItineraryDayMap onOpenItinerary={()=>navigate(planPageTo('day'),{state:location.state,preventScrollReset:true})} scheduleFooter={dayBudget&&<BudgetDailyRange row={dayBudget} currency={plan.currency} quote={quote}/>} stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
+   <ItineraryDayMap routeToggleHost={routeToggleHost} onOpenItinerary={()=>navigate(planPageTo('day'),{state:location.state,preventScrollReset:true})} scheduleFooter={dayBudget&&<BudgetDailyRange row={dayBudget} currency={plan.currency} quote={quote}/>} stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
     onOpenMap={()=>navigate(planPageTo('map'),{state:location.state,preventScrollReset:true})} items={active.items} city={mapCity} destinationName={plan.destination} resolvingDestination={resolvingDestination}
     lockedStopIds={new Set(lifecycle.life?.visits.map(v=>v.id))}
     onApplyOrder={archived||preview||lifecycle.life?.stage==='traveling'?undefined:(ids)=>{

@@ -15,8 +15,8 @@
 .ww-studio-menu-items{position:absolute;right:0;top:100%;z-index:520;min-width:210px;max-width:calc(100vw - 32px);padding:5px;display:grid}
 .ww-studio-menu-items>:is(a,button),.ww-studio-menu-items .ww-trip-notes-indicator>button{min-height:44px;text-align:left;padding:8px;background:none;border:0;color:inherit;text-decoration:none}
 .ww-itinerary-only .ww-itinerary-stops>li{padding:5px 10px;align-items:center}
-.ww-studio-stop-time{font-size:.75rem!important}
-.ww-studio-stop-title{font:inherit;color:inherit;background:none;padding:0;border:0;text-align:left;min-height:44px}
+.ww-studio-stop-time small{display:block}
+.ww-trip-panel button.ww-studio-stop-title{font:inherit;color:inherit;background:none;padding:0;border:0;text-align:left;min-height:44px}
 .ww-studio-editor[open]{width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 28px);padding:16px;overflow:auto;border-radius:14px;border:1px solid var(--ww-line);background:#fffdf8;color:var(--ww-dark)}
 .ww-studio-editor::backdrop{background:#173f3ba6}
 .ww-studio-editor .ww-trip-inline{border:0;background:none;padding:0}
@@ -27,26 +27,26 @@
 .ww-itinerary-only .ww-itinerary-list-pane,.ww-itinerary-only .ww-itinerary-stops{max-height:none;overflow:visible}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){.ww-itinerary-only .ww-itinerary-stops>li{grid-template-columns:56px minmax(0,1fr) 44px}.ww-itinerary-only .ww-itinerary-index-area{display:flex;gap:2px}}
 .ww-itinerary-only .ww-itinerary-index{margin-top:0}
-.ww-itinerary-only .ww-trip-stop-copy{display:grid;grid-template-columns:minmax(108px,145px) minmax(0,1fr);align-items:center;gap:2px 14px}
+.ww-itinerary-only .ww-trip-stop-copy{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:2px 14px}
 .ww-itinerary-only .ww-trip-stop-copy h3{grid-column:2;grid-row:1;margin:0}
 .ww-itinerary-only .ww-trip-stop-copy>.ww-small,.ww-itinerary-only .ww-itinerary-no-location{grid-column:2}
 .ww-itinerary-only .ww-studio-stop-time{grid-column:1;grid-row:1}
-.ww-routes-workspace{position:relative;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,3.6fr);gap:12px;align-items:start}
+.ww-routes-workspace{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,3.6fr);gap:12px;align-items:start}
 .ww-routes-list-collapsed{grid-template-columns:minmax(0,1fr)}
 .ww-routes-workspace .ww-itinerary-map-pane{grid-column:2;overflow:visible}
 .ww-routes-list-collapsed .ww-itinerary-map-pane{grid-column:1}
 .ww-routes-workspace .ww-routes-stop-drawer{grid-column:1;padding:0;min-width:0;overflow:hidden}
 .ww-route-list-toggle{width:100%}
 .ww-routes-stop-list{max-height:65vh}.ww-routes-stop-list>li{display:block;padding:0}
-.ww-route-stop-focus{display:flex;gap:8px;width:100%;padding:8px;text-align:left;background:none;border:0;color:inherit;min-height:52px}
+.ww-trip-panel button.ww-route-stop-focus{display:flex;gap:8px;width:100%;padding:8px;text-align:left;background:none;border:0;color:inherit;min-height:52px;font-weight:400}
 .ww-route-stop-focus span{overflow-wrap:anywhere}.ww-route-stop-focus small{display:block}
 .ww-route-stop-focus .ww-itinerary-index{flex:none}
 .ww-routes-workspace .ww-myplan-map-surface{height:var(--ww-route-map-height,calc(100dvh - 310px));min-height:340px}
-[data-fieldnotes="routes"] .ww-studio-actions:empty{display:none}
-[data-fieldnotes="routes"] header.ww-trip-detail-head h1{font-size:1.45rem}
-.ww-page[data-fieldnotes="routes"]{padding-top:calc(var(--ww-header-height) + 8px)}
-@media(min-width:960px){[data-fieldnotes="routes"] .ww-trip-introbar{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center}}
-.ww-routes-workspace .ww-route-map-docked{position:relative;min-width:0}
+.ww-studio-actions:has(.ww-route-toggle-host:empty){display:none}
+.ww-trip-planner header.ww-trip-detail-head h1{font-size:1.45rem}
+.ww-page.ww-trip-planner{padding-top:calc(var(--ww-header-height) + 8px)}
+@media(min-width:960px){.ww-trip-planner .ww-trip-introbar{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center}}
+.ww-routes-workspace .ww-route-map-docked{position:relative}
 .ww-trip-detail-page .ww-map-fit{right:132px}
 .ww-route-map-docked .ww-route-results-tray{position:absolute;bottom:34px;right:10px;z-index:460;width:min(350px,calc(100% - 20px));padding:0}
 .ww-route-results-tray>summary{padding:10px;min-height:44px}
