@@ -22,7 +22,7 @@
 .ww-studio-editor .ww-trip-inline{border:0;background:none;padding:0}
 .ww-studio-workbench .ww-route-dock .ww-route-fields{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .ww-studio-workbench .ww-route-dock .ww-route-fields>button{flex:1 1 auto}
-.ww-studio-workbench .ww-route-fields>:is(details[open],p){flex-basis:100%}
+.ww-studio-workbench .ww-route-fields>:is(details[open],p,div){flex-basis:100%;min-width:0}
 
 .ww-itinerary-only .ww-itinerary-list-pane,.ww-itinerary-only .ww-itinerary-stops{max-height:none;overflow:visible}
 @media(min-width:701px) and (hover:hover) and (pointer:fine){.ww-itinerary-only .ww-itinerary-stops>li{grid-template-columns:56px minmax(0,1fr) 44px}.ww-itinerary-only .ww-itinerary-index-area{display:flex;gap:2px}}
@@ -62,7 +62,6 @@
 @media(max-width:520px){
  .ww-itinerary-only .ww-trip-stop-copy{display:block}
  [data-fieldnotes="routes"] .ww-trip-detail-head>div{min-width:0;max-width:100%;overflow-wrap:anywhere}.ww-trip-detail-head p{font-size:.8rem}
- [data-fieldnotes="routes"] .ww-workspace-nav{margin-bottom:4px}
  [data-fieldnotes="routes"] .ww-studio-date{flex:1}
  [data-fieldnotes="routes"] #trip-workspace-plan{gap:5px}
 }
@@ -77,11 +76,10 @@
 .ww-studio-workbench .ww-route-dock .ww-trip-route-check{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:start;gap:6px}
 .ww-studio-workbench .ww-route-dock .ww-trip-route-check>:not(.ww-control-segments):not(.ww-route-fields){grid-column:1/-1}
 @media(max-width:520px){
- .ww-routes-workspace .ww-route-dock .ww-trip-route-check{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);padding:5px;gap:4px}
+ .ww-routes-workspace .ww-route-dock .ww-trip-route-check{grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));padding:5px;gap:4px}
  .ww-routes-workspace .ww-route-dock .ww-control-segments{gap:3px}
  .ww-routes-workspace .ww-route-dock :is(.ww-control-segments,.ww-route-fields) button{font-size:.78rem;padding-inline:5px}
- .ww-routes-workspace .ww-route-options{font-size:.7rem;white-space:nowrap}
- .ww-routes-workspace .ww-route-options[open]{white-space:normal}
+ .ww-routes-workspace .ww-route-options{font-size:.7rem;max-width:100%}
 }
 .ww-trip-detail-page .ww-trip-quick-nav{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin-bottom:3px}
 .ww-trip-detail-page .ww-trip-quick-nav .ww-control{min-height:32px;padding:3px 8px;border:0;background:transparent}

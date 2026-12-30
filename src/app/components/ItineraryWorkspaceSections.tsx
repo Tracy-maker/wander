@@ -83,7 +83,6 @@ export function ItineraryWorkspaceOverview({plan,dates,preview,stage,travelers,c
   {preview&&<p>Explore this sample before creating your own trip.</p>}
   <div className="ww-overview-actions">
    <Link className="ww-control" data-variant="primary" to={viewLink('plan')}><FiCalendar aria-hidden="true"/>Open My Itinerary</Link>
-   <Link className="ww-control" data-variant="secondary" to={viewLink('routes')}><FiMap aria-hidden="true"/>My Routes</Link>
    {!preview&&<Link className="ww-control" data-variant="secondary" to={{...viewLink('overview'),search:new URLSearchParams({...Object.fromEntries(new URLSearchParams(search)),view:'overview',page:'settings'}).toString()}}>Trip settings</Link>}
    {!preview&&stage!=='finished'&&<Link className="ww-control" data-variant="secondary" to={{...viewLink('plan'),search:new URLSearchParams({...Object.fromEntries(new URLSearchParams(search)),view:'plan',page:'places'}).toString(),hash:'#trip-pip-actions'}}><FiCompass aria-hidden="true"/>Plan with Pip</Link>}
    {!preview&&<Link className="ww-control" data-variant="secondary" to={viewLink('memories')}><FiBookOpen aria-hidden="true"/>Open My Memories</Link>}

@@ -248,7 +248,6 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 .ww-trip-date-overlap p:last-child{margin-bottom:0}
 
 /* My Trip detail: one day first, optional extras after the working itinerary. */
-.ww-trip-detail-page .ww-trip-detail-head p{font-size:1rem;margin-block:4px}
 .ww-trip-detail-page .ww-trip-day-panel .ww-trip-section-heading p{font-size:.95rem}
 .ww-trip-detail-page .ww-trip-date-picker{min-width:0;max-width:100%}
 .ww-trip-detail-page .ww-trip-date-picker>summary{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;min-height:44px;padding:4px 12px;border:1px solid var(--ww-trip-border,var(--ww-line));border-radius:8px;cursor:pointer;font-weight:650;box-sizing:border-box}
