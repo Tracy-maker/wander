@@ -43,7 +43,6 @@
 .ww-route-stop-focus .ww-itinerary-index{flex:none}
 .ww-routes-workspace .ww-myplan-map-surface{height:var(--ww-route-map-height,calc(100dvh - 310px));min-height:340px}
 .ww-studio-actions:has(.ww-route-toggle-host:empty){display:none}
-.ww-trip-planner header.ww-trip-detail-head h1{font-size:1.45rem}
 .ww-page.ww-trip-planner{padding-top:calc(var(--ww-header-height) + 8px)}
 @media(min-width:960px){.ww-trip-planner .ww-trip-introbar{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center}}
 .ww-routes-workspace .ww-route-map-docked{position:relative}
