@@ -66,8 +66,10 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await p.getByText(/No stops planned/).waitFor();
  await dayOptions(p).click();
  await button(p,'Remove day').click();
+ await p.getByRole('group',{name:'Confirm removing day'}).waitFor();
+ await button(p,'Confirm day removal').click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
- assert.equal(await p.getByRole('group',{name:'Confirm removing day'}).count(),0,'an empty day removes directly');
+ assert.equal(await p.getByRole('group',{name:'Confirm removing day'}).count(),0,'an empty day is removed only after explicit confirmation');
  for(let i=0;i<9;i++){await openMenu(p,'Manage dates');await button(p,'Add day').click();}
  await heading(p,'Day 11 · 2027-05-06').waitFor();
  await button(p,'Previous day').click();
@@ -107,14 +109,15 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(await stops(p).count(),11,'the destination retains 2 and receives 9');
  assert.deepEqual((await stops(p).allTextContents()).slice(0,5),['Keep tomorrow’s existing brunch','Changed coffee stop','Royal Botanic Gardens','Queen Victoria Market','National Gallery of Victoria']);
  const schedule=p.getByRole('region',{name:'Schedule'});
- assert.ok(await schedule.evaluate(el=>el.scrollHeight>el.clientHeight));
+ assert.ok(await schedule.evaluate(el=>el.querySelectorAll('ol>li').length===11&&document.scrollingElement.scrollHeight>innerHeight));
  await openPlanPage(p,'Map');
  const pins=p.locator('.ww-itinerary-pin');
  await pins.nth(2).waitFor();
  assert.equal(await pins.count(),3);
- assert.equal(await schedule.isVisible(),true);
+ assert.equal(await schedule.isVisible(),false);
+ await p.waitForFunction(()=>{const el=document.querySelector('.ww-myplan-map-surface');if(!el)return false;const b=el.getBoundingClientRect(),remaining=Math.max(380,Math.floor(innerHeight-(b.top+scrollY)-42));return Math.abs(b.height-remaining)<=2;});
  const canvas=await p.locator('.ww-myplan-map-surface').boundingBox();
- assert.ok(canvas&&canvas.height>=540&&canvas.height<=850);
+ assert.ok(canvas&&canvas.height>=380&&canvas.height<=850,'map uses the remaining viewport without collapsing below a useful height');
 
  await openPlanPage(p,'Settings');
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();

@@ -489,7 +489,7 @@ function ItineraryWorkspace({id}: {id: string}){
   {workspace==='overview'&&planPage!=='settings'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
   {(workspace==='plan'||workspace==='routes')&&<>
   {!showDay&&!showMap&&bookmarks}
-  <TripDateOverlapNotice overlaps={dateOverlaps}/>
+  <TripDateOverlapNotice overlaps={dateOverlaps}/></>}
   <ItineraryDayWorkspace
    trip={{id,plan,preview,archived,mapCity,resolvingDestination,places,events,emptyTrip}}
    day={{active,datedActive,dates,date,dayIndex,today,evening,hasVisitedStops,isArrivalDay}}
@@ -500,7 +500,7 @@ function ItineraryWorkspace({id}: {id: string}){
    updates={{changeDays,update,setTrip,setMessage,setDownloadNote,addDay,removeDay,moveTo,showEditor,cancelEditor,error,message}}
    evidence={{lifecycle,expenses:storageReadError?null:trip.expenses,showBudget,budgetLink,weather,weatherRisk,tomorrowRisk,tomorrow,tomorrowIndex}}/>
 
-  {!preview&&!archived&&<section hidden={planPage!=='places'} id="trip-workspace-places" className="ww-plan-bookmark-panel" aria-labelledby="trip-find-places">
+  {(workspace==='plan'||workspace==='routes')&&!preview&&!archived&&<section hidden={planPage!=='places'} id="trip-workspace-places" className="ww-plan-bookmark-panel" aria-labelledby="trip-find-places">
    <h2 id="trip-find-places" className="ww-section-title" data-workspace-heading={planPage==='places'?true:undefined} tabIndex={-1}>Find places</h2>
    <label className="ww-plan-places-date">Add places to <select aria-label="Add places to" value={active.id} onChange={event=>openDay(event.target.value)}>
     {plan.days.map((day,index)=><option key={day.id} value={day.id}>Day {index+1} · {dates[index]}</option>)}
@@ -516,7 +516,6 @@ function ItineraryWorkspace({id}: {id: string}){
     onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
   </section>}
 
-  </>}
   {workspace==='overview'&&planPage==='settings'&&<>
   <nav className="ww-plan-actions" aria-label="Trip settings navigation"><TripOverviewLink active={workspace}/></nav>
   <ItineraryPlanSettings visible

@@ -189,8 +189,8 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const ResultTray=surface==='map'?'details':'div';
  const resultTray=useRef<HTMLDetailsElement|null>(null);
  useEffect(()=>{
-  if(surface==='map'&&(dayBusy||loading||orderBusy||dayEstimate||checked)&&resultTray.current)resultTray.current.open=true;
- },[surface,dayBusy,loading,orderBusy,dayEstimate,checked]);
+  if(surface==='map'&&(dayBusy||loading||orderBusy||dayEstimate||checked||dayNote)&&resultTray.current)resultTray.current.open=true;
+ },[surface,dayBusy,loading,orderBusy,dayEstimate,checked,dayNote]);
  if(!pair)return null;
  const source=sourceHost(match(pair.from,pair.to)?.attributionUrl);
  const confirm=mode==='transit'?officialTransport(transportLocation):null;
@@ -535,7 +535,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
     {hasPinGaps&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.{canCheckKnownConnections?' You can still check the connections with two confirmed locations.':''}</p>}
    </form>
-   <ResultTray hidden={surface==='map'&&!expanded&&!checked&&!dayEstimate&&!dayBusy&&!loading&&!proposed&&!orderBusy} className={surface==='map'?'ww-route-results-tray ww-panel':undefined} ref={(node:HTMLElement|null)=>{resultTray.current=node instanceof HTMLDetailsElement?node:null;}}>
+   <ResultTray hidden={surface==='map'&&!expanded&&!checked&&!dayEstimate&&!dayBusy&&!loading&&!proposed&&!orderBusy&&!dayNote} className={surface==='map'?'ww-route-results-tray ww-panel':undefined} ref={(node:HTMLElement|null)=>{resultTray.current=node instanceof HTMLDetailsElement?node:null;}}>
     {surface==='map'&&<summary>Route results {dayEstimate?dayEstimate.checked+' / '+dayEstimate.expected+' verified':''}</summary>}
     <div className={surface==='map'?'ww-route-results-content':undefined}>
    {dayBusy&&<p role="status">{hasPinGaps?'Checking connections with confirmed locations…':'Checking the whole day in your stop order…'}</p>}
