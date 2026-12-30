@@ -161,6 +161,15 @@ test('seven pinned stops show one whole-day route including the added restroom',
  assert.equal(requests.length,6,'one whole-day action checks all six sections');
  assert.ok(Math.abs(requests[5].destination[0]-35.652)<.0001);
  assert.equal(await page.locator('path.ww-route-line-walk').count(),6);
+ // The mobile result must not cover any portion of the interactive map.
+ await page.locator('.ww-mobile-route-summary').getByText(/37 min.*travel only/).waitFor();
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  await page.waitForFunction(()=>{const s=document.querySelector('.ww-mobile-route-summary'),m=document.querySelector('.ww-myplan-map-surface'),r=document.querySelector('.ww-route-results-tray'),d=document.querySelector('.ww-routes-stop-drawer');return s?.getBoundingClientRect().bottom<=m?.getBoundingClientRect().top+1&&m?.getBoundingClientRect().bottom<=r?.getBoundingClientRect().top+1&&r?.getBoundingClientRect().bottom<=d?.getBoundingClientRect().top+1;});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Details ↓',exact:true}).click();
  await page.getByText('Route details',{exact:true}).click();
  await page.getByText('6. Test place 6 → 7. Public restroom',{exact:true}).waitFor();
  assert.equal(requests.length,6,'viewing directions does not request or replace the full route');

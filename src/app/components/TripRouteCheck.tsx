@@ -1,5 +1,6 @@
 import {officialTransport,type TransportLocation} from '../../utils/officialTransport';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {FiNavigation} from 'react-icons/fi';
 import {backupLimitText,fetchWalkingRoute,walkingReferenceTime} from '../../utils/walkingNetworkEvidence';
 import {fetchRoute} from '../../utils/routeRequest';
@@ -74,7 +75,7 @@ async function loadCoverage(signal:AbortSignal):Promise<Coverage|null>{
   (r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))?data:null;
 }
 
-export default function TripRouteCheck({stops,date,city,transportLocation,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false,surface}:{surface?:string;dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;transportLocation:TransportLocation;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
+export default function TripRouteCheck({stops,date,city,transportLocation,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false,surface,resultsHost}:{resultsHost?:HTMLElement|null;surface?:string;dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;transportLocation:TransportLocation;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('walk'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
@@ -190,7 +191,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const resultTray=useRef<HTMLDetailsElement|null>(null);
  useEffect(()=>{
   if(surface==='map'&&(dayBusy||loading||orderBusy||dayEstimate||checked||dayNote)&&resultTray.current)resultTray.current.open=true;
- },[surface,dayBusy,loading,orderBusy,dayEstimate,checked,dayNote]);
+ },[surface,resultsHost,dayBusy,loading,orderBusy,dayEstimate,checked,dayNote]);
  if(!pair)return null;
  const source=sourceHost(match(pair.from,pair.to)?.attributionUrl);
  const confirm=mode==='transit'?officialTransport(transportLocation):null;
@@ -507,6 +508,12 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const hasDrivingGap=mode==='car'&&dayResults.some(row=>!row.ok&&row.reason==='no_verified_route');
  const drivingServiceIssue=dayQuotaReached||dayResults.some(row=>!row.ok&&['route_rate_limited','configuration_error','network_error','timed_out','unavailable','cancelled'].includes(row.reason));
  const partialDrive=mode==='car'&&Boolean(dayEstimate&&dayEstimate.checked>0&&dayEstimate.checked<dayEstimate.expected);
+ const summaryReady=dayEstimate||checked||dayNote||dayBusy||loading||orderBusy;
+ const summaryText=dayBusy||loading||orderBusy?'Checking route…':dayEstimate?
+  dayEstimate.checked===dayEstimate.expected?
+   `${Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min${dayEstimate.distanceMetres===null?'':` · ${(dayEstimate.distanceMetres/1000).toFixed(2)} km`} · travel only`:
+   `${dayEstimate.checked} of ${dayEstimate.expected} connections verified`:
+  estimate&&checked?`${Math.max(1,Math.round(estimate.totalSeconds/60))} min${singleDistance===null?'':` · ${(singleDistance/1000).toFixed(2)} km`}`:dayNote?'Route updated — review details':'No verified route — review details';
  const recoveryLabel=mode==='car'?(dayEstimate?.checked?'Check remaining driving routes':'Show available driving routes'):(dayEstimate?.checked?'Check remaining connections':'Check individual connections');
  return <section className="ww-trip-route-check" data-route-visible={visible} data-route-engaged={expanded} aria-label="Travel estimate">
   {dock?<>{heading}{modePicker}</>:toggle}
@@ -535,7 +542,8 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
      <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
     {hasPinGaps&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.{canCheckKnownConnections?' You can still check the connections with two confirmed locations.':''}</p>}
    </form>
-   <ResultTray hidden={surface==='map'&&!expanded&&!checked&&!dayEstimate&&!dayBusy&&!loading&&!proposed&&!orderBusy&&!dayNote} className={surface==='map'?'ww-route-results-tray ww-panel':undefined} ref={(node:HTMLElement|null)=>{resultTray.current=node instanceof HTMLDetailsElement?node:null;}}>
+   {surface==='map'&&resultsHost&&summaryReady&&<div className="ww-mobile-route-summary"><span role="status">{summaryText}</span><button type="button" className="ww-control" data-variant="text" onClick={()=>{const tray=resultTray.current;if(tray){tray.open=true;tray.scrollIntoView({block:'start',behavior:'auto'});tray.querySelector('summary')?.focus({preventScroll:true});}}}>Details ↓</button></div>}
+   {((tray)=>(surface==='map'&&resultsHost?createPortal(tray,resultsHost):tray))(<ResultTray hidden={surface==='map'&&!expanded&&!checked&&!dayEstimate&&!dayBusy&&!loading&&!proposed&&!orderBusy&&!dayNote} className={surface==='map'?'ww-route-results-tray ww-panel':undefined} ref={(node:HTMLElement|null)=>{resultTray.current=node instanceof HTMLDetailsElement?node:null;}}>
     {surface==='map'&&<summary>Route results {dayEstimate?dayEstimate.checked+' / '+dayEstimate.expected+' verified':''}</summary>}
     <div className={surface==='map'?'ww-route-results-content':undefined}>
    {dayBusy&&<p role="status">{hasPinGaps?'Checking connections with confirmed locations…':'Checking the whole day in your stop order…'}</p>}
@@ -610,7 +618,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     {checked&&!dayEstimate&&<ActionButton onClick={()=>setWarning(estimate?'partial':'unverified')}>Where to verify</ActionButton>}
    </div>
     </div>
-   </ResultTray>
+   </ResultTray>)}
   </>}
   <dialog ref={dialog} className="ww-route-dialog" aria-labelledby="ww-route-dialog-heading" onClose={()=>{setWarning(null);(details.current??trigger.current)?.focus();}}>
    <span className="ww-route-dialog-tag">Travel estimate</span>
