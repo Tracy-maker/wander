@@ -77,15 +77,6 @@
 .ww-itinerary-list-pane .ww-itinerary-pane-title span{white-space:nowrap}.ww-itinerary-list-pane .ww-itinerary-pane-title h3{font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
 .ww-itinerary-list-pane .ww-itinerary-pane-title .ww-order-toggle{margin-inline-start:auto;min-height:44px;font-size:.8125rem;padding-inline:.5rem}
 
-@media(max-width:700px){
- /* Keep the stop menu away from Pip's default bottom-right floating position. */
- .ww-itinerary-stops>li{grid-template-columns:28px minmax(0,1fr);row-gap:3px}
- .ww-itinerary-stops>li>.ww-trip-overflow,
- .ww-itinerary-stops>li>.ww-trip-overflow[open]{
-  grid-column:2;grid-row:auto;justify-self:start;text-align:start;max-width:100%;
- }
- .ww-itinerary-stops>li>.ww-trip-overflow>div{overflow-wrap:anywhere}
-}
 .ww-trip-detail-page .ww-itinerary-map-pane h3,
 .ww-trip-detail-page .ww-trip-day-favorites h3 {
  font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4;
@@ -97,10 +88,6 @@
 .ww-itinerary-workspace.ww-itinerary-split{display:block}
 .ww-itinerary-split [hidden]{display:none!important}
 .ww-itinerary-split .ww-itinerary-pane-title h3:focus{outline-offset:3px;scroll-margin-top:5rem}
-.ww-itinerary-split .ww-itinerary-map-pane .ww-myplan-map-surface{height:clamp(540px,79svh,850px)}
-@media(max-width:700px){
- .ww-itinerary-split .ww-itinerary-map-pane .ww-myplan-map-surface{height:max(520px,68svh)}
-}
 
 
 /* The saved-trip Map puts the route planner next to the map, not below it.

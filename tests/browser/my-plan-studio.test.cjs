@@ -1,0 +1,47 @@
+const {chromium}=require('playwright');
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
+assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));
+for(const width of [320,390,768,1024,1440])test('My Plan studio: actual saved itinerary, edit, date and map at '+width,async t=>{
+ const browser=await chromium.launch();t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900},deviceScaleFactor:1,isMobile:width<500,hasTouch:width<900});
+  page.setDefaultTimeout(10000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==base)return r.abort();if(u.pathname.startsWith('/api/'))return r.fulfill({status:503,json:{}});return r.continue();});
+  await page.addInitScript(()=>{
+   if(sessionStorage.getItem('studio-test'))return;
+   sessionStorage.setItem('studio-test','1');
+   const stop=(id,title,time,lat,lng,category)=>({id,title,time,category,place:{id,name:title,latitude:lat,longitude:lng}});
+   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'studio-test',name:'Singapore city break',destination:'Singapore, Singapore',currency:'SGD',budget:400,source:'manual',startDate:'2027-03-24',days:[{id:'d1',day:1,items:[stop('a','National Gallery Singapore','09:00',1.2903,103.8519,'Sightseeing'),stop('b','Maxwell Food Centre','12:30',1.2804,103.8448,'Food'),stop('c','Buddha Tooth Relic Temple','14:00',1.2815,103.8443,'Sightseeing'),stop('d','Gardens by the Bay','16:00',1.2816,103.8636,'Outdoor')]},{id:'d2',day:2,items:[]}]}]));
+  });
+  await page.goto(base+'/trip/pip/studio-test');
+  const list=page.getByRole('region',{name:'Itinerary',exact:true}).locator('.ww-itinerary-list-pane');
+  const map=page.getByRole('region',{name:"Map of this day's confirmed stops"});
+  await list.waitFor();
+  console.log(width,'vis',await list.isVisible(),await map.isVisible(),await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,inner:innerWidth})));
+  assert.equal(await map.isVisible(),width>=960);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow');
+  if(width>=960){const l=await list.boundingBox(),m=await map.boundingBox();assert.ok(l.x<m.x&&Math.abs(l.y-m.y)<2&&m.width>l.width);}
+  const weather=page.getByRole('button',{name:'Weather for this day'});
+  assert.ok(await weather.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.locator('summary[aria-label="More options"]').click();
+  await page.getByRole('link',{name:'Trip settings'}).waitFor();
+  await page.getByRole('link',{name:'Agenda for this day'}).waitFor();
+  await page.locator('summary[aria-label="More options"]').click();
+  await page.getByRole('button',{name:'Next day'}).click();await page.getByText('No stops planned.',{exact:false}).waitFor();
+  await page.locator('summary[aria-label="Add stop"]').click();await page.getByRole('button',{name:'Enter a place manually'}).click();
+  const dialog=page.getByRole('dialog',{name:'Edit itinerary'});await dialog.waitFor();await dialog.getByRole('textbox',{name:'Stop name'}).fill('Evening walk');await dialog.getByRole('button',{name:'Save stop'}).click();
+  await list.getByText('Evening walk',{exact:true}).waitFor();
+  await page.reload();await list.getByText('Evening walk',{exact:true}).waitFor();
+  await page.locator('summary[aria-label="Options for Evening walk"]').click();await page.getByRole('button',{name:'Edit stop'}).click();await dialog.getByRole('textbox',{name:'Stop name'}).fill('Evening stroll');await dialog.getByRole('button',{name:'Save stop'}).click();await list.getByText('Evening stroll',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Previous day'}).click();await list.getByRole('button',{name:'Show on map: National Gallery Singapore'}).click();await map.waitFor();
+  assert.equal(await map.getByText('Stop 1: National Gallery Singapore').isVisible(),true);
+  await map.locator('.leaflet-marker-icon').nth(1).click({force:true});
+  if(width<960)await page.getByRole('link',{name:'Itinerary',exact:true}).click();
+  assert.ok(await page.locator('#ww-trip-stop-b').evaluate(e=>e.classList.contains('ww-active-itinerary-stop')));
+  if(width<960)await page.getByRole('link',{name:'Map',exact:true}).click();
+  const mode=map.getByRole('group',{name:'Travel mode'});await mode.waitFor();assert.deepEqual(await mode.getByRole('button').allTextContents(),['Walk','Drive']);
+  await map.getByRole('button',{name:'Full screen'}).click();await page.getByRole('dialog',{name:'Full-screen itinerary map'}).waitFor();await page.keyboard.press('Escape');
+  assert.deepEqual(errors,[]);await page.close();
+});

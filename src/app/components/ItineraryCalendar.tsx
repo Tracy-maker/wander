@@ -9,7 +9,7 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
  const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
  const [editingLogistics,setEditingLogistics]=useState(false);
  const [logisticsOpen,setLogisticsOpen]=useState(false);
- useEffect(()=>{if(openStayEditor&&logisticsDialog.current&&!logisticsDialog.current.open){setEditingLogistics(false);setLogisticsOpen(true);logisticsDialog.current.showModal();}},[openStayEditor]);
+ useEffect(()=>{if(openStayEditor&&logisticsDialog.current&&!logisticsDialog.current.open){const menu=logisticsDialog.current.closest('details.ww-studio-menu');if(menu instanceof HTMLDetailsElement)menu.open=true;setEditingLogistics(false);setLogisticsOpen(true);logisticsDialog.current.showModal();}},[openStayEditor]);
  const hasLogistics=Boolean(accommodation||transport);
  const date=dates[active],displayMonth=browsingMonth??date.slice(0,7),[year,month]=displayMonth.split('-').map(Number);
  const first=new Date(displayMonth+'-01T12:00:00Z');
@@ -18,7 +18,7 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
  const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
  return <>
   {surface!=='logistics'&&<details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
-   <summary><FiCalendar aria-hidden="true"/><span className="ww-calendar-copy"><span className="ww-calendar-prefix">Choose from </span>calendar</span></summary>
+   <summary aria-label="Calendar"><FiCalendar aria-hidden="true"/><span className="ww-calendar-copy">Calendar</span></summary>
    <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
   <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2 className="ww-section-title">{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
    <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>
