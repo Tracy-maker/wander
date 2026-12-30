@@ -9,7 +9,14 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
  const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
  const [editingLogistics,setEditingLogistics]=useState(false);
  const [logisticsOpen,setLogisticsOpen]=useState(false);
- useEffect(()=>{if(openStayEditor&&logisticsDialog.current&&!logisticsDialog.current.open){setEditingLogistics(false);setLogisticsOpen(true);logisticsDialog.current.showModal();}},[openStayEditor]);
+ useEffect(()=>{if(openStayEditor&&logisticsDialog.current&&!logisticsDialog.current.open){const menu=logisticsDialog.current.closest('details.ww-studio-menu');if(menu instanceof HTMLDetailsElement)menu.open=true;setEditingLogistics(false);setLogisticsOpen(true);logisticsDialog.current.showModal();}},[openStayEditor]);
+ function dismissLogistics(){
+  const dialog=logisticsDialog.current;
+  if(!dialog)return;
+  dialog.close();
+  const menu=dialog.closest('details.ww-studio-menu');
+  if(menu instanceof HTMLDetailsElement)menu.open=false;
+ }
  const hasLogistics=Boolean(accommodation||transport);
  const date=dates[active],displayMonth=browsingMonth??date.slice(0,7),[year,month]=displayMonth.split('-').map(Number);
  const first=new Date(displayMonth+'-01T12:00:00Z');
@@ -18,7 +25,7 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
  const months=Array.from(new Set(dates.map(day=>day.slice(0,7))));
  return <>
   {surface!=='logistics'&&<details className="ww-trip-date-picker" ref={calendarDisclosure} onToggle={event=>{if(!event.currentTarget.open)setBrowsingMonth(null);}}>
-   <summary><FiCalendar aria-hidden="true"/><span className="ww-calendar-copy"><span className="ww-calendar-prefix">Choose from </span>calendar</span></summary>
+   <summary role="button" aria-label="Calendar"><FiCalendar aria-hidden="true"/><span className="ww-calendar-copy">Calendar</span></summary>
    <section className="ww-panel ww-trip-panel ww-trip-calendar-panel" aria-label="Trip calendar">
   <div className="ww-trip-section-heading"><div><span className="ww-kicker">TRIP CALENDAR</span><h2 className="ww-section-title">{first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</h2></div>
    <span className="ww-trip-calendar-dates"><FiCalendar aria-hidden="true"/> {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</span>
@@ -33,7 +40,7 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
    <button type="button" className="ww-secondary" onClick={()=>{setEditingLogistics(!hasLogistics&&Boolean(onSaveLogistics));setLogisticsOpen(true);logisticsDialog.current?.showModal();}} aria-haspopup="dialog">
     {hasLogistics?<><FiFileText aria-hidden="true"/> Stay &amp; transport</>:'Add stay & transport'}
    </button>
-   <dialog className="ww-panel ww-trip-note-summary ww-trip-notes-dialog" ref={logisticsDialog} aria-labelledby="trip-travel-notes" onClose={()=>{setEditingLogistics(false);setLogisticsOpen(false);onStayClose?.();}}>
+   <dialog className="ww-panel ww-trip-note-summary ww-trip-notes-dialog" ref={logisticsDialog} aria-labelledby="trip-travel-notes" onCancel={event=>{if(event.target!==event.currentTarget)return;event.preventDefault();dismissLogistics();}} onClose={()=>{if(logisticsDialog.current?.open)return;setEditingLogistics(false);setLogisticsOpen(false);onStayClose?.();}}>
     <div><h3 id="trip-travel-notes">Stay &amp; transport</h3><p className="ww-small">For the whole trip</p></div>
     {logisticsOpen&&stayEditor}
     {!editingLogistics&&<dl>{accommodation&&<div><dt>Staying near</dt><dd>{accommodation}</dd></div>}
@@ -41,7 +48,7 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
     {editingLogistics&&onSaveLogistics&&<StayTransportForm accommodation={accommodation} transport={transport} preview={preview} onSave={onSaveLogistics}/>}
     <div className="ww-trip-actions">
      {!editingLogistics&&onSaveLogistics&&<button type="button" className="ww-secondary" onClick={()=>setEditingLogistics(true)}>Edit stay &amp; transport</button>}
-     <button type="button" className="ww-secondary" onClick={()=>logisticsDialog.current?.close()}>Close</button>
+     <button type="button" className="ww-secondary" onClick={dismissLogistics}>Close</button>
     </div>
    </dialog>
   </div>}

@@ -1,3 +1,4 @@
+const {openPlanPage,addStop,openMenu}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -50,24 +51,22 @@ for(const width of [320,390,768,1280]){
   await spending.locator('dt').getByText('Food',{exact:true}).waitFor();
   await nav.getByRole('link',{name:'My Plan'}).click();
   assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).inputValue(),'d1');
-  await page.getByText('Choose from calendar',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Calendar',exact:true}).waitFor();
   await page.getByRole('button',{name:'Add stop',exact:true}).waitFor();
   await page.getByRole('combobox',{name:'Itinerary day'}).selectOption('d2');
-  await page.getByRole('button',{name:'Add stop',exact:true}).click();
+  await addStop(page);
   const form=page.getByRole('form',{name:'Add a stop',exact:true});
   await form.getByRole('textbox',{name:'Stop name'}).fill('Unsaved stop on day two');
   await form.getByText('Add time or details (optional)',{exact:true}).click();
   await form.getByLabel('Time (optional)',{exact:true}).fill('15:30');
   await form.getByRole('textbox',{name:'Category (optional)',exact:true}).fill('Museum');
+  await form.getByRole('button',{name:'Cancel',exact:true}).click();
   await nav.getByRole('link',{name:'What If',exact:true}).click();
-  assert.equal(await form.count(),0,'only the selected workspace panel is mounted');
+  assert.equal(await form.isVisible(),false,'only the selected workspace panel is shown');
   await nav.getByRole('link',{name:'My Plan',exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).inputValue(),'d2');
-  await form.waitFor();
-  assert.equal(await form.getByRole('textbox',{name:'Stop name'}).inputValue(),'Unsaved stop on day two');
-  assert.equal(await form.getByLabel('Time (optional)',{exact:true}).inputValue(),'15:30');
-  assert.equal(await form.getByRole('textbox',{name:'Category (optional)',exact:true}).inputValue(),'Museum');
-  await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal(await form.isVisible(),false);
+  assert.equal(await page.getByRole('heading',{name:'Unsaved stop on day two',exact:true}).count(),0);
   await nav.getByRole('link',{name:'My Memories'}).click();
   await page.getByRole('region',{name:'My Memories'}).getByRole('button',{name:'Start trip'}).waitFor();
   assert.deepEqual(await read(),baseline);
@@ -178,24 +177,24 @@ for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls ali
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin&&!new URL(r.request().url()).pathname.startsWith('/api/')?r.continue():r.abort());
  await page.goto(base+'/trip/pip/preview');
- const toolbar=page.locator('.ww-myplan-toolbar');
+ const toolbar=page.locator('.ww-studio-bar');
  const date=toolbar.getByRole('combobox',{name:'Itinerary day'});
- const calendar=toolbar.getByText('Choose from calendar',{exact:true});
+ const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true});
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
  await date.waitFor();
  const height=async el=>(await el.boundingBox()).height;
  if(width>=1024) {
-  const row=await Promise.all([date,calendar.locator('..')].map(el=>el.boundingBox()));
+  const row=await Promise.all([date,calendar].map(el=>el.boundingBox()));
   assert.ok(row.every(box=>Math.abs(box.y-row[0].y)<=1 && Math.abs(box.height-row[0].height)<=1),'date controls share baseline');
   const schedule=page.getByRole('region',{name:'Schedule',exact:true});
   const dayWidth=(await page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true}).boundingBox()).width;
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(page,'Map');
   const map=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});
   await map.waitFor();
-  assert.equal(await schedule.isVisible(),false);
+  assert.equal(await schedule.isVisible(),true);
   assert.ok((await map.boundingBox()).width>=dayWidth,'focused map can expand once the adjacent itinerary is hidden');
   assert.ok(dayWidth>=Math.min(width,1440)*.55,'day workbench retains at least 55% for the map');
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+  await openPlanPage(page,'Day');
  }
  assert.ok(await height(date)>=44);
  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
@@ -206,10 +205,10 @@ for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls ali
  assert.ok(await noOverflow(),'open calendar does not widen My Plan');
  if(width<=390){
   assert.ok(await height(add)<110,'the Add stop button must not stretch to the height of an open calendar');
-  assert.ok(await height(calendar.locator('..'))<110,'a readable Calendar label must not be stacked letter by letter');
+  assert.ok(await height(calendar)<110,'a readable Calendar label must not be stacked letter by letter');
  }
  await calendar.click();
- await add.click();
+ await addStop(page);
  await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();
  assert.ok(await noOverflow(),'stop editor remains inside viewport');
 });
@@ -221,26 +220,24 @@ for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('sa
  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({json:{places:[],cities:[]}}):r.continue());
  await page.addInitScript(hasStay=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'toolbar-fixture',name:'Paris test',destination:'Paris, France',source:'manual',currency:'EUR',budget:0,accommodation:hasStay?'Hotel de Paris':'',transport:hasStay?'Metro':'',startDate:'2027-01-16',days:[{id:'one',items:[{id:'one',title:'[[Paris/7th arrondissement#Q243',time:'10:30',category:'Sightseeing'}]}]}])),hasStay);
  await page.goto(base+'/trip/pip/toolbar-fixture');
- const toolbar=page.locator('.ww-myplan-toolbar');
+ const toolbar=page.locator('.ww-studio-bar');
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
- const calendar=toolbar.getByText('Choose from calendar',{exact:true}).locator('..');
+ const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true}).locator('..');
  const stay=toolbar.getByRole('button',{name:hasStay?'Stay & transport':'Add stay & transport',exact:true});
- await add.waitFor();await stay.waitFor();
+ await add.waitFor();await openMenu(page,'Add stop');await stay.waitFor();
  await page.getByRole('heading',{name:'7th arrondissement',exact:true}).waitFor();assert.ok(await page.getByText(/Place name needs review/).isVisible());assert.match(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),/\[\[Paris\/7th arrondissement#Q243/);
  if(hasStay)await page.locator('.ww-stay-card').getByText('Hotel de Paris',{exact:true}).waitFor();
  const [a,c,l]=await Promise.all([add,calendar,stay].map(el=>el.boundingBox()));
  assert.ok(a&&c&&l,'both date and trip action groups are present');
  const date=await toolbar.getByRole('combobox',{name:'Itinerary day'}).boundingBox();
  assert.ok(date);
- if(width===320)assert.ok(c.y>=date.y+date.height-1,'the calendar wraps to its own row on the narrowest phone');
- else assert.ok(Math.abs(date.y-c.y)<=1&&Math.abs(date.height-c.height)<=1,'date and calendar aligned together');
- if(width>600)assert.ok(Math.abs(a.y-l.y)<=1&&Math.abs(a.height-l.height)<=1,'desktop/tablet trip actions share baseline and height');
- else assert.ok(l.y>=a.y+a.height,'phone stay action occupies its own readable row');
+ assert.ok(Math.abs(date.y-c.y)<=1&&Math.abs(date.height-c.height)<=1,'date and calendar aligned together');
+ assert.ok(l.y>=a.y+a.height,'stay action is nested below the primary entry on every device');
  assert.ok([a,c,l].every(box=>box.height>=44),'touch targets remain usable');
  const explore=page.getByRole('link',{name:'Add from Explore',exact:true});
  await explore.waitFor();assert.ok((await explore.boundingBox()).height>=44);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await add.click();await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();
+ await addStop(page);await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();
 });
 
 for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type roles scale at '+width,async t=>{
@@ -254,34 +251,34 @@ for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type role
  // Navigating among lazy workspaces may replace headings after the first one
  // becomes visible. Read all three connected, rendered headings in one frame,
  // without waiting for the expected font-size or weight thresholds.
- const values=async(section,card)=>{
-  const snapshot=await page.waitForFunction(({section,card})=>{
+ const values=async(section,card,plan)=>{
+  const snapshot=await page.waitForFunction(({section,card,plan})=>{
    const patterns=['^Melbourne manual$',section,card];
-   const headings=patterns.map((pattern,index)=>Array.from(document.querySelectorAll('h'+(index+1))).filter(el=>el.isConnected&&el.getClientRects().length>0&&new RegExp(pattern).test(el.textContent.trim())));
+   const headings=patterns.map((pattern,index)=>Array.from(document.querySelectorAll('h'+(index===1&&plan?3:index+1))).filter(el=>el.isConnected&&el.getClientRects().length>0&&new RegExp(pattern).test(el.textContent.trim())));
    if(headings.some(matches=>matches.length!==1))return null;
    const result=headings.map(([el])=>{const s=getComputedStyle(el);return {size:parseFloat(s.fontSize),weight:Number(s.fontWeight),line:parseFloat(s.lineHeight)}});
    return result.every(v=>Number.isFinite(v.size)&&v.size>0&&Number.isFinite(v.weight)&&v.weight>0&&Number.isFinite(v.line)&&v.line>0)?result:null;
-  },{section:section.source,card:card.source});
+  },{section:section.source,card:card.source,plan});
   try{return await snapshot.jsonValue();}finally{await snapshot.dispose();}
  };
  for(const [view,section,card] of [
-  ['plan',/^Day 1 ·/,/^Gallery ticket$/],
+  ['plan',/^Itinerary$/,/^Gallery ticket$/],
   ['spending',/^My Spending$/,/^Planned budget$/],
   ['memories',/^My Memories$/,/^Recorded visits$/],
  ]){
   await page.goto(base+'/trip/pip/type-fixture?view='+view);
   const h1=page.getByRole('heading',{name:'Melbourne manual',exact:true});
-  const h2=page.getByRole('heading',{level:2,name:section});
+  const h2=page.getByRole('heading',{level:view==='plan'?3:2,name:section});
   const h3=page.getByRole('heading',{level:3,name:card});
   await Promise.all([h1,h2,h3].map(heading=>heading.waitFor()));
-  const normal=await values(section,card);
+  const normal=await values(section,card,view==='plan');
   assert.ok(normal[0].size>=26&&normal[0].size<=28,JSON.stringify({view,normal}));
-  assert.ok(normal[1].size>=18&&normal[1].size<=20,JSON.stringify({view,normal}));
+  assert.ok(normal[1].size>=(view==='plan'?16:18)&&normal[1].size<=20,JSON.stringify({view,normal}));
   assert.equal(normal[2].size,16,JSON.stringify({view,normal}));
   assert.equal(normal[2].weight,650);
   assert.ok(normal.every(value=>value.line>=value.size));
   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
-  const zoom=await values(section,card);
+  const zoom=await values(section,card,view==='plan');
   assert.ok(zoom.every((v,i)=>v.size>=1.85*normal[i].size),JSON.stringify({view,normal,zoom}));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),view+' fits the viewport at 200%');
   if(view==='spending'){

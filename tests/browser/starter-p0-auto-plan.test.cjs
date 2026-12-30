@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test'), assert=require('node:assert/strict'),{chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787',origin=new URL(base).origin;
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local test only');
@@ -67,7 +68,7 @@ for(const [i,budget] of ['later','amount','free','zero'].entries())test('P0 remo
  await p.getByRole('button',{name:/^Show on map:/}).first().waitFor();
  await p.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'What If',exact:true}).click();
  await p.getByRole('button',{name:'Spend less',exact:true}).waitFor();
- await p.goto(url);await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await p.goto(url);await openPlanPage(p,'Settings');
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
  const region=p.getByRole('region',{name:'Trip budgets',exact:true});await region.getByRole('form',{name:'Edit planned budget'}).waitFor();
  const input=region.getByLabel('Planned budget ('+plan.currency+')');await input.fill('');await region.getByRole('button',{name:'Save planned budget'}).click();

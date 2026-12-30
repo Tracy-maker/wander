@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
 for(const width of [390,1024,1440])test('Pip helps users find real features in an existing trip at '+width,async t=>{
@@ -6,7 +7,7 @@ for(const width of [390,1024,1440])test('Pip helps users find real features in a
  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==base.origin)return r.abort();if(u.pathname.startsWith('/api/')){if(u.pathname==='/api/travel-agent')modelCalls++;return r.fulfill({status:503,json:{}});}return r.continue();});
  await p.addInitScript(()=>{if(sessionStorage.getItem('nav-help-fixture'))return;sessionStorage.setItem('nav-help-fixture','1');localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'tokyo-nav',name:'Tokyo test',destination:'Tokyo, Japan',currency:'JPY',budget:10000,startDate:'2027-03-20',days:[{id:'d1',items:[{id:'keep',title:'Keep this stop',category:'Sightseeing',time:'10:00'}]}]}]));});
  await p.goto(base.origin+'/trip/pip/tokyo-nav?view=plan');
- await p.getByRole('link',{name:'Plan with Pip',exact:true}).click();
+ await openPlanPage(p,'Find places');
  await p.getByRole('button',{name:'Draft with Pip',exact:true}).waitFor();
  await p.getByRole('link',{name:'Overview',exact:true}).click();
  const overview=p.getByRole('region',{name:'Overview',exact:true});const shortcut=overview.getByRole('link',{name:'Plan with Pip',exact:true});await shortcut.waitFor();await shortcut.click();

@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFile,mkdtemp,rm}=require('node:fs/promises');
@@ -23,7 +24,7 @@ test('an offline itinerary download reopens in a fresh offline tab without requi
  await p.goto(base+'/trip/pip/preview');
  assert.equal(await p.getByRole('button',{name:'Download trip plan'}).count(),0);
  await p.goto(base+'/trip/pip/offline');
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(p,'Settings');
  assert.equal(await p.getByText('View conversation with Pip',{exact:true}).count(),0);
  assert.equal(await p.getByText('Private test conversation',{exact:true}).count(),0);
  assert.equal(await p.getByText('Transport:',{exact:true}).count(),0);

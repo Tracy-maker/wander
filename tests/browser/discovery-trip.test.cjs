@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -134,12 +135,12 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  await page.locator('.ww-favorite-handoff').getByRole('button',{name:'Add Tokyo Trip Exhibition to this day'}).waitFor();
  assert.deepEqual(await savedPlans(),eventPlans,'the handoff opens the day without adding the event');
  await page.goto(base+'/trip/pip/fixture-melbourne?date=2026-12-17');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await openPlanPage(page,'Find places');
  const favorites=page.getByRole('region',{name:'Saved places for this city',exact:true});
  await favorites.getByRole('heading',{name:'Saved places near Melbourne'}).waitFor();
  assert.equal(await favorites.getByText('Tokyo Trip Exhibition',{exact:true}).count(),0,'only itinerary-city events are offered');
  await page.goto(base+'/trip/pip/fixture-tokyo?date=2026-12-18');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await openPlanPage(page,'Find places');
  const unlisted=favorites.getByRole('button',{name:'Tokyo Trip Exhibition is not listed for this day'});
  await unlisted.waitFor();
  assert.equal(await unlisted.isDisabled(),true,'the gap between listed dates cannot be scheduled');
@@ -160,7 +161,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  await addOnDay.waitFor();
  assert.equal(await addOnDay.isEnabled(),true,'another listed date is eligible');
  await page.getByLabel('Add places to',{exact:true}).selectOption('tokyo-1');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+ await openPlanPage(page,'Day');
  await page.getByLabel('Options for Tokyo Trip Exhibition',{exact:true}).click();
  await page.getByRole('button',{name:'Move to another day',exact:true}).click();
  const move=page.getByRole('form',{name:'Move stop'});
@@ -173,7 +174,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  assert.equal(afterMove[0].days[2].items[0].id,trip.days[0].items[0].id);
  assert.deepEqual(afterMove[0].days[2].items[0].eventListing.listedDates,['2026-12-17','2026-12-19']);
  assert.deepEqual(afterMove[1],eventPlans[1],'moving an event leaves the other trip untouched');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(page,'Settings');
  const dateInput=page.getByLabel('Start date',{exact:true});
  await dateInput.fill('2026-12-18');
  await page.getByRole('alert').filter({hasText:'is not listed for 2026-12-20'}).waitFor();
@@ -182,7 +183,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  await dateInput.fill('2026-12-15');
  await page.getByText('Start date updated.',{exact:true}).waitFor();
  await page.reload();
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+ await openPlanPage(page,'Day');
  await page.getByRole('heading',{name:'Day 3 · 2026-12-17',exact:true}).waitFor();
  const itinerary=page.getByRole('region',{name:'Itinerary',exact:true});
  await itinerary.getByRole('heading',{name:'Tokyo Trip Exhibition',exact:true}).waitFor();
@@ -270,7 +271,7 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await forecast.getByRole('button',{name:'Close weather forecast'}).click();
  await page.getByRole('heading',{name:'Day 2 · 2026-12-18',exact:true}).waitFor();
  await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'));
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(page,'Settings');
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
  await page.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();
  const logDate=page.getByLabel('Log date',{exact:true});
@@ -338,7 +339,7 @@ for(const mobile of [true,false])test('first Explore stop carries its city and e
  const map=page.getByRole('region',{name:"Map of this day's confirmed stops"});
  await map.getByText('1 pinned',{exact:true}).waitFor();
  await map.locator('.leaflet-container').waitFor();
- assert.equal(await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).getAttribute('aria-current'),'page');
+ assert.ok(await page.getByRole('region',{name:"Map of this day's confirmed stops"}).isVisible());
  const after=await snapshot();
  assert.equal(after.itineraries.length,1);
  assert.equal(after.itineraries[0].days[0].items.length,0);
@@ -381,7 +382,7 @@ for(const mobile of [true,false])test('direct Explore add from result and map fo
  const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1')));
  const dayUrl=base+'/trip/pip/fixture-tokyo?date=2026-12-18';
  await page.goto(dayUrl);
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await openPlanPage(page,'Find places');
  const panel=page.getByRole('region',{name:'Find places',exact:true});
  assert.equal(await panel.getByRole('combobox',{name:'Add places to'}).inputValue(),'tokyo-2');
  if(process.env.DISCOVERY_SCREENSHOTS)await page.screenshot({path:process.env.DISCOVERY_SCREENSHOTS+'/find-places-'+(mobile?'390':'1280')+'.png'});

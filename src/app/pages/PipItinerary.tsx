@@ -457,15 +457,12 @@ function ItineraryWorkspace({id}: {id: string}){
      {events.length>4&&<details><summary>Show all {events.length} saved events</summary><ul>{shownEvents.slice(4).map(renderSavedPlace)}</ul></details>}</>}
    </section>);
  const bookmarks=<nav className="ww-plan-bookmarks ww-plan-actions" aria-label="My Plan bookmarks">
-   {([{id:'day',label:'Day'},{id:'map',label:'Map'},{id:'places',label:'Find places'},{id:'settings',label:'Settings'}] as const).filter(page=>page.id!=='places'||!preview&&!archived).map(({id,label})=>
-    <Link key={id} to={planPageTo(id)} state={location.state} preventScrollReset aria-current={planPage===id?'page':undefined}>{label}</Link>)}
+   <Link to={planPageTo('day')} state={location.state} preventScrollReset>← Back to itinerary</Link>
   </nav>;
  return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell">
   <nav className="ww-itinerary-backbar ww-trip-quick-nav" aria-label="Plan navigation">
    <Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link>
    <TripOverviewLink active={workspace}/>
-   {!preview&&!archived&&workspace==='plan'&&planPage!=='places'&&
-    <Link className="ww-control" data-variant="primary" to={{...planPageTo('places'),hash:'#trip-pip-actions'}}>Plan with Pip</Link>}
   </nav>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>

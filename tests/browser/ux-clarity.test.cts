@@ -36,6 +36,7 @@ for (const width of [390,1280]) test('the day and replacement option come first 
  });
  assert.equal(first,true);
  const before=await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
+ const menu=page.getByLabel('Options for Tokyo Trip Garden',{exact:true});await menu.click();
  const trigger=page.getByRole('button',{name:'Change place for Tokyo Trip Garden'});
  await trigger.focus();
  await page.keyboard.press('Enter');
@@ -44,7 +45,7 @@ for (const width of [390,1280]) test('the day and replacement option come first 
  assert.equal(await form.getByRole('combobox',{name:'Map location'}).evaluate(el=>el===document.activeElement),true);
  await form.getByRole('button',{name:'Cancel',exact:true}).focus();
  await page.keyboard.press('Enter');
- await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Change place for Tokyo Trip Garden');
+ await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Options for Tokyo Trip Garden');
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),before);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
 });

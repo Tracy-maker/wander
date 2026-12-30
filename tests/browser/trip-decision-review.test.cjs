@@ -1,3 +1,4 @@
+const {openMenu,openReview,closeReview}=require('./my-plan-navigation.cjs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {chromium}=require('playwright');
@@ -38,17 +39,19 @@ for(const width of [390,1280])test('saved day review explains results without AI
  await page.goto(base+'/trip/pip/review-fixture');
  const snapshots=()=>page.evaluate(()=>[localStorage.getItem('wander.pip.itineraries.v1'),localStorage.getItem('wanderwhiz.trip.v1')]);
  const before=await snapshots();
+ await openReview(page);
  const review=page.locator('details.ww-trip-decision-review');
  const tools=page.getByRole('region',{name:'Plan tools'});
  const summary=tools.getByText('Check this day’s plan',{exact:true});
  await summary.waitFor();
- assert.ok(await summary.evaluate((el,w)=>w>700?el.getBoundingClientRect().top<document.querySelector('.ww-trip-manual-focus').getBoundingClientRect().top:el.getBoundingClientRect().top>document.querySelector('.ww-trip-manual-focus').getBoundingClientRect().top,width),'desktop tools remain nearby; on mobile the itinerary comes first');
+ assert.ok(await page.getByRole('dialog',{name:'Review or replan this day'}).isVisible());
  assert.equal(await tools.locator('details[open]').count(),0);
  await tools.getByText('Review times, weather and trip spending.',{exact:true}).waitFor();
+ await closeReview(page);await openMenu(page,'Add stop');
  const explore=page.getByRole('link',{name:'Add from Explore',exact:true});
  await explore.waitFor();
  assert.match(await explore.getAttribute('href'),/\/attractions\?/);
- assert.ok(await page.getByRole('button',{name:'Add day',exact:true}).isVisible());
+ await openMenu(page,'More options');assert.ok(await page.getByRole('button',{name:'Add day',exact:true}).isVisible());await openReview(page);
 
  await review.getByText('Check this day’s plan',{exact:true}).click();
  await review.getByRole('heading',{name:/Overlapping stop times.*Confirmed issue/}).waitFor();
@@ -74,7 +77,7 @@ for(const width of [390,1280])test('saved day review explains results without AI
  assert.equal(agentCalls,0);
  assert.deepEqual(await snapshots(),before);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
- await page.getByRole('button',{name:'Next day',exact:true}).click();
+ await closeReview(page);await page.getByRole('button',{name:'Next day',exact:true}).click();await openReview(page);
  await review.getByText('Check this day’s plan',{exact:true}).click();
  await review.getByRole('heading',{name:/Weather not verified/}).waitFor();
  assert.equal(await review.getByRole('heading',{name:/Precipitation may affect/}).count(),0);

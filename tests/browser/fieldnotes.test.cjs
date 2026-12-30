@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -44,16 +45,17 @@ for(const width of [320,390,768,1440])test('Fieldnotes: all sixteen real views, 
    const unpinned=page.getByText('Unpinned favorite',{exact:true});if(!await unpinned.isVisible())await page.getByText(/4 saved places in Tokyo/).click();await unpinned.waitFor();
   }
   if(name==='day'){
+   const schedule=page.getByRole('region',{name:'Schedule',exact:true});
+   await schedule.waitFor();
+   if(width<960){assert.equal(await page.locator('.ww-itinerary-map-pane:visible').count(),0);await openPlanPage(page,'Map');}
    const map=page.locator('.ww-itinerary-map-pane:visible .ww-myplan-map-surface');
-   await map.waitFor();assert.ok((await map.boundingBox()).height>=510);
-   if(width>=960){const [m,l]=await Promise.all([map.boundingBox(),page.getByRole('region',{name:'Schedule',exact:true}).boundingBox()]);assert.ok(m.width>=width*.55);assert.ok(m.x+m.width<=l.x+1,'schedule does not cover map');}
-   const toggle=page.getByRole('button',{name:'Hide itinerary',exact:true});const expand=page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByRole('button',{name:'Full screen',exact:true});
+   await map.waitFor();assert.ok((await map.boundingBox()).height>=350);
+   if(width>=960){const [m,l]=await Promise.all([map.boundingBox(),schedule.boundingBox()]);assert.ok(m.width>l.width);assert.ok(l.x+l.width<=m.x+1,'timeline is left of the map');}
+   const expand=page.getByRole('region',{name:"Map of this day's confirmed stops"}).getByRole('button',{name:'Full screen',exact:true});
    await expand.click();await page.getByRole('dialog',{name:'Full-screen itinerary map'}).waitFor();await page.keyboard.press('Escape');
-   await toggle.click();
-   assert.equal(await page.getByRole('region',{name:'Schedule',exact:true}).isVisible(),false);
-   await page.getByRole('button',{name:'Day itinerary',exact:true}).click();assert.equal(await page.getByRole('region',{name:'Schedule',exact:true}).isVisible(),true);
+   if(width<960){await openPlanPage(page,'Day');assert.equal(await schedule.isVisible(),true);}
   }
-  if(name==='map'){const map=page.locator('.ww-itinerary-map-pane:visible .ww-myplan-map-surface');await map.waitFor();assert.ok((await map.boundingBox()).width>=width*.85);}
+  if(name==='map'){const map=page.locator('.ww-itinerary-map-pane:visible .ww-myplan-map-surface');await map.waitFor();assert.ok((await map.boundingBox()).width>=width*(width<960?.85:.50));}
   if(name==='whatif'){for(const label of ['Bad weather','Sleep more','Walk less','Spend less','Less time','Skip a stop'])await page.getByRole('button',{name:label,exact:true}).waitFor();}
   if(process.env.FIELDNOTES_SCREENSHOTS&&[390,768,1440].includes(width)){fs.mkdirSync(process.env.FIELDNOTES_SCREENSHOTS,{recursive:true});await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo({top:0,behavior:'instant'})});await page.waitForTimeout(180);await page.screenshot({path:path.join(process.env.FIELDNOTES_SCREENSHOTS,name+'-'+width+'.png'),fullPage:true});}
  }

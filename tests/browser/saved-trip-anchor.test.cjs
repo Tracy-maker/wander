@@ -1,3 +1,4 @@
+const {openPlanPage,addStop}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -45,7 +46,7 @@ for(const width of [390,1280])test('Jakarta opens its own zero-pin map and rejec
   return route.continue();
  });
  await p.goto(base+'/trip/pip/jkt-trip');
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(p,'Map');
  const map=p.getByRole('region',{name:"Map of this day's confirmed stops"});
  await map.getByText(/Showing the Jakarta.* city map/).waitFor();
  assert.equal(await map.locator('.leaflet-container').isVisible(),true);
@@ -53,8 +54,8 @@ for(const width of [390,1280])test('Jakarta opens its own zero-pin map and rejec
  assert.equal(await p.getByText('Confirm saved destination',{exact:true}).count(),0);
  assert.equal(geocodes,1);
  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).city.lat,cityKey),jakarta.latitude);
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
- await p.getByRole('button',{name:'Add stop',exact:true}).click();
+ await openPlanPage(p,'Day');
+ await addStop(p);
  const form=p.getByRole('form',{name:'Add a stop',exact:true});
  await form.getByText(/Search places near Jakarta/).click();
  assert.equal(await form.getByLabel('Map location',{exact:true}).getByText('Melbourne Market',{exact:false}).count(),0);
@@ -68,7 +69,7 @@ for(const width of [390,1280])test('Jakarta opens its own zero-pin map and rejec
  await form.getByRole('button',{name:'Save stop',exact:true}).click();
  await p.getByRole('heading',{name:'Call family',exact:true}).waitFor();
  await p.reload();
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(p,'Map');
  await map.getByText(/Showing the Jakarta.* city map/).waitFor();
  assert.equal(geocodes,1,'verified saved anchor survives reload');
  const stop=await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].days[0].items[0],listKey);

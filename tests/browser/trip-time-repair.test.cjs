@@ -1,3 +1,4 @@
+const {openReview}=require('./my-plan-navigation.cjs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {chromium}=require('playwright');
@@ -32,6 +33,7 @@ async function fixture(t,width){
  });
  await page.goto(base+'/trip/pip/repair-fixture');
  const snapshot=()=>page.evaluate(({tripKey,spendingKey})=>[localStorage.getItem(tripKey),localStorage.getItem(spendingKey)],{tripKey,spendingKey});
+ await openReview(page);
  const review=page.locator('details.ww-trip-decision-review');
  await review.getByText('Check this day’s plan',{exact:true}).click();
  const clash=review.getByRole('listitem').filter({hasText:'Overlapping stop times'});

@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -79,7 +80,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  if(width===1440){
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
   await nav.getByRole('link',{name:'My Plan',exact:true}).click();
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.ww-route-estimate-card')?.textContent?.includes('4.0'));
@@ -180,7 +181,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  await panel.getByRole('button',{name:'Undo last change'}).waitFor();
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
  await nav.getByRole('link',{name:'My Plan',exact:true}).click();
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+ await openPlanPage(page,'Day');
  await page.getByRole('region',{name:'Schedule',exact:true}).waitFor();
  assert.match(await page.getByRole('region',{name:'Schedule',exact:true}).innerText(),/Flexible B[\s\S]*Flexible D[\s\S]*Flexible C/);
  await nav.getByRole('link',{name:'What If',exact:true}).click();

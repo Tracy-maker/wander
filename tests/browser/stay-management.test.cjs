@@ -1,3 +1,5 @@
+const {openMenu}=require('./my-plan-navigation.cjs');
+const {openPlanPage,openStay}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -14,7 +16,7 @@ for(const width of [320,1280])test('accommodation remains optional and survives 
  localStorage.setItem('stay-fixture','1');
  localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'lodging-fixture',name:'Perth trip',destination:'Perth, Australia',startDate:'2030-01-01',budget:500,currency:'AUD',createdAt:'2026-12-10T00:00:00Z',accommodation:'Legacy hotel note',days:[{items:[]},{items:[]},{items:[]},{items:[]}]}]));});
  await p.goto(base+'/trip/pip/lodging-fixture');
- await p.getByRole('button',{name:'Stay & transport',exact:true}).click();
+ await openStay(p,'Stay & transport');
  const dialog=p.getByRole('dialog',{name:'Stay & transport'});
  const add=async(name,from,to,price)=>{
  await dialog.getByRole('button',{name:'Add accommodation',exact:true}).click();
@@ -63,8 +65,8 @@ test('confirmed hotel transfer flows through one shared whole-day route request'
  localStorage.setItem('wander.trip.stays.v1.guest:hotel-route',JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:'hotel-route',stays:[stay('Hotel A','2030-01-01',date,-31.95,115.86),stay('Hotel B',date,'2030-01-03',-31.97,115.88)]}));
  },date);
  await p.goto(base+'/trip/pip/hotel-route');
- await p.getByLabel('Itinerary day',{exact:true}).selectOption({label:'Day 2 of 3 · '+date});
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await p.getByLabel('Itinerary day',{exact:true}).selectOption({index:1});
+ await openPlanPage(p,'Map');
  await p.getByRole('button',{name:'Walk',exact:true}).click();
  await p.getByRole('button',{name:'Show route',exact:true}).click();
  await p.getByText(/Today’s free routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
@@ -94,7 +96,7 @@ test('hotel return loops respect whole-day supplier limits and keep independent 
     localStorage.setItem('wander.trip.stays.v1.guest:lisbon-hotel',JSON.stringify({schema:1,kind:'wanderwhiz-accommodation',tripId:'lisbon-hotel',stays:[{id:'hotel',name:'Confirmed Lisbon hotel',checkIn:'2030-01-01',checkOut:'2030-01-03',point:{name:'Confirmed Lisbon hotel',latitude:38.715,longitude:-9.145,confirmation:'user-confirmed'},estimate:null}]}));
    },{count,date});
    await p.goto(base+'/trip/pip/lisbon-hotel?date='+date);
-   await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+   await openPlanPage(p,'Map');
    await p.getByRole('button',{name:'Walk',exact:true}).click();
    await p.getByRole('button',{name:'Show route',exact:true}).click();
    if(count===10){
@@ -142,7 +144,7 @@ test('a saved day endpoint whose hotel location changes needs review rather than
    localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'JPY',expenses:[{id:'paid',name:'Hotel deposit',amount:1234,currency:'JPY',category:'Accommodation',day:'2026-10-10',itineraryId:'stay-reviewed'}]}));
   },{key,date});
   await p.goto(base+'/trip/pip/stay-reviewed?date='+date);
-  await p.getByRole('button',{name:/^(?:Add )?stay & transport$/i}).click();
+  await openMenu(p,'Add stop');await p.getByRole('button',{name:/^(?:Add )?stay & transport$/i}).click();
   const dialog=p.getByRole('dialog',{name:'Stay & transport'});
   await dialog.getByText('Kyoto Hotel · 2030-01-01 to 2030-01-03',{exact:true}).click();
   await dialog.getByRole('button',{name:'Edit stay'}).click();
@@ -151,7 +153,7 @@ test('a saved day endpoint whose hotel location changes needs review rather than
   await form.getByLabel('Address (optional)').fill('New Kyoto location, Japan');
   await form.getByRole('button',{name:'Save accommodation'}).click();
   await dialog.getByRole('button',{name:'Close',exact:true}).click();
-  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(p,'Map');
   const panel=p.locator('details').filter({has:p.getByText('Accommodation route endpoints',{exact:true})});
   await panel.getByText(/Route totals do not include that endpoint/).waitFor();
   const select=panel.locator('label').filter({hasText:'Return to'}).locator('select');

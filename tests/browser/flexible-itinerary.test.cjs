@@ -1,3 +1,4 @@
+const {openPlanPage,addStop:openStopEditor,openStay,openMenu,stopAction}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -12,7 +13,7 @@ const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 const heading=(p,name)=>p.getByRole('heading',{name,exact:true});
 const day=p=>p.getByRole('combobox',{name:'Itinerary day'});
-const dayOptions=p=>p.getByLabel('Day options',{exact:true});
+const dayOptions=p=>p.getByLabel('More options',{exact:true});
 const options=(p,title)=>p.getByLabel('Options for '+title,{exact:true});
 const stops=p=>p.getByRole('list',{name:'Stops for this day'}).getByRole('heading');
 const seed=async(p,useTiles=false,extraSaved=[])=>{
@@ -36,7 +37,7 @@ const seed=async(p,useTiles=false,extraSaved=[])=>{
  },{itineraryKey,actualKey,extraSaved});
 };
 async function addStop(p,title){
- await button(p,'Add stop').click();
+ await openStopEditor(p);
  await p.getByLabel('Stop name',{exact:true}).fill(title);
  await button(p,'Save stop').click();
 }
@@ -55,23 +56,23 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  const calendar=p.getByLabel('Trip calendar',{exact:true}),plans=p.getByRole('region',{name:'Your plans',exact:true});
  assert.equal(await calendar.isVisible(),false,'calendar opens only when requested');
  assert.equal(await plans.isVisible(),false,'settings do not crowd the day view');
- await p.getByText('Choose from calendar',{exact:true}).click();
+ await p.getByRole('button',{name:'Calendar',exact:true}).click();
  await calendar.getByRole('button',{name:'27 Day 2'}).click();
  assert.equal(await calendar.isVisible(),false,'a calendar selection directly returns to the itinerary');
  await heading(p,'Day 2 · 2027-04-27').waitFor();
 
- await button(p,'Add day').click();
+ await openMenu(p,'More options');await button(p,'Add day').click();
  await heading(p,'Day 3 · 2027-04-28').waitFor();
  await p.getByText(/No stops planned/).waitFor();
  await dayOptions(p).click();
  await button(p,'Remove day').click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await p.getByRole('group',{name:'Confirm removing day'}).count(),0,'an empty day removes directly');
- for(let i=0;i<9;i++)await button(p,'Add day').click();
+ for(let i=0;i<9;i++){await openMenu(p,'More options');await button(p,'Add day').click();}
  await heading(p,'Day 11 · 2027-05-06').waitFor();
  await button(p,'Previous day').click();
  await heading(p,'Day 10 · 2027-05-05').waitFor();
- await day(p).selectOption({label:'Day 1 of 11 · 2027-04-26'});
+ await day(p).selectOption({index:0});
 
  for(let i=4;i<=11;i++)await addStop(p,'Additional stop '+i);
  assert.equal(await stops(p).count(),11);
@@ -106,16 +107,16 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(await stops(p).count(),11,'the destination retains 2 and receives 9');
  assert.deepEqual((await stops(p).allTextContents()).slice(0,5),['Keep tomorrow’s existing brunch','Changed coffee stop','Royal Botanic Gardens','Queen Victoria Market','National Gallery of Victoria']);
  const schedule=p.getByRole('region',{name:'Schedule'});
- assert.ok(await p.getByRole('list',{name:'Stops for this day'}).evaluate(el=>el.scrollHeight>el.clientHeight));
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ assert.ok(await schedule.evaluate(el=>el.scrollHeight>el.clientHeight));
+ await openPlanPage(p,'Map');
  const pins=p.locator('.ww-itinerary-pin');
  await pins.nth(2).waitFor();
  assert.equal(await pins.count(),3);
- assert.equal(await schedule.isVisible(),false);
+ assert.equal(await schedule.isVisible(),true);
  const canvas=await p.locator('.ww-myplan-map-surface').boundingBox();
  assert.ok(canvas&&canvas.height>=540&&canvas.height<=850);
 
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(p,'Settings');
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
  await p.getByText('Stop cost estimates (optional)',{exact:true}).click();
  const costForm=p.getByRole('form',{name:'Estimate for Changed coffee stop',exact:true});
@@ -139,7 +140,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await p.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true}).click();
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.equal(await stops(p).count(),11);
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(p,'Settings');
  const download=p.waitForEvent('download');
  await button(p,'Download trip plan').click();
  const out=await download;
@@ -158,18 +159,17 @@ test('compact 390px mobile separates Day and Map and edits old manual plans',asy
  await dayOptions(p).click();
  assert.equal(await button(p,'Remove day').isDisabled(),true);
  await dayOptions(p).click();
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(p,'Map');
  await p.locator('.ww-itinerary-pin').first().waitFor();
  assert.equal(await p.getByRole('region',{name:'Schedule'}).isVisible(),false);
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+ await openPlanPage(p,'Day');
  await addStop(p,'New mobile stop');
  await heading(p,'New mobile stop').waitFor();
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  const phoneSchedule=await p.getByRole('region',{name:'Schedule',exact:true}).boundingBox();
  assert.ok(phoneSchedule);
- assert.equal(await p.locator('.ww-myplan-map-surface').isVisible(),true,
-  'the Day view retains the map and the schedule');
- assert.ok(phoneSchedule.y<(await p.locator('.ww-myplan-map-surface').boundingBox()).y,'mobile itinerary comes before the map');
+ assert.equal(await p.locator('.ww-myplan-map-surface').isVisible(),false,
+  'the Day view focuses the itinerary; the map is available on its separate view');
  const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'fixed');
@@ -217,8 +217,8 @@ if(process.env.WW_SCREENSHOTS)test('capture actual desktop and mobile itinerary 
   await heading(p,'Day 1 · 2027-04-26').waitFor();
   await addStop(p,'Federation Square photo stop');
   await addStop(p,'Yarra River walk');
-  for(let i=0;i<9;i++)await button(p,'Add day').click();
-  await day(p).selectOption({label:'Day 1 of 11 · 2027-04-26'});
+  for(let i=0;i<9;i++){await openMenu(p,'More options');await button(p,'Add day').click();}
+  await day(p).selectOption({index:0});
   const panel=p.getByRole('region',{name:'Itinerary',exact:true});
   async function screenshot(path){
    const close=button(p,'Dismiss Pip greeting');
@@ -231,7 +231,7 @@ if(process.env.WW_SCREENSHOTS)test('capture actual desktop and mobile itinerary 
   }
   await screenshot('wanderwhiz-trip-'+name+'.png');
   if(name==='mobile'){
-   await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+   await openPlanPage(p,'Map');
    await p.waitForFunction(()=>[...document.querySelectorAll('.leaflet-tile')].some(img=>img.complete&&img.naturalWidth>2),{},{timeout:6500}).catch(()=>{});
    await screenshot('wanderwhiz-trip-mobile-map.png');
   }
@@ -316,11 +316,11 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('link',{name:'Log spending for this day',exact:true}).count(),0);
  assert.equal(await p.getByText('Not estimated yet',{exact:true}).count(),0);
- await button(p,'Add stay & transport').click();
+ await openStay(p,'Add stay & transport');
  await p.getByLabel('Transport (optional)',{exact:true}).fill('Flight to Tokyo, then metro');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  await p.reload();
- await button(p,'Stay & transport').click();await button(p,'Edit stay & transport').click();
+ await openStay(p,'Stay & transport');await button(p,'Edit stay & transport').click();
  assert.equal(await p.getByLabel('Transport (optional)',{exact:true}).inputValue(),'Flight to Tokyo, then metro');
  await p.getByLabel('Transport (optional)',{exact:true}).fill('');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
@@ -328,7 +328,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await button(p,'Close').click();
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await openPlanPage(p,'Find places');
  await button(p,'Choose city to explore').click();
  await p.getByRole('combobox',{name:'City name',exact:true}).fill('Tokyo');
  await button(p,'Search').click();
@@ -344,7 +344,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  assert.equal(await favorites.getByText('Melbourne Market',{exact:true}).count(),0);
  await button(p,'Add Tokyo Test Park to this day').click();
  await button(p,'Tokyo Test Park already on this day').waitFor();
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+ await openPlanPage(p,'Day');
  await heading(p,'Tokyo Test Park').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
  await p.getByRole('button',{name:/^Show on map: /}).waitFor();
@@ -355,7 +355,7 @@ for(const width of [390,1280])test('change a single place without changing its t
  const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(8000);
  await seed(p,false,[{id:'library',name:'State Library',kind:'attraction',latitude:-37.8098,longitude:144.9649}]);
  await p.goto(base+'/trip/pip/melbourne-legacy');
- const edit=()=>button(p,'Change place for Queen Victoria Market').click();
+ const edit=()=>stopAction(p,'Queen Victoria Market','Change place for Queen Victoria Market');
  const form=p.getByRole('form',{name:'Change place',exact:true});
  await edit();
  await form.getByLabel('Map location',{exact:true}).selectOption('park');

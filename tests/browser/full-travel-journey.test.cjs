@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -32,7 +33,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  const tripUrl=page.url();
  await page.getByRole('heading',{name:'Day 1 · 2027-04-12',exact:true}).waitFor();
  await page.getByRole('button',{name:'Weather for this day',exact:true}).waitFor();
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await openPlanPage(page,'Find places');
  await page.getByRole('link',{name:'Explore Tokyo',exact:true}).click();
  await page.getByRole('button',{name:'Explore Tokyo Pocket Garden',exact:true}).click();
  await page.getByRole('dialog',{name:'Tokyo Pocket Garden',exact:true}).getByRole('button',{name:'Add Tokyo Pocket Garden to a trip',exact:true}).click();
@@ -50,7 +51,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await page.getByRole('checkbox',{name:'Tokyo Pocket Garden',exact:true}).check();
  await page.getByRole('button',{name:'Mark day reviewed',exact:true}).click();
 
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(page,'Settings');
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
  const budgets=page.getByRole('region',{name:'Trip budgets',exact:true});
  await budgets.getByLabel('Planned budget (JPY)',{exact:true}).fill('5000');

@@ -1,3 +1,4 @@
+const {openStay}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -39,7 +40,7 @@ for(const width of [320,1280])test('Pip transport notes retain longer content an
  await p.getByRole('region',{name:'Trip draft',exact:true}).getByLabel('Departure city',{exact:true}).fill('Melbourne, Australia');
  await p.getByRole('button',{name:'Save to My Trip',exact:true}).click();await p.waitForURL('**/trip/pip/*');
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].transport,savedKey),manual);
- await p.getByRole('button',{name:'Stay & transport',exact:true}).click();
+ await openStay(p,'Stay & transport');
  const dialog=p.getByRole('dialog',{name:'Stay & transport',exact:true});
  await dialog.getByText(manual,{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Edit stay & transport',exact:true}).click();await layout();
@@ -47,7 +48,7 @@ for(const width of [320,1280])test('Pip transport notes retain longer content an
  await dialog.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  await dialog.getByRole('status').filter({hasText:'Stay and transport saved.'}).waitFor();
  await dialog.getByRole('button',{name:'Close',exact:true}).click();await p.reload();
- await p.getByRole('button',{name:'Stay & transport',exact:true}).click();
+ await openStay(p,'Stay & transport');
  await dialog.getByText(edited,{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
  assert.equal(await field.inputValue(),edited);assert.equal(calls,1);

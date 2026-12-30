@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -186,13 +187,13 @@ test('first-time and returning planners can move between journeys without replac
   localStorage.setItem(k,JSON.stringify([...current,...['Melbourne','Paris'].map(city=>({id:'legacy-'+city,destination:city,budget:400,currency:'AUD',startDate:'2024-01-01',days:[{items:[]}]}))]));
   localStorage.setItem('wander.trip.lifecycle.v1.legacy-Paris',JSON.stringify({stage:'finished',finishedOn:'2024-01-01',report:{from:'2024-01-01',to:'2024-01-01',days:1,planned:0,unconfirmed:0}}));
  },tripKey);
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(p,'Settings');
  const newTrip=p.getByRole('group',{name:'Start a separate trip',exact:true}).getByRole('link',{name:'Make a trip',exact:true});
  await newTrip.click();
  await form.getByRole('link',{name:'Cancel',exact:true}).click();
  await p.waitForURL(firstUrl);
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(p,'Settings');
  await newTrip.click();
  await form.getByLabel('Destination',{exact:true}).fill('Seoul');
  const previous=await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0],tripKey);
@@ -286,7 +287,7 @@ test('Custom dates save a five-month trip and open later calendar months on a ph
  await review.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await p.waitForURL('**/trip/pip/*');
  await p.reload();
- await p.getByText('Choose from calendar',{exact:true}).click();
+ await p.getByRole('button',{name:'Calendar',exact:true}).click();
  const months=p.getByRole('combobox',{name:'Calendar month',exact:true});
  await months.selectOption('2027-06');
  await p.getByRole('heading',{name:'June 2027',exact:true}).waitFor();
