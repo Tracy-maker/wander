@@ -176,3 +176,22 @@ test('model-ingress clears unsupported positive costs and guarantees while prese
  assert.equal(readItineraries(storage)[0].days[0].items[2].estimate,22);
  assert.equal(readItineraries(storage)[0].days[0].items[0].estimate,null);
 });
+
+test('natural one-day city requests are structured plans, not unverified chat prose',async()=>{
+ const {isPipTripCreationRequest}=await import('../src/utils/pipItinerary.ts');
+ const {pipTravelRequest}=await import('../src/utils/pipTravelRequest.ts');
+ const question='Plan one day in Tokyo on 24 March 2027 for one traveller, budget AUD 300, departing Melbourne. Use named places and mark unknown prices and opening times.';
+ assert.equal(isPipTripCreationRequest(question),true);
+ assert.equal(isPipTripCreationRequest('Can you tell me what to do in Tokyo for one day?'),false);
+ assert.deepEqual(pipPlanningChoices(question),{days:1,budget:{amount:300,currency:'AUD'},startDate:'2027-03-24',travelerCount:1});
+ const travel=pipTravelRequest(question,null);
+ assert.match(travel.destination??'',/^Tokyo(?:, Japan)?$/);
+ assert.match(travel.departureCity??'',/^Melbourne(?:, Australia)?$/);
+ const prose=await runTravelAgent({question},{complete:async(_m,_t,_s,intent)=>{assert.equal(intent,'itinerary-draft');return {content:'Flight AUD 250, Meiji Shrine open 05:00–18:00.'};}});
+ assert.equal(prose.itinerary,undefined);assert.equal(prose.itineraryIncomplete,true);
+ assert.doesNotMatch(prose.answer,/250|05:00/);
+ const valid=await runTravelAgent({question},{complete:async()=>({content:JSON.stringify({destination:travel.destination,currency:'JPY',budget:1000,days:[{items:[{title:'Museum visit',time:'10:00',category:'Sightseeing',estimate:2}]}]})})});
+ assert.equal(valid.itinerary?.startDate,'2027-03-24');assert.equal(valid.itinerary?.currency,'AUD');assert.equal(valid.itinerary?.budget,300);assert.equal(valid.itinerary?.days[0].items[0].estimate,null);
+ const missing=await runTravelAgent({question:'Plan two days in Paris'},{complete:async()=>assert.fail('Missing budget must not generate unverified prose')});
+ assert.match(missing.answer,/budget/i);
+});

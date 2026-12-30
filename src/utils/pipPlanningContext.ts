@@ -1,5 +1,5 @@
 import {datedModelEvent,unsupportedModelGuarantee,neutralModelTitle} from './pipModelClaims.ts';
-import {isPipTripCreationRequest,validDate,MAX_TRIP_DAYS} from './pipItinerary.mjs';
+import {isPipTripCreationRequest,normalizePipDayPlanRequest,validDate,MAX_TRIP_DAYS} from './pipItinerary.mjs';
 import {MAX_TRAVELERS} from './tripParty.ts';
 import type {ItineraryDraft} from './pipItinerary.mjs';
 import {currencyDecimals,LOCAL_CURRENCIES} from './tripCurrency.ts';
@@ -146,7 +146,7 @@ export function pipPlanningChoices(question:string,activePlan:PlanningTurn[]|nul
  let budgetSeen=false,scopedSeen=false,needsBudgetClarification=false,needsCurrencyClarification=false,dateSeen=false,partySeen=false,needsDateClarification=false,needsPartyClarification=false;
  for(let i=turns.length-1;i>=0;i--){
   const turn=turns[i];if(turn.role!=='user')continue;
-  const text=turn.content,previousQuestion=turns[i-1]?.role==='assistant'?turns[i-1].content:'';
+  const text=normalizePipDayPlanRequest(turn.content),previousQuestion=turns[i-1]?.role==='assistant'?turns[i-1].content:'';
   const duration=text.match(/\b(\d{1,3})(?:[ -](?:day|days))\b|(?<!\d)(\d{1,3})\s*天/u);
   const count=duration?Number(duration[1]||duration[2]):undefined;
   if(days===undefined&&count!==undefined&&count>=1&&count<=MAX_TRIP_DAYS)days=count;

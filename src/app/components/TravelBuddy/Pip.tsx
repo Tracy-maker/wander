@@ -42,7 +42,7 @@ type PipStyle = CSSProperties & {'--pip-size'?: string; '--pip-launch-size'?: st
 type DragTarget = 'launcher' | 'panel';
 type DragGesture = {kind: DragTarget; id: number; x: number; y: number; left: number; top: number; width: number; height: number; moved: boolean};
 const topics: Record<string,string>={'/':'Plan a trip','/maps':'Find local food','/attractions':'Discover things to do','/weather':'What should I pack?','/events':'Find events','/time':'Understand local time','/trip':'Plan my trip'};
-const planRequest=(text: string)=>/\b(?:itinerary|(?:plan|make|create).{0,45}(?:trip|travel)|travel plan)\b|行程|旅行计划/i.test(text);
+const planRequest=(text: string)=>isPipTripCreationRequest(text)||/\b(?:itinerary|(?:plan|make|create).{0,45}(?:trip|travel)|travel plan)\b|行程|旅行计划/i.test(text);
 const planTerm=/\bitinerar(?:y|ies)\b/i;
 function everydayPlanWords(answer:string){
  return answer.replace(/https?:\/\/[^\s<>]+|\b(?:(?:travel|trip) )?itinerar(?:y|ies)\b/gi,match=>{

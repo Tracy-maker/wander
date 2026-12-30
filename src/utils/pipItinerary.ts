@@ -119,9 +119,25 @@ export function pipTripLimitMessage({count}:DeviceTripLimitError,{draft=false,ch
  return 'You already have '+count+' saved trips on this device. Delete one in My Trip before '+(draft?'saving this draft. Your draft is still here.':'planning a new trip.');
 }
 
+// Natural requests such as “plan one day in Tokyo” are still new travel
+// plans, not unrestricted travel chat. Normalise only this explicit pattern;
+// preserve the original request in the conversation and avoid inferring dates.
+export function normalizePipDayPlanRequest(text:string){
+ const words=['a','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen'];
+ const prefix=/^((?:(?:please|can you|could you|would you|help me)\s+)*(?:plan|draft|create|make|generate)\s+)(?:(?:me|my)\s+)?(\d{1,3}|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen)[- ]days?\s+(in|to|around)\s+(?=[\p{L}\p{M}])/iu;
+ if(!prefix.test(text.trim()))return text;
+ const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
+ return text.trim().replace(prefix,(_m,verb:string,amount:string,where:string)=>{
+  const n=words.indexOf(amount.toLowerCase());
+  return verb+(n===0?1:n>0?n:Number(amount))+'-day trip '+where+' ';
+ }).replace(/\bon\s+(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/iu,
+  (_m,day:string,month:string,year:string)=>'starting '+year+'-'+String(months.indexOf(month.toLowerCase())+1).padStart(2,'0')+'-'+day.padStart(2,'0'))
+ .replace(/\b(one|two|three|four|five|six)\s+travell?ers?\b/iu,(_m,count:string)=>words.indexOf(count.toLowerCase())+' travelers')
+ .replace(/\bdeparting\s+(?!from\b|on\b|at\b)(?=[\p{L}\p{M}])/iu,'departing from ');
+}
 // Keep the browser’s capacity check aligned with the server’s plan intent.
 export function isPipTripCreationRequest(text:string){
- const q=text.trim();
+ const q=normalizePipDayPlanRequest(text).trim();
  // Suggestions about a saved trip or destination are not new trip plans.
  const advice=/^(?:(?:please|can you|could you|would you)\s+)*(?:(?:suggest|give me)\s+(?:some |a few |good |the best )?(?:places|things|restaurants|activities|tips|ideas|recommendations|advice)\b|make\s+(?:changes|edits|updates|adjustments)\b)/iu.test(q);
  return !advice&&/^(?:(?:please|can you|could you|would you|i want you to|i['’]d like you to)\s+)*(?:plan|make|draft|create|build|suggest|give me|put together|generate|help me (?:plan|make|create)).{0,75}\b(?:trip|itinerary|travel plan)\b|^(?:(?:请|帮我|麻烦(?:你)?|能不能|可以帮我|我想让你)\s*)*(?:规划|安排|做|制定|设计|生成|列).{0,30}(?:行程|旅行|旅游)/iu.test(q);

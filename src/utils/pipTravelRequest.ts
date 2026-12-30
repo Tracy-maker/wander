@@ -1,3 +1,4 @@
+import {normalizePipDayPlanRequest} from './pipItinerary.ts';
 import {exactDestinationCity,tripCityLabel} from './itineraryDestination.ts';
 import {validateTripPreferences,type TripPreferences} from './pipTripPreferences.ts';
 import type {PlanningTurn} from './pipPlanningContext.ts';
@@ -11,12 +12,12 @@ export function pipTravelRequest(question:string,history:PlanningTurn[]|null){
  let destination:string|undefined,departureCity:string|undefined,accessibility:TripPreferences['accessibility'],sightInterests:NonNullable<TripPreferences['sightInterests']>=[],excludedSights=new Set<NonNullable<TripPreferences['sightInterests']>[number]>(),excludedFood=new Set<string>(),accessibilityBlocked=false,food:TripPreferences['food']='',sight:TripPreferences['sight']='',pace:TripPreferences['pace'];
  for(let i=turns.length-1;i>=0;i--){
   if(turns[i].role!=='user')continue;
-  const q=turns[i].content.replace(/，/g,',').trim();
+  const q=normalizePipDayPlanRequest(turns[i].content).replace(/，/g,',').trim();
   const originReply=/\b(?:departure city|leaving from|departing from|where are you leaving from)\b|出发城市|从哪里出发/iu.test(turns[i-1]?.content??'');
   if(!departureCity){
    const raw=/\b(?:depart(?:ing)?|leav(?:e|ing)|fly(?:ing)?|travel(?:ling|ing)?)\s+from\s+([\p{L}\p{M} ,.'’-]{2,100})/iu.exec(q)?.[1]??/\bfrom\s+([\p{L}\p{M} ,.'’-]{2,100})\s+to\s+[\p{L}\p{M}]/iu.exec(q)?.[1]??/\b(?:trip|itinerary|travel plan)\s+to\s+[^;]+?\s+from\s+([\p{L}\p{M} ,.'’-]{2,100})/iu.exec(q)?.[1]??/从([\p{L}\p{M}]{2,15})(?:出发|去)/u.exec(q)?.[1]??
     (originReply?q:undefined);
-   const origin=raw?.split(/\b(?:to|starting|for|with|on|budget|and|then)\b/iu)[0].trim().replace(/[, .]+$/u,'');
+   const origin=raw?.split(/\b(?:to|starting|for|with|on|budget|and|then)\b|[.!?]\s+(?=(?:use|mark|keep|include|please)\b)/iu)[0].trim().replace(/[, .]+$/u,'');
    if(origin&&!/[\/、]/u.test(origin)&&!/\b(?:and|or|then)\b/iu.test(origin))departureCity=tripCityLabel(origin)||undefined;
   }
   if(!destination){

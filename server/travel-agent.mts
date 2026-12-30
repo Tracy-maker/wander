@@ -3,7 +3,7 @@ import {datedModelEvent,unsupportedModelGuarantee} from '../src/utils/pipModelCl
 import {applyExplicitPipChoices,pipPlanContinuation,pipPlanningChoices} from '../src/utils/pipPlanningContext.ts';
 import {pipBudgetEnvelope} from '../src/utils/budgetAllocation.ts';
 import {boundedProviderJson} from './request-security.mjs';
-import {isPipTripCreationRequest,validateItinerary} from '../src/utils/pipItinerary.mjs';
+import {isPipTripCreationRequest,normalizePipDayPlanRequest,validateItinerary} from '../src/utils/pipItinerary.mjs';
 import {WORLD_CITIES,clock,solarPosition,solarAltitude,daylight} from '../src/utils/worldTime.mjs';
 import {normalizeWeather,packingTips,describeWeather,freshWeatherClock,freshWeatherDay} from '../src/utils/weatherData.mjs';
 import {directClock,looksLikeToolCall} from '../src/utils/pipDirectTools.mjs';
@@ -155,6 +155,14 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
  // chat. Give both models the same compact schema prompt without competing
  // conversational formatting directions. Never expose unvalidated model prose.
  const draftReady=Boolean(planAllowed&&travel.destination&&choices.days&&choices.budget&&choices.days<=14);
+ // A natural-language day-plan request must never fall into unrestricted
+ // model prose if one of its required structured fields is missing.
+ if(!draftReady&&normalizePipDayPlanRequest(question)!==question){
+  if(!travel.destination)return {answer:chinese?'你要去哪个城市？':'Which city would you like to visit?',trace:[]};
+  if(!choices.days||choices.days>14)return {answer:chinese?'请确认行程天数（1 至 14 天）。':'How many days will your trip be (1 to 14)?',trace:[]};
+  if(!choices.budget)return budgetCurrencyClarification(chinese);
+ }
+
  const draftSystem=[
   'You are Pip, WanderWhiz travel planner. Produce exactly one JSON object, no markdown, no prose, no code fences. This is an editable travel draft; it is not a booking.',
   'Required schema: {"destination":"city, country","budget":number,"currency":"ISO 3-letter currency","startDate":"YYYY-MM-DD","accommodation":"planning note","transport":"planning note","days":[{"items":[{"title":"place or meal idea","time":"HH:mm","category":"Food or Sightseeing or Transport or Rest or Event","estimate":null}]}]}. Use JSON null for every unverified price; do not assert free entry, opening hours, transport durations, weather, ticket availability or named restaurants without evidence.',
