@@ -23,7 +23,7 @@ for(const width of [320,390,768,1280]){
   },{day,itineraryKey,ledgerKey});
   await page.goto(base+'/trip/pip/first?view=spending&date='+day);
   const panel=page.getByRole('region',{name:'My Spending',exact:true});
-  await panel.getByRole('button',{name:'Add a payment'}).click();
+  await panel.getByRole('button',{name:'Add expense',exact:true}).click();
   const add=panel.getByRole('form',{name:'Add expense',exact:true});
   const styles=async control=>control.evaluate(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return {height:r.height,width:r.width,background:s.backgroundColor,colour:s.color,border:s.borderTopStyle,decoration:s.textDecorationLine};});
   const primary=await styles(add.getByRole('button',{name:'Add expense',exact:true}));
@@ -33,7 +33,7 @@ for(const width of [320,390,768,1280]){
   assert.equal(await add.getByLabel('Expense name').evaluate(e=>getComputedStyle(e).borderTopStyle),'solid');
   await add.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(await add.count(),0);
-  await panel.getByRole('button',{name:'Add a payment'}).click();
+  await panel.getByRole('button',{name:'Add expense',exact:true}).click();
   await add.getByLabel('Expense name').fill('First receipt');
   await add.getByLabel('Currency',{exact:true}).selectOption('JPY');
   await add.getByLabel('Amount',{exact:true}).fill('1200');
@@ -51,6 +51,12 @@ for(const width of [320,390,768,1280]){
   assert.deepEqual([added.itineraryId,added.amount,added.currency],['first',1200,'JPY']);
   assert.equal(await panel.getByText('Unassigned receipt',{exact:true}).count(),0);
   assert.equal(await panel.getByText('Second receipt',{exact:true}).count(),0);
+  const days=panel.getByText('Spending by day',{exact:true});
+  await days.click();
+  const totals=panel.getByRole('region',{name:'Daily payment totals'});
+  assert.match(await totals.innerText(),/2026-12-11.*1,200 JPY/s);
+  assert.doesNotMatch(await totals.innerText(),/5\.00/);
+  await days.click();
   const editControl=panel.getByRole('button',{name:'Edit payment First receipt'});
   const deleteControl=panel.getByRole('button',{name:'Delete payment First receipt'});
   assert.ok((await styles(editControl)).decoration.includes('underline'));

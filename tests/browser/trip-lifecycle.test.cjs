@@ -66,6 +66,12 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await page.getByText('Review this day',{exact:true}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum again',exact:true}).isChecked(),true);
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
+ const journal=lifecycle.getByRole('region',{name:'Recorded visits',exact:true});
+ assert.match(await journal.innerText(),/Osaka Science Museum/);
+ assert.doesNotMatch(await journal.innerText(),/Night market/);
+ const notes=lifecycle.getByRole('region',{name:'Trip notes',exact:true});
+ assert.match(await notes.innerText(),/Museum day/);
+ assert.equal(await page.locator('.ww-fieldnotes-memory-cover').count(),0);
  await lifecycle.getByRole('button',{name:'End trip'}).click();
  await lifecycle.getByRole('button',{name:'Cancel'}).click();
  await lifecycle.getByText('Traveling',{exact:true}).waitFor();

@@ -153,20 +153,24 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
   </div>}
   {feedback&&<p className="ww-small" role="status">{feedback}</p>}
   {error&&<p className="ww-small ww-trip-error" role="alert">{error}</p>}
-  <p className="ww-small">Trip status and visits are stored on this device. They can be included in your optional private travel workspace, not in an individual itinerary copy.</p>
-  {!archived&&<section className="ww-trip-inline" aria-label="Recorded visits">
+  <div className="ww-memory-journal">
+  <section className="ww-trip-inline" aria-label="Recorded visits">
    <h3>Recorded visits</h3>
-   {memories.visits.length>0?<ScrollablePanel label="Recorded visits list" initialItems={4} compactOnMobile><ul className="ww-memory-rows">{memories.visits.map(visit=><li data-scroll-item key={visit.id}><strong>{visit.title}</strong><small><time dateTime={visit.date}>{readableDate(visit.date)}</time></small></li>)}</ul></ScrollablePanel>:<p>No visits recorded. Use the day review to mark the stops you visited.</p>}
-  </section>}
+   {memories.visits.length>0?<ScrollablePanel label="Recorded visits list" initialItems={5} mobileItems={4} compactOnMobile><ol className="ww-memory-rows ww-memory-timeline">{memories.visits.map((visit,index)=><li data-scroll-item key={visit.id}>
+    {(index===0||memories.visits[index-1].date!==visit.date)&&<small><time dateTime={visit.date}>{readableDate(visit.date)}</time></small>}<strong>{visit.title}</strong>
+   </li>)}</ol></ScrollablePanel>:<p>No visits recorded. {archived?'Only places marked visited are counted.':<>Open <Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?view=plan'}>a day in your itinerary</Link> to mark places you visited.</>}</p>}
+  </section>
+  <section className="ww-trip-inline" aria-label="Trip notes">
+   <h3>Trip notes</h3>
+   {memories.notes.length>0?<ScrollablePanel label="Trip notes list" initialItems={3} compactOnMobile><ul className="ww-memory-rows">{memories.notes.map(note=><li data-scroll-item key={note.date}><small><time dateTime={note.date}>{readableDate(note.date)}</time></small>{note.title&&<strong>{note.title}</strong>}<p>{note.text}</p></li>)}</ul></ScrollablePanel>:<p>No saved travel notes.</p>}
+  </section>
+  </div>
   {lodging.rows.length>0&&<details className="ww-trip-inline" aria-label="Accommodation summary"><summary>Accommodation summary</summary>
    <p className="ww-small">Saved stays, not confirmed visits. Actual payments are already included in spending.</p>
    <ul>{lodging.rows.map(row=><li key={row.id}><strong>{row.name}</strong> · {row.checkIn??'Check-in not set'} to {row.checkOut??'Checkout not set'}{row.nights!==null?` · ${row.nights} ${row.nights===1?'night':'nights'}`:''}
     <p>Estimated: {row.estimate?money(row.estimate.total,row.estimate.currency)+' '+row.estimate.currency:'Not set'}. Linked payments: {row.paid.length?row.paid.map(payment=>money(payment.total,payment.currency)+' '+payment.currency).join(' + '):'None recorded'}.</p>
     {row.missingPaymentIds.length>0&&<small>Some linked payments cannot be verified.</small>}
    </li>)}</ul>
-  </details>}
-  {memories.notes.length>0&&<details className="ww-trip-inline"><summary>Trip notes</summary>
-   <ScrollablePanel label="Trip notes list" initialItems={3} compactOnMobile><ul className="ww-memory-rows">{memories.notes.map(note=><li data-scroll-item key={note.date}>{note.title&&<strong>{note.title}</strong>}<small><time dateTime={note.date}>{readableDate(note.date)}</time></small><p>{note.text}</p></li>)}</ul></ScrollablePanel>
   </details>}
   {archived&&life.report&&<section className="ww-trip-lifecycle-report" aria-label="Trip summary">
    <h3>Trip summary</h3><p>{life.report.from} to {life.report.to} · {life.report.days} planned {life.report.days===1?'day':'days'} · {life.reviewedDates.length} {life.reviewedDates.length===1?'date':'dates'} reviewed</p>
@@ -184,6 +188,7 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
    {downloadError&&<p role="alert">{downloadError}</p>}
   </section>}
   <DayByDayMemories key={plan.id} memories={memories}/>
+  <small className="ww-small">Visits and notes stay on this device, with optional private workspace sync. Individual itinerary copies do not include them.</small>
  </section>;
 }
 

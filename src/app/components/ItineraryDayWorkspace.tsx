@@ -77,6 +77,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const moreMenu=useRef<HTMLDetailsElement>(null);
  const planToolsDialog=useRef<HTMLDialogElement>(null);
  const [routeToggleHost,setRouteToggleHost]=useState<HTMLDivElement|null>(null);
+ const [routeControlsHost,setRouteControlsHost]=useState<HTMLDivElement|null>(null);
  const hasPlanTools=!preview&&!archived&&((active.items.length>0||showBudget)||(!weatherRisk&&!isArrivalDay&&lifecycle.life&&mapCity));
  useEffect(()=>{
   const closeMenus=()=>{
@@ -106,7 +107,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
      onSave={preview||archived?undefined:saveStays}
      onExport={preview||archived?undefined:downloadStayBackup}/>{!archived&&hasGuestStayCopy()&&<button type="button" className="ww-secondary" onClick={copyGuestStays}>Copy accommodation from guest mode</button>}</>} /></div>;
  useEffect(()=>{if(incomingStay&&addMenu.current&&showDay)addMenu.current.open=true;},[incomingStay,showDay]);
- return <section hidden={!showDay&&!showMap} id="trip-workspace-plan" className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label="Itinerary">
+ return <section hidden={!showDay&&!showMap} id="trip-workspace-plan" className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label={showMap?"Map of this day's confirmed stops":"Itinerary"}>
    <h2 className="ww-plan-sr" data-workspace-heading={showDay||showMap?true:undefined} tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
    <div className="ww-studio-bar">
     <div className="ww-studio-date"><div className="ww-trip-day-nav" aria-label="Choose itinerary day">
@@ -115,6 +116,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
      <ActionButton className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><FiChevronRight aria-hidden="true"/></ActionButton>
     </div>
     </div>
+    <div className="ww-route-controls-host" hidden={!showMap} ref={setRouteControlsHost}/>
     <div className="ww-studio-actions">
     {showMap&&<div className="ww-route-toggle-host" ref={setRouteToggleHost}/>}
          {showDay&&mapCity&&!preview&&<div className="ww-trip-associated-guides">
@@ -157,8 +159,8 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
 
     </div>
    </div>
-   <div className="ww-trip-manual-focus" role={(showDay||showMap)?'group':undefined} aria-label={(showDay||showMap)?'Edit or reorder day stops':undefined}>
-   <ItineraryDayMap routeToggleHost={routeToggleHost} onOpenItinerary={()=>navigate(planPageTo('day'),{state:location.state,preventScrollReset:true})} scheduleFooter={dayBudget&&<BudgetDailyRange row={dayBudget} currency={plan.currency} quote={quote}/>} stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
+   <div className="ww-trip-manual-focus" role={(showDay||showMap)?'group':undefined} aria-label={showMap?'Map and route details':showDay?'Edit or reorder day stops':undefined}>
+   <ItineraryDayMap routeToggleHost={routeToggleHost} routeControlsHost={routeControlsHost} onOpenItinerary={()=>navigate(planPageTo('day'),{state:location.state,preventScrollReset:true})} scheduleFooter={dayBudget&&<BudgetDailyRange row={dayBudget} currency={plan.currency} quote={quote}/>} stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
     onOpenMap={()=>navigate(planPageTo('map'),{state:location.state,preventScrollReset:true})} items={active.items} city={mapCity} destinationName={plan.destination} resolvingDestination={resolvingDestination}
     lockedStopIds={new Set(lifecycle.life?.visits.map(v=>v.id))}
     onApplyOrder={archived||preview||lifecycle.life?.stage==='traveling'?undefined:(ids)=>{

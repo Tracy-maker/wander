@@ -1,3 +1,4 @@
+const {openRouteDetails}=require('./route-results-ui.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -38,7 +39,7 @@ async function fixture(t,kind){
 }
 test('Singapore multi-stop drive displays only indexed confirmed paths from a partial ordered response',async t=>{
  const {page,requests}=await fixture(t,'batch');
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText('Some driving directions are ready',{exact:true}).waitFor();
  await page.getByText(/Driving directions are ready for 5 of 6 connections. The total travel time is still unknown/).waitFor();
  assert.equal(requests.length,1);
@@ -51,7 +52,7 @@ test('Singapore multi-stop drive displays only indexed confirmed paths from a pa
 });
 test('missing Singapore pin allows only explicit checks on truly adjacent confirmed road stops',async t=>{
  const {page,requests}=await fixture(t,'gap');
- await page.getByRole('button',{name:'Check known connections',exact:true}).click();
+ await page.getByRole('button',{name:'Check known connections',exact:true}).click();await openRouteDetails(page);
  await page.getByText(/Driving directions are ready for 4 of 6 connections/).waitFor();
  assert.equal(requests.length,4);
  const observed=requests.map(row=>[row.origin,row.destination]);
@@ -63,11 +64,11 @@ test('missing Singapore pin allows only explicit checks on truly adjacent confir
 
 test('rejected seven-stop batch offers one explicit individual connection recovery and retains verified legs',async t=>{
  const {page,requests}=await fixture(t,'rejected');
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText('We couldn’t map the whole drive',{exact:true}).waitFor();
  await page.getByText(/Some places may be away from a public road or in a pedestrian-only area/).waitFor();
  assert.equal(requests.length,1,'no automatic metered fan-out');
- await page.getByRole('button',{name:'Show available driving routes',exact:true}).click();
+ await page.getByRole('button',{name:'Show available driving routes',exact:true}).click();await openRouteDetails(page);
  await page.getByText(/Driving directions are ready for 4 of 6 connections. The total travel time is still unknown/).waitFor();
  assert.equal(requests.length,7,'one batch, then exactly six distinct adjacent checks');
  assert.ok(requests.slice(1).every(x=>!x.waypoints&&x.mode==='car'));
@@ -82,30 +83,30 @@ test('rejected seven-stop batch offers one explicit individual connection recove
 });
 test('partial batch recovery checks only the one missing connection, preserving other routes',async t=>{
  const {page,requests}=await fixture(t,'batch');
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText(/Driving directions are ready for 5 of 6 connections/).waitFor();
- await page.getByRole('button',{name:'Check remaining driving routes',exact:true}).click();
+ await page.getByRole('button',{name:'Check remaining driving routes',exact:true}).click();await openRouteDetails(page);
  await page.getByText('Route for all 7 stops',{exact:true}).waitFor();
  assert.equal(requests.length,2);
  assert.ok(!requests[1].waypoints);
  assert.ok(Math.abs(requests[1].origin[0]-coords[2][0])<1e-5);
  assert.ok(Math.abs(requests[1].destination[0]-coords[3][0])<1e-5);
  assert.equal(await page.locator('path.ww-route-line-drive').count(),6);
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText('Route for all 7 stops',{exact:true}).waitFor();
  assert.equal(requests.length,2,'recent recovered evidence is reused');
 });
 test('quota denial stops explicit recovery without sending any later legs',async t=>{
  const {page,requests}=await fixture(t,'quota');
- await page.getByRole('button',{name:'Show route',exact:true}).click();
- await page.getByRole('button',{name:'Show available driving routes',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
+ await page.getByRole('button',{name:'Show available driving routes',exact:true}).click();await openRouteDetails(page);
  await page.getByText('Daily routing allowance reached',{exact:true}).waitFor();
  assert.equal(requests.length,2);
  assert.equal(await page.getByRole('button',{name:/Show available driving routes|Check remaining driving routes/}).count(),0);
 });
 test('generic service outage does not start or offer a billable connection cascade',async t=>{
  const {page,requests}=await fixture(t,'unavailable');
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText('No route could be verified for the day',{exact:true}).waitFor();
  assert.equal(requests.length,1);
  assert.equal(await page.getByRole('button',{name:/Show available driving routes|Check remaining driving routes/}).count(),0);
@@ -113,9 +114,9 @@ test('generic service outage does not start or offer a billable connection casca
 
 test('quota denial during single-gap recovery keeps the five already verified paths',async t=>{
  const {page,requests}=await fixture(t,'partialQuota');
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText(/Driving directions are ready for 5 of 6 connections/).waitFor();
- await page.getByRole('button',{name:'Check remaining driving routes',exact:true}).click();
+ await page.getByRole('button',{name:'Check remaining driving routes',exact:true}).click();await openRouteDetails(page);
  await page.getByText(/Driving directions are ready for 5 of 6 connections/).waitFor();
  assert.equal(requests.length,2);
  assert.equal(await page.locator('path.ww-route-line-drive').count(),5);

@@ -75,7 +75,7 @@ async function loadCoverage(signal:AbortSignal):Promise<Coverage|null>{
   (r?.bounds===null||(Array.isArray(r?.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite))))?data:null;
 }
 
-export default function TripRouteCheck({stops,date,city,transportLocation,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false,surface,resultsHost}:{resultsHost?:HTMLElement|null;surface?:string;dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;transportLocation:TransportLocation;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
+export default function TripRouteCheck({stops,date,city,transportLocation,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false,surface,resultsHost,deferDetails=false}:{deferDetails?:boolean;resultsHost?:HTMLElement|null;surface?:string;dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;transportLocation:TransportLocation;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
  const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('walk'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
@@ -190,8 +190,8 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const ResultTray=surface==='map'?'details':'div';
  const resultTray=useRef<HTMLDetailsElement|null>(null);
  useEffect(()=>{
-  if(surface==='map'&&(dayBusy||loading||orderBusy||dayEstimate||checked||dayNote)&&resultTray.current)resultTray.current.open=true;
- },[surface,resultsHost,dayBusy,loading,orderBusy,dayEstimate,checked,dayNote]);
+  if(surface==='map'&&!deferDetails&&(dayBusy||loading||orderBusy||dayEstimate||checked||dayNote)&&resultTray.current)resultTray.current.open=true;
+ },[surface,resultsHost,deferDetails,dayBusy,loading,orderBusy,dayEstimate,checked,dayNote]);
  if(!pair)return null;
  const source=sourceHost(match(pair.from,pair.to)?.attributionUrl);
  const confirm=mode==='transit'?officialTransport(transportLocation):null;
@@ -511,9 +511,9 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
  const summaryReady=dayEstimate||checked||dayNote||dayBusy||loading||orderBusy;
  const summaryText=dayBusy||loading||orderBusy?'Checking route…':dayEstimate?
   dayEstimate.checked===dayEstimate.expected?
-   `${Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min${dayEstimate.distanceMetres===null?'':` · ${(dayEstimate.distanceMetres/1000).toFixed(2)} km`} · travel only`:
+   `${Math.max(1,Math.round(dayEstimate.travelSeconds/60))} min${dayEstimate.distanceMetres===null?'':` · ${(dayEstimate.distanceMetres/1000).toFixed(2)} km`} · travel only · ${dayEstimate.checked}/${dayEstimate.expected} verified`:
    `${dayEstimate.checked} of ${dayEstimate.expected} connections verified`:
-  estimate&&checked?`${Math.max(1,Math.round(estimate.totalSeconds/60))} min${singleDistance===null?'':` · ${(singleDistance/1000).toFixed(2)} km`}`:dayNote?'Route updated — review details':'No verified route — review details';
+  estimate&&checked?`${Math.max(1,Math.round(estimate.totalSeconds/60))} min${singleDistance===null?'':` · ${(singleDistance/1000).toFixed(2)} km`}`:dayNote||'No verified route — review details';
  const recoveryLabel=mode==='car'?(dayEstimate?.checked?'Check remaining driving routes':'Show available driving routes'):(dayEstimate?.checked?'Check remaining connections':'Check individual connections');
  return <section className="ww-trip-route-check" data-route-visible={visible} data-route-engaged={expanded} aria-label="Travel estimate">
   {dock?<>{heading}{modePicker}</>:toggle}
@@ -525,7 +525,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     {!dock&&<p className="ww-route-stop-order" aria-label="Stop order">{wholeDayFirst?Array.from({length:totalStops},(_,i)=>i+1).join(' → '):[pair.from.index+1,pair.to.index+1].join(' → ')}</p>}
     {(dock||canEstimate&&(!hasPinGaps||canCheckKnownConnections))&&<ActionButton type="submit" variant="primary" ref={details} disabled={busy||hasPinGaps&&!canCheckKnownConnections}>{mayRecover?recoveryLabel:canCheckKnownConnections?'Check known connections':dock?'Show route':wholeDayFirst?'Check whole day':'Check route'}</ActionButton>}
     {(dock||canEstimate)&&!hiddenStops&&<details className="ww-route-options" onInvalidCapture={event=>{event.currentTarget.open=true;}}>
-     <summary>{mode==='transit'?'Departure time · '+time:'Route options'}</summary>
+     <summary>{mode==='transit'?'Departure time · '+time:<><span className="ww-route-prefix">Route </span>options</>}</summary>
      <label>Leave at <input type="time" required value={time} onChange={e=>{reset();setTime(e.target.value);}}/></label>
     </details>}
     {loadingCoverage&&!canEstimate&&<p role="status">Checking route coverage…</p>}
@@ -540,14 +540,14 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
     {!dayEstimate&&!dayBusy&&!loadingCoverage&&(hiddenStops||exceedsDayLimit||expanded&&!canEstimate)&&externalPairs}
     {!dock&&(!loadingCoverage&&hiddenStops||checked&&!dayEstimate&&!estimate)&&
      <ExternalTripDirections stops={stops} totalStops={totalStops} mode={mode}/>}
-    {hasPinGaps&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.{canCheckKnownConnections?' You can still check the connections with two confirmed locations.':''}</p>}
+    {hasPinGaps&&surface!=='map'&&<p className="ww-route-caption">Confirm each stop's map location to check the whole day.{canCheckKnownConnections?' You can still check the connections with two confirmed locations.':''}</p>}
    </form>
    {surface==='map'&&resultsHost&&summaryReady&&<div className="ww-mobile-route-summary"><span role="status">{summaryText}</span><button type="button" className="ww-control" data-variant="text" aria-controls="ww-route-results" onClick={()=>{const tray=resultTray.current;if(tray){tray.open=true;tray.scrollIntoView({block:'start',behavior:'auto'});tray.querySelector('summary')?.focus({preventScroll:true});}}}>Details ↓</button></div>}
    {((tray)=>(surface==='map'&&resultsHost?createPortal(tray,resultsHost):tray))(<ResultTray hidden={surface==='map'&&!expanded&&!checked&&!dayEstimate&&!dayBusy&&!loading&&!proposed&&!orderBusy&&!dayNote} className={surface==='map'?'ww-route-results-tray ww-panel':undefined} ref={(node:HTMLElement|null)=>{resultTray.current=node instanceof HTMLDetailsElement?node:null;}}>
-    {surface==='map'&&<summary>Route results {dayEstimate?dayEstimate.checked+' / '+dayEstimate.expected+' verified':''}</summary>}
+    {surface==='map'&&<summary onClick={e=>{if(deferDetails&&e.currentTarget.parentElement instanceof HTMLDetailsElement&&e.currentTarget.parentElement.open)requestAnimationFrame(()=>document.querySelector('.ww-mobile-route-summary')?.scrollIntoView({block:'center'}));}}>Route results {dayEstimate?dayEstimate.checked+' / '+dayEstimate.expected+' verified':''}</summary>}
     <div className={surface==='map'?'ww-route-results-content':undefined}>
    {dayBusy&&<p role="status">{hasPinGaps?'Checking connections with confirmed locations…':'Checking the whole day in your stop order…'}</p>}
-   {dayNote&&<p role="status">{dayNote}</p>}
+   {dayNote&&(!resultsHost||surface!=='map'||dayEstimate||estimate)&&<p role="status">{dayNote}</p>}
    {expanded&&!coverage&&!loadingCoverage&&(hiddenStops||exceedsDayLimit)&&coverageFailure&&<p role="status">{failureText[coverageFailure]}</p>}
    {dayEstimate&&<div className="ww-route-estimate-card" role="status">
     <strong>{dayEstimate.checked===dayEstimate.expected?(nativeTransit?'Transit paths for all '+totalStops+' stops':'Route for all '+totalStops+' stops'):dayEstimate.checked>0?(partialDrive?'Some driving directions are ready':'Only part of the day could be verified'):dayQuotaReached?'Daily routing allowance reached':dayResults.some(row=>!row.ok&&row.reason==='route_rate_limited')?'Please wait before checking routes again':dayResults.some(row=>!row.ok&&row.reason==='configuration_error')?'Route configuration unavailable':dayResults.every(row=>!row.ok&&row.reason==='not_covered')?'Routing coverage unavailable for this day':hasDrivingGap&&!drivingServiceIssue?(mayRecover?'We couldn’t map the whole drive':'We couldn’t find driving directions for these stops'):'No route could be verified for the day'}</strong>

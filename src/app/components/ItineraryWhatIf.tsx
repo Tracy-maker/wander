@@ -419,7 +419,6 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   {scenario==='walk'&&!walkGoalMode&&<div className="ww-what-if-actions"><ActionButton onClick={()=>{clear();setWalkGoalMode(true);}}>Set a walking reduction goal</ActionButton></div>}
   {walkDailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
   {walking&&<p role="status">Checking walking routes…</p>}
-  {visible&&!walkGoalMode&&walkResult&&<WhatHappensNext kind="walk"/>}
   {visible&&!walkGoalMode&&walkResult&&<div className="ww-what-if-comparison" ref={resultRef} tabIndex={-1} role="region" aria-label="Walking comparison">
    <header className="ww-what-if-head"><h4>{pipSuggestion}</h4><span className="ww-card-title" data-state={walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}>{walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}</span></header>
    {walkResult.status==='ready'&&comparison&&<WalkComparison review={walkResult} items={comparison.items} city={plan.destination} currency={plan.currency} fixed={comparison.fixed}
@@ -438,7 +437,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     <div className="ww-walk-metrics"><WalkCard title="Original Plan" metric={walkResult.original} items={day.items} currency={plan.currency} fixed={fixed}/></div>
     <ActionButton onClick={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}>Keep original</ActionButton>
    </>}
-   <div className="ww-what-if-actions"><ActionButton onClick={showHelp}>Review schedule details</ActionButton>{walkResult.status==='unavailable'&&walkResult.reason==='coverage'&&<ActionButton onClick={preview}>Retry route check</ActionButton>}{!!flexible.length&&<ActionButton onClick={clear}>Change which stops stay fixed</ActionButton>}</div>
+   <div className="ww-what-if-actions"><ActionButton onClick={showHelp}>Review schedule details</ActionButton>{walkResult.status==='unavailable'&&walkResult.reason==='coverage'&&<ActionButton onClick={preview}>Retry route check</ActionButton>}{!!flexible.length&&<ActionButton onClick={clear}>Change settings</ActionButton>}</div>
   </div>}
   {!sample&&visible&&scenario&&(scenario!=='walk'||walkGoalMode)&&<ScenarioStage key={plan.id+':'+scenario+':'+day.id} plan={plan} day={day} date={date} kind={scenario} userLocks={locked} draft={draft} staySelection={staySelection} openHelp={showHelp} helpVisible={helpVisible} autoPreview={autoScenarioPreview}
     onKeep={()=>{clear();setScenario(null);setStatus('Original plan kept.');}} onApplied={rollback=>{setDraft({});setUndo(rollback);setScenario(null);setStatus('My Itinerary is updated. Your fixed activities and payments stayed the same.');scenarioTitle.current?.focus();}}/>}

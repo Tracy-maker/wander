@@ -47,6 +47,7 @@ for(const width of [390,1280])test('budget-driven review, saved scope, full-day 
   localStorage.setItem('wander.trip.stays.v1.guest:'+id,JSON.stringify({schema:2,kind:'wanderwhiz-accommodation',tripId:id,stays:[{id:'hotel',name:'Hotel',checkIn:'2027-01-20',checkOut:'2027-01-21',point:null,estimate:{kind:'estimate',amountMinor:10000,currency:'AUD'},paymentIds:['paid']}],dayChoices:{}}));
  },{id:saved.id});
  await page.goto(base.origin+'/trip/pip/'+saved.id+'?view=spending');
+ await page.getByText('Budget guidance and targets',{exact:true}).click();
  const budget=page.getByRole('region',{name:'Structured trip budget'});
  await budget.getByText(/Known planned estimates:.*145\.00 AUD/).waitFor();
  await budget.getByText('Daily spending targets',{exact:true}).click();

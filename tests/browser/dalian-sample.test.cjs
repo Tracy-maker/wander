@@ -4,15 +4,18 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('This test requires a local application.');
-for(const [width,height] of [[390,844],[1280,900]])test('Melbourne sample walkthrough stays usable without storing a trip at '+width,async t=>{
+for(const [width,height] of [[390,844],[768,1024],[1280,900]])test('Melbourne sample walkthrough stays usable without storing a trip at '+width,async t=>{
  const browser=await chromium.launch();
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height},isMobile:width===390,hasTouch:width===390,reducedMotion:'reduce'});
  page.setDefaultTimeout(8500);
- await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ const proof=async section=>{if(process.env.SAMPLE_SCREENSHOTS)await page.screenshot({path:require('node:path').join(process.env.SAMPLE_SCREENSHOTS,width+'-'+section+'.png'),fullPage:true});};
+ const api=[]; let inside=false;
+ await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===new URL(base).origin&&u.pathname.startsWith('/api/')&&inside){api.push(u.pathname);return route.abort();}if(u.origin!==new URL(base).origin){if(inside&&['xhr','fetch'].includes(route.request().resourceType()))api.push(u.hostname);return route.abort();}return route.continue();});
  const saved=()=>page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
  await page.goto(base);
  await page.getByText('Plan a Melbourne trip',{exact:true}).waitFor();
+ inside=true;
  await page.getByRole('link',{name:'See the sample plan',exact:true}).click();
  await page.getByRole('heading',{name:'Melbourne, Australia',level:1,exact:true}).waitFor();
  await page.getByText(/Sample data only. Edits are not saved/).waitFor();
@@ -28,6 +31,8 @@ for(const [width,height] of [[390,844],[1280,900]])test('Melbourne sample walkth
  await page.getByRole('heading',{name:'Federation Square',exact:true}).waitFor();
  await page.getByRole('heading',{name:'National Gallery of Victoria',exact:true}).waitFor();
  await page.getByRole("heading",{name:"Lunch in central Melbourne",exact:true}).waitFor();
+ assert.equal(await page.getByRole('list',{name:'Stops for this day'}).locator(':scope > li').count(),9);
+ await proof('itinerary');
  await openPlanPage(page,'Map');
  for(const name of ['Federation Square','National Gallery of Victoria'])await page.getByRole('button',{name:new RegExp('^Stop [12]: '+name+'$')}).waitFor();
  const next=page.getByRole('button',{name:'Next day',exact:true});
@@ -41,6 +46,44 @@ for(const [width,height] of [[390,844],[1280,900]])test('Melbourne sample walkth
  await page.getByRole('button',{name:'Stop 1: Melbourne Museum',exact:true}).waitFor();
  await page.getByRole('button',{name:'Stop 2: Melbourne Zoo',exact:true}).waitFor();
  assert.equal(await saved(),null);
+ await page.getByRole('button',{name:'Previous day',exact:true}).click();
+ await page.getByRole('button',{name:'Previous day',exact:true}).click();
+ await page.getByRole('button',{name:'Drive',exact:true}).click();
+ await page.getByText(/Drive: this example shows the planned order/).waitFor();
+ await proof('routes');
+ const nav=page.getByRole('navigation',{name:'Trip workspace'});
+ await nav.getByRole('link',{name:'What If',exact:true}).click();
+ for(const name of ['Bad weather','Sleep more','Spend less','Less time']){
+  await page.getByRole('button',{name,exact:true}).click();
+  await page.getByRole('button',{name:'Compare sample day'}).click();
+  await page.getByText(/Example recommendation/).waitFor();
+  await page.getByRole('button',{name:'Keep original'}).click();
+ }
+ await page.getByRole('button',{name:'Walk less',exact:true}).click();
+ await page.getByRole('button',{name:'Compare sample day'}).click();
+ await page.getByText(/real walking comparison needs verified walking routes/).waitFor();
+
+ await page.getByRole('button',{name:'Skip a stop',exact:true}).click();
+ await page.getByLabel('Choose a stop').selectOption('sample-visit-fed');
+ await page.getByRole('button',{name:'Compare sample day'}).click();
+ await page.getByText(/Example recommendation/).waitFor();
+ await proof('what-if');
+ await page.getByRole('button',{name:'Apply to sample'}).click();
+ await page.getByText('Sample plan changed in this page only.').waitFor();
+ await page.getByRole('button',{name:'Undo sample change'}).click();
+ await page.getByText('Original sample restored.').waitFor();
+ await nav.getByRole('link',{name:'My Spending',exact:true}).click();
+ await page.getByText('Example payments',{exact:true}).waitFor();
+ await page.getByText(/Fictional payments/).waitFor();
+ await proof('spending');
+ assert.equal(await page.getByRole('button',{name:'Add a payment'}).count(),0);
+ await nav.getByRole('link',{name:'My Memories',exact:true}).click();
+ await page.getByText(/Example journal/).waitFor();
+ await proof('memories');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.deepEqual(api,[],'sample never calls provider APIs');
+ assert.equal(await saved(),null);
+ inside=false;
  await page.goto(base+'/help');
  const guide=page.getByRole('region',{name:'How it works'});
  await guide.getByRole('link',{name:'Open the Melbourne example',exact:true}).click();

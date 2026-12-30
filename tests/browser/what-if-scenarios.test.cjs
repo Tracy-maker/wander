@@ -65,7 +65,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  assert.equal(calls.length,0);
  const open=async()=>{await panel.getByRole('button',{name:scenario,exact:true}).click();await setup(panel);};
  await open();
- await panel.getByText('What happens next?',{exact:true}).first().waitFor();
+ assert.ok(await panel.getByText('What happens next?',{exact:true}).count()<=1,'no repeated scenario guidance');
  assert.equal(await panel.getByText('Plans change. Your trip can too.',{exact:true}).count(),1);
  const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
@@ -441,8 +441,8 @@ for(const scenario of ['Bad weather','Sleep more','Walk less','Spend less','Less
  const help=panel.getByRole('region',{name:'Missing visit times'});
  // Use the accessible label on the section; all controls remain in What If.
  const missingToggle=panel.getByText('Review missing visit times',{exact:true});
- await missingToggle.or(help.getByRole('button',{name:'Suggest visit times',exact:true})).first().waitFor();
- if(await missingToggle.isVisible())await missingToggle.click();
+ await missingToggle.waitFor();
+ if(!await help.getByRole('button',{name:'Suggest visit times',exact:true}).isVisible())await missingToggle.click();
  await help.getByRole('button',{name:'Suggest visit times',exact:true}).waitFor();
  await help.getByRole('button',{name:'Set untimed visits aside',exact:true}).click();
  if(scenario==='Sleep more'){await panel.getByRole('button',{name:'2 hours',exact:true}).click();await panel.getByRole('button',{name:'Preview a later start'}).click();}

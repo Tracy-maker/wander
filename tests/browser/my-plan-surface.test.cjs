@@ -1,3 +1,4 @@
+const {seedRouteLayoutFixture}=require('./seed-route-layout-fixture.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -17,7 +18,7 @@ for(const width of [320,390,768,1024,1280])test('My Itinerary puts routes beside
   }
   return r.continue();
  });
- await p.goto(base+'/trip/pip/preview');
+ await seedRouteLayoutFixture(p);await p.goto(base+'/trip/pip/route-layout-fixture');
  const map=p.getByRole('region',{name:"Map of this day's confirmed stops"});
  await openPlanPage(p,'Map');
  await map.waitFor();
@@ -35,11 +36,11 @@ for(const width of [320,390,768,1024,1280])test('My Itinerary puts routes beside
  const desktop=width>=960;
  assert.ok(initial&&pane);
  assert.ok(pane.y+pane.height<=initial.y+2,'route controls stay above the map without covering it');
- assert.ok(Math.abs(pane.width-initial.width)<=2,'route controls align to map edges');
+ const bar=await p.locator('.ww-studio-bar').boundingBox();assert.ok(bar&&pane.x>=bar.x-1&&pane.x+pane.width<=bar.x+bar.width+1,'route controls stay inside the shared date toolbar');
  if(desktop)assert.ok(initial.width>=Math.min(width,1440)*.70,'desktop map retains the majority of the workspace');
  assert.ok(pane.y<840,'route controls are initially in the viewport');
  await modes.getByRole('button',{name:'Walk',exact:true}).click();
- await planner.getByText(/Confirm each stop.s map location/).waitFor();
+ const missing=map.getByText('1 stop needs a confirmed map location',{exact:true});await missing.waitFor();await missing.click();await map.getByRole('button',{name:'Review stops in My Itinerary'}).waitFor();await missing.click();
  assert.equal(routeComputations,0,'opening or changing modes does not calculate a route');
  const after=await surface.boundingBox();
  assert.ok(after.height>=(width<960?340:380)&&Math.abs(after.width-initial.width)<1,'route coverage notices may reflow remaining map height without shrinking it below the usable size');

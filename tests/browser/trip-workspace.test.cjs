@@ -1,3 +1,4 @@
+const {seedRouteLayoutFixture}=require('./seed-route-layout-fixture.cjs');
 const {openPlanPage,addStop,openMenu}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -95,10 +96,11 @@ test('layout preview can be opened without a trip and contains no payment action
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
  await nav.getByRole('link',{name:'My Spending'}).click();
  const panel=page.getByRole('region',{name:'My Spending'});
- await panel.getByText('This sample doesn’t record any spending.',{exact:true}).waitFor();
+ await panel.getByText(/Fictional payments demonstrate the budget calculation/).waitFor();
+ assert.equal(await panel.getByRole('button',{name:'Add a payment'}).count(),0);
  assert.equal(await panel.getByRole('link',{name:'Log an expense for this trip'}).count(),0);
  await nav.getByRole('link',{name:'What If'}).click();
- await page.getByRole('region',{name:'What If?',exact:true}).getByText(/This sample is read-only/).waitFor();
+ await page.getByRole('region',{name:'What If?',exact:true}).getByText(/no live forecast, routes, prices or opening hours are checked/).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
 });
 
@@ -176,7 +178,7 @@ for(const width of [320,390,768,1024,1440,1920])test('My Itinerary keeps control
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin&&!new URL(r.request().url()).pathname.startsWith('/api/')?r.continue():r.abort());
- await page.goto(base+'/trip/pip/preview');
+ await seedRouteLayoutFixture(page);await page.goto(base+'/trip/pip/route-layout-fixture');
  const toolbar=page.locator('.ww-studio-bar');
  const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true});
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
@@ -283,6 +285,7 @@ for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type role
    if(width===320){
     const fallback=await page.addStyleTag({content:'.ww-page{font-family:DejaVu Sans,sans-serif!important}'});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'budget fits with wider fallback font');
+    await page.getByText('Budget guidance and targets',{exact:true}).click();
     const categories=page.getByRole('list',{name:'Category spending targets'});
     assert.ok(await categories.locator('li').evaluateAll(rows=>rows.every(el=>el.scrollWidth<=el.clientWidth+1)),'budget category names and amounts fit with wider fallback font');
     await fallback.evaluate(el=>el.remove());
