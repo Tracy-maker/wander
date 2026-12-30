@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -27,7 +28,7 @@ for(const [width,height] of [[390,844],[1280,900]])test('Melbourne sample walkth
  await page.getByRole('heading',{name:'Federation Square',exact:true}).waitFor();
  await page.getByRole('heading',{name:'National Gallery of Victoria',exact:true}).waitFor();
  await page.getByRole("heading",{name:"Lunch in central Melbourne",exact:true}).waitFor();
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  for(const name of ['Federation Square','National Gallery of Victoria'])await page.getByRole('button',{name:new RegExp('^Stop [12]: '+name+'$')}).waitFor();
  const next=page.getByRole('button',{name:'Next day',exact:true});
  await next.click();

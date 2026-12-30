@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -31,7 +32,7 @@ async function fixture(t,kind){
    startDate:'2026-12-22',days:[{items}]}]));
  },{coords,kind});
  await page.goto(base.origin+'/trip/pip/sg-drive-fixture');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  return {page,requests};
 }

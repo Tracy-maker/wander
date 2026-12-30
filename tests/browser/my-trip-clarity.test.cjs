@@ -1,3 +1,4 @@
+const {openPlanPage,addStop}=require('./my-plan-navigation.cjs');
 const {installArtworkFixture}=require('./fixtures/artwork-fixture.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -63,24 +64,20 @@ for(const width of [320,390,1280]){
   const stop=first.locator('xpath=ancestor::li[1]');
   const mapAction=stop.getByRole('button',{name:'Show on map: '+day1,exact:true});
   const swap=stop.getByRole('button',{name:'Change place for '+day1,exact:true});
-  const headingSize=await first.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
-  for(const control of [mapAction,swap]){
-   const style=await control.evaluate(el=>({size:parseFloat(getComputedStyle(el).fontSize),weight:Number(getComputedStyle(el).fontWeight)}));
-   assert.ok(style.size<headingSize&&style.weight<=550,'secondary controls do not compete with the place name');
-  }
+  assert.equal(await mapAction.isVisible(),true,'the location name is the direct map action');
+  assert.equal(await swap.isVisible(),false,'replacement is progressively disclosed');
   const firstOptions=stop.getByLabel('Options for '+day1,{exact:true});
   const menuRect=await firstOptions.boundingBox();assert.ok(menuRect.width>=44&&menuRect.height>=44);
   assert.equal((await firstOptions.innerText()).trim(),'');
+  await firstOptions.click();assert.ok(await swap.isVisible());await firstOptions.click();
   const firstY=(await first.boundingBox()).y;
-  if(width<700){const schedule=page.getByRole('region',{name:'Schedule',exact:true});const map=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});assert.ok((await schedule.boundingBox()).y<(await map.boundingBox()).y,'mobile schedule precedes map without a separate jump button');await first.scrollIntoViewIfNeeded();assert.ok((await first.boundingBox()).y<780);}else assert.ok(firstY>=0);
+  if(width<700){const schedule=page.getByRole('region',{name:'Schedule',exact:true});const map=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});assert.ok(await schedule.isVisible()&&!await map.isVisible(),'mobile defaults to the itinerary');await first.scrollIntoViewIfNeeded();assert.ok((await first.boundingBox()).y<780);}else assert.ok(firstY>=0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(width<700){
    const menu=page.locator('summary[aria-label="Options for Town Hall"]');
    const pip=page.getByRole('button',{name:'Ask Pip',exact:true});
-   const y=(await pip.boundingBox()).y;
-   await menu.evaluate((el,desired)=>window.scrollBy({top:el.getBoundingClientRect().top-desired,behavior:'instant'}),y);
-   const m=await menu.boundingBox(),p=await pip.boundingBox();
-   assert.ok(m&&p&&m.x+m.width<=p.x,'the stop action must stay to the left of the default Pip dock');
+   await menu.scrollIntoViewIfNeeded();
+   assert.ok(await menu.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'the stop menu remains directly tappable');
    await menu.click();
    await page.getByRole('button',{name:'Edit stop',exact:true}).waitFor();
    await page.getByRole('button',{name:'Edit stop',exact:true}).focus();
@@ -91,23 +88,23 @@ for(const width of [320,390,1280]){
   }
   const calendar=page.getByRole('region',{name:'Trip calendar'});
   assert.equal(await calendar.isVisible(),false);
-  await details.getByText('Choose from calendar',{exact:true}).click();
+  await details.getByRole('button',{name:'Calendar',exact:true}).click();
   await calendar.getByRole('button',{name:/16.*Day 2/}).click();
   await page.getByRole('heading',{name:'Day 2 · 2027-04-16',exact:true}).waitFor();
   assert.equal(await calendar.isVisible(),false,'choosing a day must not require View Day');
   await page.getByRole('heading',{name:'State Library',exact:true}).waitFor();
   if(width<700){
-   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+   await openPlanPage(page,'Map');
    await page.getByRole('button',{name:'Show route',exact:true}).waitFor();
-   assert.equal(await page.getByText('Choose from calendar',{exact:true}).count(),0);
-   assert.equal(await calendar.count(),0);
+   assert.equal(await page.getByRole('button',{name:'Calendar',exact:true}).count(),1);
+   assert.equal(await calendar.isVisible(),false);
    await page.getByRole('button',{name:'Previous day',exact:true}).click();
    await page.getByRole('heading',{name:'Day 1 · 2027-04-15',exact:true}).waitFor();
    await page.getByRole('button',{name:'Next day',exact:true}).click();
    await page.getByRole('heading',{name:'Day 2 · 2027-04-16',exact:true}).waitFor();
-   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+   await openPlanPage(page,'Day');
   }
-  await add.click();
+  await addStop(page);
   assert.equal(await page.getByLabel('Time (optional)',{exact:true}).isVisible(),false);
   await page.getByText('Add time or details (optional)',{exact:true}).click();
   assert.equal(await page.getByLabel('Time (optional)',{exact:true}).isVisible(),true);

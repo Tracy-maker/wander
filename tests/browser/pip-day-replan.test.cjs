@@ -1,3 +1,4 @@
+const {openReview}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -37,6 +38,7 @@ for(const width of [390,1280])test('Pip replans only the chosen day after consen
  await page.getByRole('button',{name:'Edit stop',exact:true}).click();
  await page.getByRole('form',{name:'Edit stop',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
  assert.equal(sent.length,0);
+ await openReview(page);
  await page.getByText('Replan this day with Pip',{exact:true}).click();
  const control=page.locator('details.ww-pip-day-replan');
  assert.equal(await control.getByRole('checkbox',{name:/Dinner booking/}).count(),0,'timed stop stays fixed');

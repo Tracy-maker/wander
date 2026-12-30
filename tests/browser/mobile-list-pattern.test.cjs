@@ -53,7 +53,9 @@ for(const width of [320,390])test('place, itinerary and expense lists scroll on 
  await page.goto(base.origin+'/trip',{waitUntil:'domcontentloaded'});
  await verifyPanel(page,'Saved trips list',8);
  await page.goto(base.origin+'/trip/pip/mobile-0',{waitUntil:'domcontentloaded'});
- const dayList=await verifyPanel(page,'Daily schedule list',9);
+ const dayList=page.getByRole('region',{name:'Schedule'});
+ await dayList.locator('[data-scroll-item]').nth(8).waitFor({state:'attached'});
+ assert.equal(await dayList.locator('[data-scroll-item]').count(),9);
  await dayList.getByRole('heading',{name:'Fixture stop 9',exact:true}).scrollIntoViewIfNeeded();
  await page.goto(base.origin+'/trip?spendingDate='+day+'#trip-spending',{waitUntil:'domcontentloaded'});
  const ledger=await verifyPanel(page,'Expense records',9);

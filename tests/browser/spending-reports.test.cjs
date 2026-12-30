@@ -326,9 +326,9 @@ for(const width of [320,1440])test('finance views are distinct and share My Plan
  assert.equal(await subview(page,'Trip Budgets').getAttribute('aria-current'),'page');
  assert.equal(await page.getByLabel('Trip for budget').inputValue(),'mel');
  await page.goto(base+'/trip/pip/mel?view=plan&page=settings');
- const myPlan=page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true});
+ const myPlan=page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'← Back to itinerary',exact:true});
  await myPlan.waitFor();
- assert.deepEqual(await style(myPlan),spendingStyle);
+ assert.ok((await myPlan.boundingBox()).height>=44,'return to itinerary remains a full-size navigation control');
  if(process.env.SPENDING_VIEWS_SCREENSHOTS)await page.screenshot({path:process.env.SPENDING_VIEWS_SCREENSHOTS+'/plan-'+width+'.png'});
 });
 

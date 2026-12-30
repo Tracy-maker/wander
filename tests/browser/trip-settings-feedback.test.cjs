@@ -1,3 +1,4 @@
+const {openPlanPage,openStay}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -15,8 +16,7 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
    localStorage.setItem(ledgerKey,JSON.stringify({currency:'JPY',currencyManual:true,expenses:[{id:'shoes',name:'Shoes',amount:3900,day:'2028-04-12',category:'Other',currency:'JPY'}]}));
   },{tripKey,ledgerKey});
   await p.goto(base+'/trip/pip/osaka');
-  const settings=p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true});
-  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+  await openPlanPage(p,'Settings');
   const moneyLink=p.getByRole('link',{name:'View trip budget',exact:true});
   const [downloadBox,budgetBox]=await Promise.all([p.getByRole('button',{name:'Download trip plan',exact:true}).boundingBox(),moneyLink.boundingBox()]);
   assert.ok(downloadBox.x<budgetBox.x&&Math.abs(downloadBox.y-budgetBox.y)<1&&Math.abs(downloadBox.height-budgetBox.height)<1);
@@ -29,27 +29,27 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   await budgetInput.fill('200000');await budget.getByRole('button',{name:'Save planned budget',exact:true}).click();
   await budget.getByRole('status').filter({hasText:'Budget saved: JPY 200,000.'}).waitFor();
   await returnPlan.click();
-  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+  await openPlanPage(p,'Settings');
   await moneyLink.getByText('JPY 200,000',{exact:true}).waitFor();
   const summary=p.getByRole('dialog',{name:'Stay & transport',exact:true});
   const trigger=p.getByRole('button',{name:'Stay & transport',exact:true});
-  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
-  await p.getByRole('button',{name:'Add stay & transport',exact:true}).click();
+  await openPlanPage(p,'Day');
+  await openStay(p,'Add stay & transport');
   await near.fill('Near Namba Station');
   await transport.fill('Flight and train');
   await notes.getByRole('button',{name:'Save stay & transport',exact:true}).click();
   await notes.getByRole('status').filter({hasText:'Stay and transport saved.'}).waitFor();
   await summary.getByRole('button',{name:'Close',exact:true}).click();
-  assert.equal(await summary.count(),0);
+  assert.equal(await summary.isVisible(),false);
 
-  await trigger.click();
+  await openStay(p,'Stay & transport');
   await summary.getByText('For the whole trip',{exact:true}).waitFor();
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
   await summary.getByText('Flight and train',{exact:true}).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await summary.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
   await near.waitFor();
-  await p.reload();await trigger.click();await summary.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
+  await p.reload();await openStay(p,'Stay & transport');await summary.getByRole('button',{name:'Edit stay & transport',exact:true}).click();
   assert.equal(await near.inputValue(),'Near Namba Station');
   assert.equal(await transport.inputValue(),'Flight and train');
   await p.evaluate(key=>{
@@ -60,10 +60,10 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
    await notes.getByRole('button',{name:'Save stay & transport',exact:true}).click();
   await notes.getByRole('alert').filter({hasText:'Could not save stay and transport'}).waitFor();
   await summary.getByRole('button',{name:'Close',exact:true}).click();
-  await trigger.click();
+  await openStay(p,'Stay & transport');
   await summary.getByText('Near Namba Station',{exact:true}).waitFor();
   await summary.getByRole('button',{name:'Close',exact:true}).click();
-  await settings.click();
+  await openPlanPage(p,'Settings');
   const settingsBounds=await p.evaluate(()=>{
    const field=document.querySelector('.ww-itinerary-plan-detail input[type="date"]').getBoundingClientRect();
    const card=document.querySelector('.ww-trip-plan-sidebar').getBoundingClientRect();
@@ -71,7 +71,7 @@ for(const width of [390,1280])test('both itinerary saves give nearby feedback, s
   });
   assert.equal(settingsBounds.inside,true);assert.equal(settingsBounds.viewport,true);
   p.once('dialog',async dialog=>{assert.match(dialog.message(),/Permanently delete.* cannot be undone/i);await dialog.dismiss();});
-  await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+  await openPlanPage(p,'Settings');
  await p.getByRole('button',{name:'Delete plan',exact:true}).click();
   await moneyLink.click();
   assert.equal(await budgetInput.inputValue(),'200000');
@@ -124,7 +124,7 @@ test('planning Osaka from Melbourne uses the selected trip currency and the cale
  await p.getByRole('heading',{name:'Day 2 · 2028-04-13',exact:true}).waitFor();
  await p.getByRole('heading',{name:'Osaka museum',exact:true}).waitFor();
  assert.equal(await p.getByRole('heading',{name:'Tokyo park',exact:true}).count(),0);
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(p,'Settings');
  assert.equal(await p.getByRole('button',{name:'Save planned budget',exact:true}).count(),0);
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
  await money.getByLabel('Trip for budget',{exact:true}).selectOption('tokyo');

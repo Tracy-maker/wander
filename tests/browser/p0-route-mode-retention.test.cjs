@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -27,7 +28,7 @@ test('Singapore on 20 March 2027: seven-stop Walk/Drive mode switching, repeated
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'p0-route',destination:'Singapore',currency:'SGD',budget:1000,startDate:'2027-03-20',days:[{items}]}]));
  });
  await page.goto(base+'/trip/pip/p0-route');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  const planner=page.getByRole('region',{name:'Travel estimate'});
  const mode=m=>planner.getByRole('button',{name:m,exact:true}).click();
  const show=()=>planner.getByRole('button',{name:'Show route',exact:true}).click();

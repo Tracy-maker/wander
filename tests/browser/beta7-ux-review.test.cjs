@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -17,15 +18,14 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  await sample.focus();await page.keyboard.press('Enter');
  const tripHeading=page.getByRole('heading',{name:'Melbourne, Australia',level:1,exact:true});
  assert.equal(await tripHeading.evaluate(el=>el===document.activeElement),true);
- const bookmarks=page.getByRole('navigation',{name:'My Plan bookmarks'});
- const map=bookmarks.getByRole('link',{name:'Map',exact:true});
- await map.focus();await page.keyboard.press('Enter');
+ // Desktop has the map and itinerary visible together.
+ await openPlanPage(page,'Map');
  const pin=page.getByRole('button',{name:/^Stop 1: Federation Square/});
  await pin.waitFor();
- const day=bookmarks.getByRole('link',{name:'Day',exact:true});
- await day.focus();await page.keyboard.press('Enter');
+ await openPlanPage(page,'Day');
  const add=page.getByRole('button',{name:'Add stop',exact:true});
  await add.focus();await page.keyboard.press('Enter');
+ const entry=page.getByRole('button',{name:'Enter a place manually'});await entry.focus();await page.keyboard.press('Enter');
  await page.getByRole('textbox',{name:'Stop name'}).waitFor();
  const cancel=page.getByRole('button',{name:'Cancel',exact:true});
  await cancel.focus();await page.keyboard.press('Enter');
@@ -42,7 +42,7 @@ async function openSwitchedTrip(t,width,height){
   ]));
  });
  await page.goto(base+'/trip/pip/rome');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(page,'Settings');
  const selector=page.getByRole('combobox',{name:'Switch trip',exact:true});
  await selector.selectOption({label:'Tokyo spring'});
  await page.waitForURL('**/trip/pip/tokyo');
@@ -53,7 +53,7 @@ for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip actio
  const page=await openSwitchedTrip(t,width,height);
  const addStop=page.getByRole('button',{name:'Add stop',exact:true});
  await addStop.waitFor();
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Find places',exact:true}).click();
+ await openPlanPage(page,'Find places');
  const draft=page.getByRole('button',{name:'Draft with Pip',exact:true});
  await draft.waitFor();
  assert.equal(await addStop.isVisible(),false,'the discovery bookmark has no duplicate day tools');

@@ -1,3 +1,4 @@
+const {openPlanPage,addStop}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -24,7 +25,7 @@ test('saved date edits confirm local arrival; the actual editor blocks earlier s
  const button=name=>p.getByRole('button',{name,exact:true});
  const date=p.getByLabel('Start date',{exact:true});
  await p.goto(base+'/trip/pip/dalian');
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(p,'Settings');
  const initial=await stored();
  await date.fill('2031-02-18');
  await p.getByRole('group',{name:'Confirm arrival on 2031-02-18',exact:true}).waitFor();
@@ -41,7 +42,7 @@ test('saved date edits confirm local arrival; the actual editor blocks earlier s
  assert.deepEqual(await stored(),initial,'an existing scheduled stop is never silently lost');
  await p.getByLabel('Arrival time (local)',{exact:true}).fill('18:00');
  await button('Confirm arrival details').click();
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+ await openPlanPage(p,'Day');
  await p.getByRole('heading',{name:'Day 1 · 2031-02-18',exact:true}).waitFor();
  const confirmed=await stored();
  assert.deepEqual(confirmed.arrival,{date:'2031-02-18',departureDate:'2031-02-17',time:'18:00',planThatDay:true});
@@ -50,7 +51,7 @@ test('saved date edits confirm local arrival; the actual editor blocks earlier s
 
  assert.equal(await p.getByText('Replan this day with Pip',{exact:true}).count(),0);
  await p.getByText(/Use Draft with Pip for arrival day/).waitFor();
- await button('Add stop').click();
+ await addStop(p);
  await p.getByLabel('Stop name',{exact:true}).fill('Early gallery');
  await p.getByText('Add time or details (optional)',{exact:true}).click();
  await p.getByLabel('Time (optional)',{exact:true}).fill('14:00');

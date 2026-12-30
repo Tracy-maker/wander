@@ -79,6 +79,17 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const moreMenu=useRef<HTMLDetailsElement>(null);
  const planToolsDialog=useRef<HTMLDialogElement>(null);
  const hasPlanTools=!preview&&!archived&&((active.items.length>0||showBudget)||(!weatherRisk&&!isArrivalDay&&lifecycle.life&&mapCity));
+ useEffect(()=>{
+  const closeMenus=()=>{
+   for(const menu of [addMenu.current,moreMenu.current])if(menu?.open&&!menu.querySelector('dialog[open]'))menu.open=false;
+  };
+  if(!showDay&&!showMap)closeMenus();
+  const onOutside=(event:PointerEvent)=>{
+   for(const menu of [addMenu.current,moreMenu.current])if(menu?.open&&event.target instanceof Node&&!menu.contains(event.target)&&!menu.querySelector('dialog[open]'))menu.open=false;
+  };
+  document.addEventListener('pointerdown',onOutside);
+  return()=>document.removeEventListener('pointerdown',onOutside);
+ },[showDay,showMap,location.key]);
  const hasDayEditor=!!editor&&editor.kind!=='explore'&&editor.kind!=='pipCity';
  useEffect(()=>{
   const dialog=editorDialog.current;
@@ -91,7 +102,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const dayBudget=showDayBudget?buildBudgetAllocation(plan,expenses??[],stayResult.ok?stayResult.stays:null,undefined,localDay(),plan.id).days[dayIndex]:undefined;
  const logistics=<div className="ww-trip-calendar-controls ww-plan-logistics"><ItineraryCalendar surface="logistics" dates={dates} active={dayIndex} onSelect={selectDay} accommodation={plan.accommodation} transport={plan.transport} preview={preview} onDayPicked={()=>requestAnimationFrame(()=>actionHead.current?.focus({preventScroll:true}))}
     onSaveLogistics={archived?undefined:details=>{update(details,undefined,true);}}
-    openStayEditor={!archived&&!!incomingStay&&(showDay||showMap)} onStayClose={clearStayHandoff}
+    openStayEditor={!archived&&!!incomingStay&&(showDay||showMap)} onStayClose={()=>{clearStayHandoff();if(addMenu.current)addMenu.current.open=false;}}
     stayEditor={!usableStayScope?<p role="status">{stayScope.unavailable?'Verify your account to open saved accommodation.':'Checking accommodation access…'}</p>:<><AccommodationEditor key={id+':'+stayScopeKey+':'+(incomingStay?.name??'saved')} result={stayResult} tripId={id} currency={plan.currency} first={dates[0]} last={dates[dates.length-1]} city={mapCity} destination={plan.destination} selectedDate={date} seed={!archived?incomingStay:undefined}
      onSave={preview||archived?undefined:saveStays}
      onExport={preview||archived?undefined:downloadStayBackup}/>{!archived&&hasGuestStayCopy()&&<button type="button" className="ww-secondary" onClick={copyGuestStays}>Copy accommodation from guest mode</button>}</>} /></div>;
@@ -102,7 +113,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     <div className="ww-studio-date"><div className="ww-trip-day-nav" aria-label="Choose itinerary day">
      <ActionButton className="ww-secondary" aria-label="Previous day" disabled={dayIndex===0} onClick={()=>selectDay(dayIndex-1)}><FiChevronLeft aria-hidden="true"/></ActionButton>
      <select aria-label="Itinerary day" value={active.id} onChange={event=>openDay(event.target.value)}>
-     {plan.days.map((d,index)=><option key={d.id} value={d.id}>Day {index+1} · {itineraryShortDate.format(new Date(dates[index]+'T12:00:00Z'))}</option>)}
+     {plan.days.map((d,index)=><option key={d.id} value={d.id} aria-label={'Day '+(index+1)+' of '+plan.days.length+' · '+dates[index]}>Day {index+1} · {itineraryShortDate.format(new Date(dates[index]+'T12:00:00Z'))}</option>)}
      </select>
      <ActionButton className="ww-secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>selectDay(dayIndex+1)}><FiChevronRight aria-hidden="true"/></ActionButton>
     </div>
@@ -128,10 +139,10 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
 
 
     <details className="ww-studio-menu" ref={moreMenu} onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
-     <summary aria-label="More options" onClick={()=>{if(addMenu.current)addMenu.current.open=false;}}><FiMoreHorizontal aria-hidden="true"/> <span>More</span></summary>
+     <summary role="button" aria-label="More options" onClick={()=>{if(addMenu.current)addMenu.current.open=false;}}><FiMoreHorizontal aria-hidden="true"/> <span>More</span></summary>
      <div className="ww-studio-menu-items">
       {mapCity&&!preview&&      <Link to={tripDiscoveryLink('/events',mapCity,date,id)} aria-label={AGENDA_LABEL+' for this day'}><FiCalendar aria-hidden="true"/> {AGENDA_LABEL}</Link>}
-      <Link to={planPageTo('settings')} state={location.state} preventScrollReset>Trip settings</Link>
+      <Link to={planPageTo('settings')} state={location.state} preventScrollReset onClick={()=>{if(moreMenu.current)moreMenu.current.open=false;}}>Trip settings</Link>
       {hasPlanTools&&<button type="button" onClick={event=>{closeItineraryMenu(event);planToolsDialog.current?.showModal();}}>Review or replan this day</button>}
       {!archived&&<><button type="button" disabled={plan.days.length>=MAX_TRIP_DAYS} onClick={event=>{closeItineraryMenu(event);addDay();}}>Add day</button>
       <button type="button" disabled={!active.items.length||!selectOptions.length} onClick={event=>{closeItineraryMenu(event);showEditor({kind:'moveDay'});}}>Move all stops</button>
@@ -139,11 +150,11 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
      </div>
     </details>
     {!archived?<details className="ww-studio-menu ww-studio-add" ref={addMenu} onKeyDown={event=>{if(event.key==='Escape'&&!event.currentTarget.querySelector('dialog[open]')){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
-     <summary aria-label="Add stop" onClick={()=>{if(moreMenu.current)moreMenu.current.open=false;}}><FiPlus aria-hidden="true"/> Add stop</summary>
+     <summary role="button" aria-label="Add stop" onClick={()=>{if(moreMenu.current)moreMenu.current.open=false;}}><FiPlus aria-hidden="true"/> Add stop</summary>
      <div className="ww-studio-menu-items">
       <button type="button" onClick={event=>{closeItineraryMenu(event);showEditor({kind:'add'});}}>Enter a place manually</button>
       {!preview&&placePicker.exploreLink&&<Link to={placePicker.exploreLink} onClick={placePicker.onExplore}>Add from Explore</Link>}
-      {!preview&&<Link to={planPageTo('places')} state={location.state} preventScrollReset>Saved places &amp; Pip</Link>}
+      {!preview&&<Link to={planPageTo('places')} state={location.state} preventScrollReset onClick={()=>{if(addMenu.current)addMenu.current.open=false;}}>Saved places &amp; Pip</Link>}
       {logistics}
 
      </div>
@@ -264,14 +275,14 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     key={JSON.stringify([id,active.id,date,mapCity])} plan={{...plan,days:withLegacyEventDates(plan,plan.days,events)}} day={datedActive} date={date} city={mapCity} expenses={expenses} budgetLink={budgetLink}
     timeRepair={mapCity?.zone&&lifecycle.life?{
      life:lifecycle.life,getClock:()=>destinationClock(mapCity.zone!),
-     onApply:review=>changeDays((_,fresh)=>{
+     onApply:review=>{const ok=changeDays((_,fresh)=>{
       if(fresh.destination!==plan.destination||review.scope.dayId!==active.id||review.scope.date!==date)throw Error('The destination or day changed. Reopen this trip day before adjusting it.');
       return applyTripTimeRepair({...fresh,days:withLegacyEventDates(fresh,fresh.days,events)},readTripLifecycleForWrite(fresh.id),destinationClock(mapCity.zone!),review);
-     },'Time change saved.'),
+     },'Time change saved.');if(ok)planToolsDialog.current?.close();return ok;},
     }:undefined}/>}
    {!preview&&!archived&&!weatherRisk&&!isArrivalDay&&lifecycle.life&&mapCity&&<PipDayReplan key={active.id+':'+date+':'+plan.destination+':'+JSON.stringify(active.items.map(item=>item.id))}
     plan={plan} day={active} life={lifecycle.life} city={mapCity} places={places}
-    onApply={review=>changeDays((days,current)=>{
+    onApply={review=>{const ok=changeDays((days,current)=>{
      const latest=days.find(day=>day.id===active.id);
      const freshLife=readTripLifecycle(current.id);
      if(latest&&current.arrival?.date===tripDate(current.startDate,days.indexOf(latest)))
@@ -281,7 +292,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
       (current.budgetIntent!=='free'||place.kind==='food'||place.admission==='free'))))
       throw Error('A selected favorite changed. Get a new suggestion before saving.');
      return days.map(day=>day.id===latest.id?{...day,items:review.items}:day);
-    },'Day plan updated.')}/>}
+    },'Day plan updated.');if(ok)planToolsDialog.current?.close();return ok;}}/>}
    </section></dialog>}
    </div>
    <div hidden={!showDay} className="ww-split-plan-day-tools">

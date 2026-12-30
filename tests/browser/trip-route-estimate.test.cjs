@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -38,12 +39,12 @@ test('two aligned road route buttons, no public transport, and no itinerary chan
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'route-check',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
   });
   await page.goto(base+'/trip/pip/route-check');
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(page,'Map');
   await page.evaluate(()=>{
    const aside=document.createElement('aside');aside.className='pip-greeting';aside.id='synthetic-route-greeting';aside.textContent='A greeting that should not cover route controls';document.body.append(aside);
   });
   const greeting=page.locator('#synthetic-route-greeting');
-  assert.equal(await greeting.isVisible(),true);
+  assert.equal(await greeting.isVisible(),false,'the My Plan workspace hides the decorative greeting so it cannot obstruct core controls');
   await page.getByText('Numbered pins show your stop order.',{exact:false}).waitFor();
   assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0,'default map must not draw straight stop connectors');
 
@@ -83,11 +84,10 @@ test('two aligned road route buttons, no public transport, and no itinerary chan
   if(process.env.ROUTE_UI_EVIDENCE_DIR){
    await page.locator('.ww-route-map-layout').screenshot({path:process.env.ROUTE_UI_EVIDENCE_DIR+'/route-layout-'+viewport.width+'.png'});
   }
-  const bookmarks=page.getByRole('navigation',{name:'My Plan bookmarks'});
-  await bookmarks.getByRole('link',{name:'Day',exact:true}).click();
+  await openPlanPage(page,'Day');
   await page.getByRole('list',{name:'Stops for this day'}).waitFor();
-  assert.equal(await line.isVisible(),true,'Day shares already-verified geometry with Map');
-  await bookmarks.getByRole('link',{name:'Map',exact:true}).click();
+  assert.equal(await line.isVisible(),viewport.width>=960,'mobile itinerary hides the map; desktop retains verified geometry');
+  await openPlanPage(page,'Map');
   await line.waitFor();
   assert.deepEqual(seen,['walk'],'view changes reuse the verified route instead of calling the service again');
   assert.equal(await page.getByRole('button',{name:/Close route planner|Hide details/}).count(),0);
@@ -116,7 +116,7 @@ test('suggest a faster stop order without moving a fixed stop or writing without
   });
   const getOrder=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items.map(x=>[x.id,x.time]));
   await page.goto(base+'/trip/pip/route-order-check');
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByRole('button',{name:'Suggest stop order'}).click();
@@ -146,7 +146,7 @@ test('seven pinned stops show one whole-day route including the added restroom',
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'seven-pin-route',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
  });
  await page.goto(base+'/trip/pip/seven-pin-route');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  assert.equal(await page.getByLabel('Stop order',{exact:true}).count(),0);
  await page.waitForFunction(()=>document.querySelectorAll('.leaflet-marker-pane [role=button]').length===7);
  await page.getByRole('button',{name:'Show route',exact:true}).waitFor();
@@ -188,7 +188,7 @@ test('international stops expose per-mode external directions without inventing 
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'travel-link',destination:city,currency:'AUD',budget:5000,startDate:'2026-12-16',days:[{items}]}]));
   },{city,lat,lng});
   await page.goto(base+'/trip/pip/travel-link');
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByText('Routing coverage unavailable for this day',{exact:true}).waitFor();
   const missing=page.getByRole('list',{name:'Unverified connections'});
@@ -226,7 +226,7 @@ test('stale Australian transit coverage cannot produce transport buttons or prov
    await page.route('**/api/route-estimate',r=>{if(r.request().method()==='GET')return r.fulfill({json:{version:1,regions:[{id:'old',bounds:null,modes:['transit']}]}});posts++;return r.abort();});
    await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
    await page.addInitScript(()=>{const items=[0,1,2].map(i=>({id:'p'+i,title:'Place '+i,time:'10:00',estimate:null,place:{id:'p'+i,name:'Place '+i,latitude:-33.87+.002*i,longitude:151.21+.002*i}}));localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'au-retired',destination:'Sydney, Australia',currency:'AUD',budget:500,startDate:'2027-01-17',transport:'Train booking kept',days:[{items}]}]));});
-   await page.goto(base+'/trip/pip/au-retired');await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+   await page.goto(base+'/trip/pip/au-retired');await openPlanPage(page,'Map');
    await page.getByRole('button',{name:'Show route',exact:true}).click();await page.getByText('Routing coverage unavailable for this day',{exact:true}).waitFor();
    assert.deepEqual(await page.getByRole('group',{name:'Travel mode'}).getByRole('button').allTextContents(),['Walk','Drive']);
    assert.equal(await page.locator('a[href*="travelmode=transit"]').count(),0);assert.equal(posts,0);
@@ -260,7 +260,7 @@ test('appending and inserting stops recalculates changed connections and reuses 
    window.dispatchEvent(new StorageEvent('storage',{key}));
  },{index,id,latitude});
  await page.goto(base+'/trip/pip/refresh-route');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByText('Route options',{exact:true}).click();
  await page.getByLabel('Leave at').fill('10:15');
@@ -313,7 +313,7 @@ test('Perth gains whole-day routes and respects the shared road engine’s concu
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'perth-coverage',destination:'Perth, Australia',currency:'AUD',budget:500,startDate:'2026-12-16',days:[{items}]}]));
   });
   await page.goto(base+'/trip/pip/perth-coverage');
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Walk',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   await page.getByText('Route for all 5 stops',{exact:true}).waitFor();
@@ -350,7 +350,7 @@ test('an in-flight route cannot finish drawing after its stops leave provider co
   localStorage.setItem(key,JSON.stringify([{id:'stale-route',destination:'Tokyo, Japan',currency:'JPY',budget:0,startDate:'2026-12-16',days:[{items:[s('First stop',35.656),s('Second stop',35.65)]}]}]));
  },baseKey);
  await page.goto(base+'/trip/pip/stale-route');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  const request=await awaiting;
@@ -393,7 +393,7 @@ for(const [label,mode,dailyLimit] of [['Walk','walk',false],['Drive','car',false
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'geo-day',destination:'Perth, Australia',currency:'AUD',budget:500,startDate:date,days:[{items}]}]));
  },date);
  await page.goto(base+'/trip/pip/geo-day');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  await page.getByRole('button',{name:label,exact:true}).click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  if(dailyLimit){
@@ -428,7 +428,7 @@ test('over-limit or partly unpinned day retains direct links only for known adja
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'safe-links',destination:'Tokyo',currency:'JPY',budget:5000,startDate:'2027-03-20',days:[{items}]}]));
   },{missing});
   await page.goto(base+'/trip/pip/safe-links');
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(page,'Map');
   const planner=page.getByRole('region',{name:'Travel estimate'});
   await planner.getByRole('button',{name:'Walk',exact:true}).click();
   const show=planner.getByRole('button',{name:missing?'Check known connections':'Show route',exact:true});
@@ -469,7 +469,7 @@ test('duplicate adjacent map pins cannot poison the remaining uncovered road con
    currency:'JPY',budget:5000,startDate:'2026-12-17',days:[{items}]}]));
  });
  await page.goto(base+'/trip/pip/duplicate-pin-day');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  await page.getByText('Some driving directions are ready',{exact:true}).waitFor();
@@ -512,7 +512,7 @@ test('rejected route, temporary service failure and local rate protection have d
     currency:'EUR',budget:500,startDate:'2027-01-17',days:[{items}]}]));
   });
   await page.goto(base+'/trip/pip/failure-route-day');
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+  await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Drive',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
   const planner=page.getByRole('region',{name:'Travel estimate'});
@@ -536,7 +536,7 @@ test('an explicit road retry refreshes a deployment manifest that previously fai
  });
  await page.addInitScript(()=>{const items=[0,1,2].map(i=>({id:'recovery-'+i,title:'Fixture stop '+i,time:'Morning',estimate:null,place:{id:'recovery-'+i,name:'Fixture stop '+i,latitude:1.29+i*.001,longitude:103.85+i*.001}}));localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'manifest-recovery',destination:'Singapore',currency:'SGD',budget:5000,startDate:'2026-12-16',days:[{items}]}]));});
  await page.goto(base+'/trip/pip/manifest-recovery');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click({timeout:8000});
+ await openPlanPage(page,'Map');
  await page.getByRole('button',{name:'Walk',exact:true}).click();
  const show=page.getByRole('button',{name:'Show route',exact:true});await show.click();
  await page.getByText('Route configuration unavailable',{exact:true}).waitFor();assert.equal(gets,1);assert.equal(posts,0);
@@ -561,7 +561,7 @@ test('Sydney without confirmed consecutive pins prompts to confirm locations wit
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'unlocated-sydney',destination:'Sydney, Australia',currency:'AUD',budget:500,startDate:'2027-01-17',days:[{items}]}]));
  });
  await page.goto(base+'/trip/pip/unlocated-sydney');
- await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  await page.getByText('Confirm map locations for two consecutive stops in Day to plan a route.').waitFor();
  assert.equal(await page.getByRole('link',{name:/Official transport information/}).count(),0);
  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);

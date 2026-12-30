@@ -1,3 +1,4 @@
+const {openPlanPage,addStop}=require('./my-plan-navigation.cjs');
 const {installArtworkFixture}=require('./fixtures/artwork-fixture.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -305,7 +306,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();
   await page.waitForURL('**/trip/pip/*');
   await page.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+  await openPlanPage(page,'Settings');
  assert.equal(await page.getByLabel('Planned budget (JPY)',{exact:true}).count(),0);
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
  await page.getByLabel('Planned budget (JPY)',{exact:true}).fill('25000');
@@ -314,7 +315,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
  await page.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true}).click();
   assert.equal(await page.getByRole('combobox',{name:'Itinerary day'}).locator('option').count(),11);
   await page.getByRole('heading',{name:'Day 1 · 2027-04-10'}).waitFor();
-  await page.getByRole('button',{name:'Add stop',exact:true}).click();
+  await addStop(page);
   const change=page.getByLabel('Stop name',{exact:true});
   await change.fill('Visit a museum of your choice');
   await page.getByRole('button',{name:'Save stop',exact:true}).click();

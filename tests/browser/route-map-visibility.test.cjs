@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -22,16 +23,15 @@ test('hiding the route map stops new legs, retains verified strokes and preserve
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'sg-hide',destination:'Singapore',currency:'SGD',budget:100,startDate:'2027-04-06',days:[{items}]}]));
  });
  await page.goto(base.origin+'/trip/pip/sg-hide');
- const tabs=page.getByRole('navigation',{name:'My Plan bookmarks'});
- await tabs.getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  const drive=page.getByRole('button',{name:'Drive',exact:true});
  await drive.click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  await held;
- await tabs.getByRole('link',{name:'Day',exact:true}).click();
- await page.getByRole('heading',{name:'Schedule',exact:true}).waitFor();
+ await openPlanPage(page,'Day');
+ await page.getByRole('heading',{name:'Itinerary',exact:true}).waitFor();
  release();
- await tabs.getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Map');
  await page.getByText(/Driving directions are ready for 1 of 3 connections/).waitFor();
  assert.equal(count,2,'a later leg is never dispatched after leaving the map');
  assert.equal(await drive.getAttribute('aria-pressed'),'true');
@@ -40,8 +40,8 @@ test('hiding the route map stops new legs, retains verified strokes and preserve
  completed=true;
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  await page.getByText('Route for all 4 stops',{exact:true}).waitFor();
- await tabs.getByRole('link',{name:'Settings',exact:true}).click();
- await tabs.getByRole('link',{name:'Map',exact:true}).click();
+ await openPlanPage(page,'Settings');
+ await openPlanPage(page,'Map');
  await page.getByText('Route for all 4 stops',{exact:true}).waitFor();
  assert.equal(count,4,'the verified first connection is reused; only interrupted and unchecked connections are requested');
  assert.equal(await page.locator('.ww-route-line-drive').count(),3);

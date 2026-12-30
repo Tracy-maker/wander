@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
 const {chromium}=require('playwright');
@@ -45,7 +46,7 @@ test('a real reviewed NYC Parks listing retains date, map pin and official URL i
   assert.equal(item.eventListing.start,date);
   assert.equal(item.eventListing.url,href);
   assert.equal(item.eventListing.source,'NYC Parks (open-data snapshot)');
-  await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Day',exact:true}).click();
+  await openPlanPage(page,'Day');
   assert.equal(await page.getByRole('link',{name:'NYC Parks (open-data snapshot)',exact:true}).getAttribute('href'),href);
   assert.equal(plan.days[1].items.length,0);
  }finally{await browser.close();}

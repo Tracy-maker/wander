@@ -1,3 +1,4 @@
+const {openPlanPage}=require('./my-plan-navigation.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
@@ -21,7 +22,7 @@ for(const failure of [false,'stay','progress','duplicate'])test('guest trip dele
   localStorage.setItem(ledgerKey,JSON.stringify(spending));
  },{tripKey,stayKey,otherKey,ledgerKey,progressKey,trip,stay,spending,progress,failure});
  await p.goto(base+'/trip/pip/fixture');
- await p.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Settings',exact:true}).click();
+ await openPlanPage(p,'Settings');
  if(failure==='stay'||failure==='progress')await p.evaluate(k=>{
   const remove=Storage.prototype.removeItem;
   Storage.prototype.removeItem=function(key){if(key===k)throw new DOMException('Fixture: lodging removal refused','QuotaExceededError');return remove.call(this,key);};

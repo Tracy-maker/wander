@@ -26,7 +26,7 @@
 .ww-studio-editor[open]{width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 28px);padding:16px;overflow:auto;border-radius:14px;border:1px solid var(--ww-line);background:#fffdf8;color:var(--ww-dark)}
 .ww-studio-editor::backdrop{background:#173f3ba6}
 .ww-studio-editor .ww-trip-inline{border:0;margin:0;box-shadow:none;background:transparent;padding:0}
-[data-fieldnotes="plan"] .ww-trip-detail-head h1{font-size:clamp(1.5rem,2.2vw,2rem)}
+[data-fieldnotes="plan"] .ww-trip-detail-head h1{font-size:1.75rem}
 [data-fieldnotes="plan"] .ww-trip-detail-head{padding-bottom:4px}
 .ww-studio-workbench .ww-route-dock .ww-route-fields{margin:0;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .ww-studio-workbench .ww-route-dock .ww-route-fields>button{flex:1 1 auto}
@@ -44,7 +44,7 @@
  [data-fieldnotes="plan"] .ww-studio-workbench .ww-myplan-map-surface{height:clamp(350px,56svh,640px)}
 }
 @media(max-width:700px){
- .ww-studio-date,.ww-studio-actions{width:100%;flex-wrap:nowrap;gap:6px}
+ .ww-studio-date,.ww-studio-actions{width:100%;flex-wrap:wrap;gap:6px}
  .ww-studio-bar .ww-trip-day-nav{flex:1}
  .ww-studio-bar .ww-trip-calendar-panel{right:0;left:auto}
  .ww-studio-bar .ww-trip-date-picker summary svg{display:none}
@@ -68,7 +68,7 @@
  #trip-workspace-plan .ww-studio-actions{justify-content:space-between;flex-wrap:wrap;position:relative}
  .ww-studio-actions>.ww-studio-menu{position:static}
  #trip-workspace-plan .ww-studio-bar .ww-trip-date-picker summary{gap:4px;font-size:.8rem}
- #trip-workspace-plan .ww-studio-bar .ww-trip-day-nav{grid-template-columns:40px minmax(0,1fr) 40px}
+ #trip-workspace-plan .ww-studio-bar .ww-trip-day-nav{grid-template-columns:44px minmax(0,1fr) 44px}
 }
 @media(max-width:360px){
  #trip-workspace-plan .ww-studio-bar .ww-trip-date-picker summary svg{display:block;width:16px;height:16px}
@@ -77,3 +77,4 @@
  #trip-workspace-plan .ww-studio-bar .ww-trip-day-nav select{font-size:.82rem;padding-inline:3px}
  #trip-workspace-plan .ww-studio-bar .ww-studio-menu>summary{padding-inline:8px;font-size:.875rem}
 }
+html:has([data-fieldnotes="plan"]) .pip-greeting{display:none}
