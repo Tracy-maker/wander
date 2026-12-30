@@ -1,3 +1,4 @@
+import ScrollablePanel from './ScrollablePanel';
 import {itineraryDisplayTitle} from '../../utils/itineraryDisplayTitle';
 import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -31,13 +32,14 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
  lockedStopIds?: ReadonlySet<string>;
  onReorder?: (stopId: string,anchorId: string,side: Side)=>void;
 }){
- const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width: 959px)').matches);
+ const breakpoint=panel===undefined?'(max-width: 700px)':'(max-width: 959px)';
+ const [mobile,setMobile]=useState(()=>window.matchMedia(breakpoint).matches);
  useEffect(()=>{
-  const query=window.matchMedia('(max-width: 959px)');
+  const query=window.matchMedia(breakpoint);
   const change=()=>setMobile(query.matches);
   change();query.addEventListener('change',change);
   return ()=>query.removeEventListener('change',change);
- },[]);
+ },[breakpoint]);
  const [selected,setSelected]=useState<string|null>(null);
  const [fallbackView,setView]=useState<View>(initialView);
  const view=panel===undefined?fallbackView:panel==='map'||panel==='day'&&!mobile?'map':'list';
@@ -103,20 +105,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
   }
  }
 
- return <>
-  {panel===undefined&&<div className="ww-itinerary-view-toggle" aria-label="Day view">
-   <button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>List</button>
-   <button type="button" aria-pressed={view==='map'} onClick={()=>setView('map')}>Map</button>
-  </div>}
-  <div className={'ww-itinerary-workspace ww-itinerary-show-'+view+(panel===undefined?'':' ww-itinerary-split')+((panel==='day'||panel==='map')?' ww-fieldnotes-day ww-studio-workbench':'')}>
-
-   <section className="ww-itinerary-list-pane" aria-label="Schedule" hidden={panel!==undefined&&(panel==='inactive'||mobile&&panel==='map')}>
-    <div className="ww-itinerary-pane-title"><h3>Itinerary</h3><span>{items.length} {items.length===1?'stop':'stops'}</span>
-
-     {canReorder&&<button type="button" className="ww-secondary ww-order-toggle" aria-pressed={showOrder} aria-controls="ww-trip-stop-list" onClick={()=>setShowOrder(current=>!current)}>{showOrder?'Done reordering':'Reorder stops'}</button>}
-    </div>
-    {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or use <strong>Add stop</strong> to make a plan.</p>}
-    <ol id="ww-trip-stop-list" className="ww-itinerary-stops" aria-label="Stops for this day" tabIndex={items.length?0:undefined}>
+ const stopList=<ol id="ww-trip-stop-list" className="ww-itinerary-stops" aria-label="Stops for this day" tabIndex={items.length?0:undefined}>
      {items.map((item,index)=><li id={'ww-trip-stop-'+item.id} key={item.id} data-scroll-item
       className={[selected===item.id?'ww-active-itinerary-stop':'',drop?.id===item.id?'ww-itinerary-drop-'+drop.side:''].filter(Boolean).join(' ')}
       onDragOver={event=>dragOver(event,item.id)} onDrop={event=>dropOn(event,item.id)}>
@@ -136,7 +125,21 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
        <button type="button" className="ww-secondary" aria-label={'Move '+itineraryDisplayTitle(item.title).title+' down'} aria-disabled={index===items.length-1} onClick={event=>step(index,1,event.currentTarget)}><FiArrowDown aria-hidden="true"/> Move down</button>
       </div>}
      </li>)}
-    </ol>
+    </ol>;
+ return <>
+  {panel===undefined&&<div className="ww-itinerary-view-toggle" aria-label="Day view">
+   <button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>List</button>
+   <button type="button" aria-pressed={view==='map'} onClick={()=>setView('map')}>Map</button>
+  </div>}
+  <div className={'ww-itinerary-workspace ww-itinerary-show-'+view+(panel===undefined?'':' ww-itinerary-split')+((panel==='day'||panel==='map')?' ww-fieldnotes-day ww-studio-workbench':'')}>
+
+   <section className="ww-itinerary-list-pane" aria-label="Schedule" hidden={panel!==undefined&&(panel==='inactive'||mobile&&panel==='map')}>
+    <div className="ww-itinerary-pane-title"><h3>{panel===undefined?'Schedule':'Itinerary'}</h3><span>{items.length} {items.length===1?'stop':'stops'}</span>
+
+     {canReorder&&<button type="button" className="ww-secondary ww-order-toggle" aria-pressed={showOrder} aria-controls="ww-trip-stop-list" onClick={()=>setShowOrder(current=>!current)}>{showOrder?'Done reordering':'Reorder stops'}</button>}
+    </div>
+    {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or use <strong>Add stop</strong> to make a plan.</p>}
+    {panel===undefined?<ScrollablePanel label="Daily schedule list" initialItems={3} resetKey={routeDate} mobileOnly>{stopList}</ScrollablePanel>:stopList}
     {scheduleFooter}
    </section>
    {(panel===undefined||panel==='map'||panel==='day'&&!mobile||mapOpened)&&<section hidden={panel!==undefined&&(panel==='inactive'||mobile&&panel==='day')} className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
