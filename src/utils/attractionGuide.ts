@@ -24,7 +24,7 @@ export function guidePlaces(rows: unknown,center: MapPoint,{rating='',sort='free
 }
 export function directionsLink(place: Pick<MappedPlace,'latitude'|'longitude'>,mode='walking'){
  const p=coordinate(place.latitude,place.longitude);
- if(!p||!['walking','transit','driving','bicycling'].includes(mode))return null;
+ if(!p||!['walking','driving','bicycling'].includes(mode))return null;
  return 'https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',destination:p.lat+','+p.lng,travelmode:mode});
 }
 export function photoSearchLink(place: Pick<MappedPlace,'latitude'|'longitude'|'name'>){return 'https://www.google.com/maps/search/?'+new URLSearchParams({api:'1',query:place.name+' '+place.latitude+','+place.longitude});}

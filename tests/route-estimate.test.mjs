@@ -29,7 +29,7 @@ test('router proxy sends only coordinates, local departure and mode',async()=>{
 });
 
 test('Melbourne uses its own host and parks unknown regions on verification fallback',async()=>{
- const body={...sample,origin:[-37.80708,144.95681],destination:[-37.92632,144.98640],mode:'transit'};
+ const body={...sample,origin:[-37.80708,144.95681],destination:[-37.92632,144.98640],mode:'walk'};
  const local={...config,ROUTE_ESTIMATE_REGIONS:JSON.stringify([tokyo,melbourne]),ROUTE_ESTIMATE_MELBOURNE_URL:'https://melbourne-router.example.org'};
  const result=await resolveRoute(body,'mel-test',local,async(url,init)=>{
   assert.equal(url.origin,'https://melbourne-router.example.org');
@@ -46,7 +46,9 @@ test('Perth and added regions are configured centrally, using coordinates rather
  assert.equal((await resolveRoute(perth,'perth-ok',env,fetchAt('perth-router.example.org','region-only'))).region,'perth');
  assert.equal((await resolveRoute({...perth,origin:[55,11]},'perth-cross',env,()=>assert.fail('must not guess coverage'))).status,'not_covered');
  const newCity={...sample,origin:[1.3,103.7],destination:[1.35,103.72],mode:'transit'};
- assert.equal((await resolveRoute(newCity,'test-zone',env,fetchAt('new-region.example.org'))).region,'test-zone');
+ assert.equal(validRouteRequest(newCity),false);
+ assert.equal((await resolveRoute(newCity,'test-zone',env,()=>assert.fail('retired route must not fetch'))).status,'not_covered');
+ assert.ok(!routeCoverage(env).regions.some(r=>r.id==='test-zone'||r.modes.includes('transit')));
  assert.equal((await resolveRoute({...newCity,mode:'car'},'test-zone-road',env,()=>assert.fail('transit mode only'))).status,'not_covered');
 });
 
@@ -104,7 +106,7 @@ test('one explicitly enabled shared-road fallback fills a regional data gap, nev
    return first();
   });
   assert.notEqual(checked.status,'ok');
-  assert.equal(calls,1);
+  assert.equal(calls,index===3?0:1);
  }
  const nothing=await resolveRoute(sample,'no-fake-route',env,async url=>Response.json(url.hostname==='world-road.example.org'?{status:'ok',routes:[]}:{status:'no_verified_route',routes:[]}));
  assert.deepEqual(nothing,{status:'no_verified_route',routes:[]});
@@ -160,7 +162,7 @@ test('the shared road layer preserves the three historical regions in every exis
   ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'true'};
  for(const [region] of controls)env[region.urlEnv]='https://'+region.id+'.example.org';
  for(const [region,origin,destination] of controls){
-  for(const mode of region.modes){
+  for(const mode of region.modes.filter(mode=>mode!=='transit')){
    const visited=[];
    const result=await resolveRoute({...sample,origin,destination,mode},'history-'+region.id+'-'+mode,env,async(url,options)=>{
     visited.push(url.hostname);
@@ -176,8 +178,8 @@ test('the shared road layer preserves the three historical regions in every exis
    assert.equal(url.hostname,region.id+'.example.org');
    return Response.json({status:'no_verified_route',routes:[]});
   });
-  assert.equal(miss.status,'no_verified_route');
-  assert.equal(calls,1);
+  assert.equal(miss.status,'not_covered');
+  assert.equal(calls,0);
  }
 });
 
@@ -314,9 +316,9 @@ test('explicit protected router ref stays origin-scoped and cannot inherit the s
  assert.deepEqual(routeCoverage({...approved,VERCEL_ENV:'production'}).regions,[]);
 });
 
-test('single-leg regional and legacy routes require usable geometry or a genuine transit leg even without Geoapify',async()=>{
+test('single-leg regional and legacy routes require usable geometry even without Geoapify',async()=>{
  const env={...config,ROUTE_ESTIMATE_WORLD_ROAD_URL:'https://world-road.example.org',ROUTE_ESTIMATE_WORLD_ROAD_TOKEN:'world-only',ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED:'true'};
- for(const mode of ['walk','car','transit']){
+ for(const mode of ['walk','car']){
   const body={...sample,mode};
   const invalid=[{status:'ok',routes:[]},{status:'ok',routes:[{totalSeconds:100,legs:[{mode:mode==='transit'?'WALK':mode==='walk'?'WALK':'CAR',geometrySource:'stop_sequence_only',distance:120,legGeometry:{points:'o}zFoskxRkKfI'}}]}]}];
   if(mode==='transit')invalid.push({status:'ok',routes:[{totalSeconds:100,legs:[{mode:'UNKNOWN'}]}]});

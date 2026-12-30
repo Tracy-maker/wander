@@ -43,7 +43,6 @@
  .ww-trip-detail-page .ww-trip-detail-head{padding-block:0;margin-block:0 4px}
  .ww-trip-detail-page .ww-trip-detail-head h1{margin-block:3px 4px}
  .ww-trip-detail-page .ww-myplan-toolbar{margin-block:4px 8px;gap:4px}
- .ww-trip-detail-page .ww-myplan-toolbar .ww-trip-day-nav{padding:4px}
 }
 
 .ww-workspace-overview-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin:10px 0}

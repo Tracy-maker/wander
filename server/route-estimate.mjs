@@ -9,7 +9,7 @@ import {decodeRoutePolyline} from '../src/utils/routePolyline.mjs';
 import {sameRoutePoint} from './geoapify-provider.mjs';
 
 export function validRouteRequest(v){
- if(!v||typeof v!=='object'||!['walk','car','transit'].includes(v.mode))return false;
+ if(!v||typeof v!=='object'||!['walk','car'].includes(v.mode))return false;
  if(typeof v.date!=='string'||!/^20\d\d-\d\d-\d\d$/.test(v.date)||typeof v.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.time))return false;
  const date=new Date(v.date+'T00:00:00Z'); if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==v.date)return false;
  const coordinate=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
@@ -63,6 +63,8 @@ function providers(env,ends){
   if(!entry||typeof entry.id!=='string'||!/^[a-z][a-z0-9-]{0,31}$/.test(entry.id)||seen.has(entry.id))return [];
   const {id,bounds,modes:entryModes,urlEnv,tokenEnv='ROUTE_ESTIMATE_TOKEN',previewTrustEnv,officialUrl,attributionUrl}=entry;
   if(!Array.isArray(entryModes)||!entryModes.length||!entryModes.every(mode=>modes.includes(mode)))return [];
+  const roadModes=entryModes.filter(mode=>mode==='walk'||mode==='car');
+  if(!roadModes.length)return [];
   if(urlEnv==='ROUTE_ESTIMATE_WORLD_ROAD_URL'&&(bounds!==null||id!=='global-road'))return [];
   if(bounds===null){
    if(entryModes.includes('transit')||urlEnv!=='ROUTE_ESTIMATE_WORLD_ROAD_URL'||tokenEnv!=='ROUTE_ESTIMATE_WORLD_ROAD_TOKEN'||env.ROUTE_ESTIMATE_WORLD_ROAD_ZERO_OVERAGE_CONFIRMED!=='true')return [];
@@ -86,7 +88,7 @@ function providers(env,ends){
    }
    if(trustedPreview&&!isProtectedRouterPreviewApproved(env))return [];
    seen.add(id);
-   return [{id,bounds,trustedPreview,maxConcurrentLegs:entry.maxConcurrentLegs===1?1:undefined,modes:[...new Set(entryModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
+   return [{id,bounds,trustedPreview,maxConcurrentLegs:entry.maxConcurrentLegs===1?1:undefined,modes:[...new Set(roadModes)],officialUrl:safeUrl(officialUrl),attributionUrl:safeUrl(attributionUrl),target,token:env[tokenEnv]}];
   }catch{return [];}
  }).sort((a,b)=>Number(a.bounds===null)-Number(b.bounds===null));
 }
@@ -157,6 +159,8 @@ function roadMatchesRequest(result,body){
 }
 
 export async function resolveRoute(body,ip,env=process.env,fetcher=fetch,getOidcToken){
+ // Public transport was retired. Fail before provider selection, quota admission or any network request.
+ if(!body||!['walk','car'].includes(body.mode))return {status:'not_covered',routes:[]};
  if(!body.waypoints?.length&&sameRoutePoint(body.origin,body.destination))return {status:'no_verified_route',routes:[]};
  const ends=[body.origin,body.destination];
  const configuredGeo=geoapifyConfig(env,fetcher);

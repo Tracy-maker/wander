@@ -14,13 +14,13 @@ export function mapsDirections(from:Point,to:Point,mode:RouteMode,waypoints:read
 }
 
 export function tripDirectionsFallback(stops:readonly PinnedStop[],totalStops:number,mode:RouteMode){
- if(totalStops<2)return null;
+ if(totalStops<2||mode==='transit')return null;
  const from=stops.find(s=>s.index===0)?.point,to=stops.find(s=>s.index===totalStops-1)?.point;
  if(!from||!to||!coordinate(...from)||!coordinate(...to))return null;
  const allStops=stops.length===totalStops&&stops.every((s,i)=>s.index===i&&coordinate(...s.point));
  // Mobile browsers support only up to three intermediate waypoints, and
  // public transport is offered as an endpoint check rather than a multi-stop plan.
- const includesAll=totalStops===2||mode!=='transit'&&totalStops<=5&&allStops;
+ const includesAll=totalStops===2||totalStops<=5&&allStops;
  if(!includesAll&&from[0]===to[0]&&from[1]===to[1])return null;
  return {href:mapsDirections(from,to,mode,includesAll?stops.slice(1,-1).map(s=>s.point):[]),includesAll};
 }

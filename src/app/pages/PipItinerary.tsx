@@ -105,7 +105,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const showDay=planPage==='day',showMap=planPage==='map';
  const {trip,setTrip,storageReadError}=useTrip();
  const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[{
-  ...validateEditableItinerary({...demo,name:'Melbourne trip example',startDate:localDate(),accommodation:'Central Melbourne (sample)',transport:'Walking and public transport (sample)'}),id:'preview',
+  ...validateEditableItinerary({...demo,name:'Melbourne trip example',startDate:localDate(),accommodation:'Central Melbourne (sample)',transport:'Walking (sample)'}),id:'preview',
  }]:readItineraries());
  const exploreDayKey='wander.trip.explore-day.v1.'+id;
  const requestedDate=new URLSearchParams(location.search).get('date');

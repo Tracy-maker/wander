@@ -169,7 +169,7 @@ test('compact 390px mobile separates Day and Map and edits old manual plans',asy
  assert.ok(phoneSchedule);
  assert.equal(await p.locator('.ww-myplan-map-surface').isVisible(),true,
   'the Day view retains the map and the schedule');
- assert.ok(phoneSchedule.y>(await p.locator('.ww-myplan-map-surface').boundingBox()).y,'mobile itinerary follows the map');
+ assert.ok(phoneSchedule.y<(await p.locator('.ww-myplan-map-surface').boundingBox()).y,'mobile itinerary comes before the map');
  const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'fixed');

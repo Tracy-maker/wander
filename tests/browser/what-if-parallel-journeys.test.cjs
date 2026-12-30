@@ -165,13 +165,8 @@ for(const [width,city] of [[390,'Perth'],[834,'Perth'],[1440,'Perth'],[834,'Melb
  assert.ok(calls.slice(beforeWalk).every(q=>q.mode==='car'));
  assert.equal(calls.slice(beforeWalk).length,1,'one ordered multi-stop car request serves shared original and alternative segments');
  assert.ok(calls[beforeWalk].waypoints.length>=1);
- const beforeTransit=calls.length;
- await parallel.getByRole('button',{name:'Transit',exact:true}).click();
- assert.equal(calls.length,beforeTransit);
- await parallel.getByRole('button',{name:'Check public transport routes'}).click();
- await alternate.getByText(/Some connections checked/).waitFor();
- assert.ok(await alternate.locator('.ww-route-line-transit').count()>0);
- assert.ok(await alternate.locator('.ww-itinerary-pin').count()>=3);
- assert.ok(calls.slice(beforeTransit).every(q=>q.mode==='transit'));
+ assert.deepEqual(await parallel.getByRole('group',{name:'Travel mode'}).getByRole('button').allTextContents(),['Walk','Drive']);
+ assert.ok(calls.every(q=>q.mode==='walk'||q.mode==='car'));
+ assert.equal(await alternate.locator('.ww-route-line-transit').count(),0);
  assert.deepEqual(await read(),before);
 });

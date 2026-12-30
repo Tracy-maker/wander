@@ -78,7 +78,7 @@ def select(as_of, seed, rows, history):
         # Current near-term week usually stays within public weather/route forecast windows.
         day = as_of + timedelta(days=n % 7)
         cases.append({**r, "case_date": str(day), "local_time": ("08:30", "13:00", "17:30")[n % 3],
-                      "route_mode": ("walk", "car", "transit")[(n // 3) % 3],
+                      "route_mode": ("walk", "car")[(n // 3) % 2],
                       "fx_target": "EUR" if r["currency"] == "USD" else "USD"})
         if r["pool"] == "edge":
             cases[-1]["manual_scenario"] = edge_cases[r["id"]]

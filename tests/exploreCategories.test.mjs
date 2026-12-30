@@ -57,7 +57,7 @@ test('Explore fallback asks Photon for only the selected OSM type',async()=>{
  await assert.rejects(searchExploreCategory(point,3,'toilets',async()=>({ok:false})),{status:503});
 });
 
-test('Shopping centres and public transport do not return supermarkets or station entrances',()=>{
+test('Shopping centres remain and retired public transport categories are rejected',()=>{
  const rows={elements:[
   osm(1,{shop:'mall',name:'Example Centre'}),
   osm(2,{shop:'supermarket',name:'Example Grocer'}),
@@ -70,13 +70,10 @@ test('Shopping centres and public transport do not return supermarkets or statio
   osm(9,{public_transport:'station',name:'Example Interchange'})
  ]};
  assert.deepEqual(normalizeExplore(rows,point,3,'malls').map(p=>p.name),['Example Centre']);
- assert.deepEqual(normalizeExplore(rows,point,3,'transit').map(p=>p.name),[
-  'Example Bus Stop','Example Interchange','Example Metro','Example Railway','Example Tram Stop'
- ]);
- assert.match(exploreQuery(point,3,'transit'),/station\|halt/);
- assert.deepEqual(normalizeExplore(rows,point,3,'rail').map(p=>p.name),['Example Metro','Example Railway']);
- assert.deepEqual(normalizeExplore(rows,point,3,'bus').map(p=>p.name),['Example Bus Stop']);
- assert.deepEqual(normalizeExplore(rows,point,3,'tram').map(p=>p.name),['Example Tram Stop']);
+ for(const category of ['transit','rail','bus','tram','ferry']){
+  assert.throws(()=>exploreQuery(point,3,category));
+  assert.throws(()=>normalizeExplore(rows,point,3,category));
+ }
 });
 
 test('Explore returns more than 60 category results and retains distinct brand-only supermarkets',()=>{

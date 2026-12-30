@@ -10,7 +10,7 @@
 .ww-route-dialog .ww-route-links{display:grid;gap:8px;margin:12px 0;padding:9px 0;border-block:1px solid var(--ww-line)}
 .ww-route-dialog .ww-route-links a{color:#15544f;text-decoration:underline}
 .ww-route-dialog form{display:flex;justify-content:flex-end}
-.ww-route-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex-basis:100%;max-width:100%}
+.ww-route-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex-basis:100%;max-width:100%}
 .ww-route-modes button{min-width:0;min-height:44px;padding:6px 4px;font-size:.85rem;white-space:normal;text-align:center}
 .ww-route-modes button[aria-pressed="true"]{background:#216360;color:white;border-color:#216360}
 .ww-route-fields select,.ww-route-fields input{border:1px solid var(--ww-line);border-radius:8px;color:var(--ww-dark);background:white}

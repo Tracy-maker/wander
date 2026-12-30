@@ -35,7 +35,7 @@ sc,manifest=call(); assert sc==200 and isinstance(manifest.get('regions'),list),
 result={'checkedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'endpoint':url,'fixtureVersion':1,'date':date,'localTime':depart,'regions':manifest['regions'],'cities':[]}
 for name,country,continent,a,b,kind in cases:
  row={'city':name,'country':country,'continent':continent,'purpose':kind,'origin':a,'destination':b,'modes':{}}
- for m in ('walk','car','transit'):
+ for m in ('walk','car'):
   listed=[x['id'] for x in manifest['regions'] if m in x['modes'] and in_region((a,b),x)]
   code,payload=call(dict(origin=a,destination=b,date=date,time=depart,mode=m))
   if code!=200 or payload.get('transportError'):status='transport_failure'

@@ -59,6 +59,7 @@ function rememberBatchSegments(cache:Map<string,Entry>,query:RouteQuery,value:an
  }
 }
 export function peekRoute(query:RouteQuery,fetcher:typeof fetch=fetch):any|null{
+ if(query.mode!=='walk'&&query.mode!=='car')return null;
  const cache=store(fetcher).cache,key=keyOf(query),value=cache.get(key);
  if(value&&value.expires>Date.now())return value.value;
  if(value)cache.delete(key);
@@ -68,6 +69,8 @@ export function peekRoute(query:RouteQuery,fetcher:typeof fetch=fetch):any|null{
  * Never retain denials, partial results, bad HTTP responses or malformed bodies. */
 export async function fetchRoute(query:RouteQuery,signal:AbortSignal,fetcher:typeof fetch=fetch):Promise<any>{
  signal.throwIfAborted();
+ // Retired modes must not dispatch or reuse a route, even from stale UI.
+ if(query.mode!=='walk'&&query.mode!=='car')return {status:'unavailable',routes:[],notice:'route_mode_retired'};
  const {cache,pending}=store(fetcher),key=keyOf(query),now=Date.now();
  for(const [k,v] of cache)if(v.expires<=now)cache.delete(k);
  const hit=cache.get(key);if(hit)return hit.value;

@@ -1,4 +1,4 @@
-const modes = { walk: 'walk', car: 'drive', transit: 'transit' };
+const modes = { walk: 'walk', car: 'drive' };
 const MAX_BYTES = 450_000;
 const MAX_MULTI_ROAD_BYTES = 900_000;
 const MAX_SNAP_METERS = 250;

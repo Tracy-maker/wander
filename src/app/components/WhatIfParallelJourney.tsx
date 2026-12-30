@@ -196,7 +196,7 @@ export default function WhatIfParallelJourney({plan,day,date,dayIndex,onDayChang
    {weatherInfo&&<p className="ww-small">Simulation, not a forecast. {isWeatherCompare?'This preview only puts known flexible outdoor stops aside. ':''}<a href={weatherInfo.official.url} target="_blank" rel="noreferrer">{weatherInfo.official.label}</a></p>}
    {ideas.kind==='time'&&lastEnd(day.items)!==undefined&&<p className="ww-small">This cutoff is for visits, not hotel return or transport arrival.</p>}
   </div>
-  <div className="ww-what-if-actions" role="group" aria-label="Travel mode">{(['walk','car','transit'] as const).map(value=><ActionButton key={value} aria-pressed={mode===value} onClick={()=>changeMode(value)}>{value==='walk'?'Walk':value==='car'?'Drive':'Transit'}</ActionButton>)}</div>
+  <div className="ww-what-if-actions" role="group" aria-label="Travel mode">{(['walk','car'] as const).map(value=><ActionButton key={value} aria-pressed={mode===value} onClick={()=>changeMode(value)}>{value==='walk'?'Walk':'Drive'}</ActionButton>)}</div>
   {(alt?.length||pending)?<div className="ww-what-if-actions">
    {alt?.length&&!pending?<ActionButton onClick={()=>void checkRoutes()}>Check {modeLabels[mode].toLowerCase()} routes</ActionButton>:null}
    {pending&&<><span role="status">Checking {modeLabels[mode].toLowerCase()} routes…</span><ActionButton onClick={()=>{controller.current?.abort();controller.current=null;setPending(false);}}>Cancel check</ActionButton></>}

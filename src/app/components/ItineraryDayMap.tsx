@@ -1,4 +1,4 @@
-import {createPortal} from 'react-dom';
+import {itineraryDisplayTitle} from '../../utils/itineraryDisplayTitle';
 import ScrollablePanel from './ScrollablePanel';
 import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -16,14 +16,13 @@ import {addStayRouteStops,type StayDayAnchors} from '../../utils/stayRouting';
 type Side = 'before'|'after';
 const dropSide=(event: DragEvent<HTMLElement>): Side=>{const box=event.currentTarget.getBoundingClientRect();return event.clientY<box.y+box.height/2?'before':'after';};
 
-export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,stayAnchors,initialView='list',panel,onOpenMap,scheduleFooter,mobileScheduleTarget}: {
+export default function ItineraryDayMap({items,children,city,destinationName,resolvingDestination=false,onReorder,onApplyOrder,lockedStopIds,routeDate,stayAnchors,initialView='list',panel,onOpenMap,scheduleFooter}: {
  items: EditableActivity[];
  city?: {name:string;lat:number;lng:number;country?:string;holidaySubdivision?:string}|null;
  destinationName?: string;
  resolvingDestination?:boolean;
  children: (item: EditableActivity, showOnMap: () => void) => ReactNode;
  scheduleFooter?:ReactNode;
- mobileScheduleTarget?:HTMLElement|null;
  initialView?:View;
  panel?: 'day'|'map'|'inactive';
  onOpenMap?:()=>void;
@@ -84,7 +83,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
  const stops=useMemo(()=>items.flatMap<Stop>((item,index)=>{
   if(isPinOutsideTripCity(city,item.place))return [];
   const point=coordinate(item.place?.latitude,item.place?.longitude);
-  return point?[{id:item.id,index,point:[point.lat,point.lng],title:item.place?.name??item.title,time:item.time,locked:Boolean(item.eventListing||lockedStopIds?.has(item.id))}]:[];
+  return point?[{id:item.id,index,point:[point.lat,point.lng],title:itineraryDisplayTitle(item.place?.name??item.title).title,time:item.time,locked:Boolean(item.eventListing||lockedStopIds?.has(item.id))}]:[];
  }),[items,city,lockedStopIds]);
  const route=useMemo(()=>addStayRouteStops(stops,items.length,stayAnchors,items.map(i=>i.id)),[stops,items,stayAnchors]);
  const lat=city?.lat,lng=city?.lng;
@@ -105,9 +104,8 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
    }
   }
  }
- const scheduleToggle=<button type="button" className="ww-secondary ww-fieldnotes-schedule-toggle" aria-controls="ww-trip-stop-list" aria-expanded={scheduleOpen} onClick={()=>{if(mobile){setScheduleOpen(true);requestAnimationFrame(()=>{const list=document.getElementById('ww-trip-stop-list');list?.scrollIntoView({block:'start',behavior:'instant'});list?.focus({preventScroll:true});});}else setScheduleOpen(value=>!value);}}>{mobile?'Day itinerary':scheduleOpen?'Hide itinerary':'Day itinerary'}</button>;
+ const scheduleToggle=<button type="button" className="ww-secondary ww-fieldnotes-schedule-toggle" aria-controls="ww-trip-stop-list" aria-expanded={scheduleOpen} onClick={()=>{setScheduleOpen(!scheduleOpen);if(mobile&&!scheduleOpen)requestAnimationFrame(()=>{const list=document.getElementById('ww-trip-stop-list');list?.scrollIntoView({block:'start',behavior:'instant'});list?.focus({preventScroll:true});});}}>{scheduleOpen?'Hide itinerary':'Day itinerary'}</button>;
  return <>
-  {panel==='day'&&mobile&&mobileScheduleTarget&&createPortal(scheduleToggle,mobileScheduleTarget)}
   {panel===undefined&&<div className="ww-itinerary-view-toggle" aria-label="Day view">
    <button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>List</button>
    <button type="button" aria-pressed={view==='map'} onClick={()=>setView('map')}>Map</button>
@@ -116,7 +114,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
 
    <section className="ww-itinerary-list-pane" aria-label="Schedule" hidden={panel!==undefined&&(panel!=='day'||!scheduleOpen)}>
     <div className="ww-itinerary-pane-title"><h3>Schedule</h3><span>{items.length} {items.length===1?'stop':'stops'}</span>
-     {panel==='day'&&mobile&&<button type="button" className="ww-secondary" onClick={()=>{setScheduleOpen(false);requestAnimationFrame(()=>{const toggle=document.querySelector<HTMLButtonElement>('.ww-fieldnotes-schedule-toggle');toggle?.scrollIntoView({block:'center'});toggle?.focus({preventScroll:true});});}}>Hide itinerary</button>}
+
      {canReorder&&<button type="button" className="ww-secondary ww-order-toggle" aria-pressed={showOrder} aria-controls="ww-trip-stop-list" onClick={()=>setShowOrder(current=>!current)}>{showOrder?'Done reordering':'Reorder stops'}</button>}
     </div>
     {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or use <strong>Add stop</strong> to make a plan.</p>}
@@ -126,7 +124,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
       onDragOver={event=>dragOver(event,item.id)} onDrop={event=>dropOn(event,item.id)}>
       <div className="ww-itinerary-index-area">
        <span className="ww-itinerary-index" aria-hidden="true">{index+1}</span>
-       {canReorder&&<button type="button" className="ww-secondary ww-itinerary-grip" draggable aria-label={'Drag '+item.title+' to reorder'}
+       {canReorder&&<button type="button" className="ww-secondary ww-itinerary-grip" draggable aria-label={'Drag '+itineraryDisplayTitle(item.title).title+' to reorder'}
         title="Drag to reorder, or press the Up or Down arrow key"
         onDragStart={event=>{dragging.current=item.id;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain','itinerary-stop');}}
         onDragEnd={clearDrag}
@@ -135,21 +133,21 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
        </button>}
       </div>
       {children(item,()=>{selectStop(item.id);if(onOpenMap){focusMap.current=true;onOpenMap();}else setView('map');})}
-      {showOrder&&canReorder&&<div className="ww-itinerary-order-controls" role="group" aria-label={'Reorder '+item.title}>
-       <button type="button" className="ww-secondary" aria-label={'Move '+item.title+' up'} aria-disabled={index===0} onClick={event=>step(index,-1,event.currentTarget)}><FiArrowUp aria-hidden="true"/> Move up</button>
-       <button type="button" className="ww-secondary" aria-label={'Move '+item.title+' down'} aria-disabled={index===items.length-1} onClick={event=>step(index,1,event.currentTarget)}><FiArrowDown aria-hidden="true"/> Move down</button>
+      {showOrder&&canReorder&&<div className="ww-itinerary-order-controls" role="group" aria-label={'Reorder '+itineraryDisplayTitle(item.title).title}>
+       <button type="button" className="ww-secondary" aria-label={'Move '+itineraryDisplayTitle(item.title).title+' up'} aria-disabled={index===0} onClick={event=>step(index,-1,event.currentTarget)}><FiArrowUp aria-hidden="true"/> Move up</button>
+       <button type="button" className="ww-secondary" aria-label={'Move '+itineraryDisplayTitle(item.title).title+' down'} aria-disabled={index===items.length-1} onClick={event=>step(index,1,event.currentTarget)}><FiArrowDown aria-hidden="true"/> Move down</button>
       </div>}
      </li>)}
     </ol></ScrollablePanel>
     {scheduleFooter}
    </section>
    {(panel===undefined||panel==='map'||panel==='day'||mapOpened)&&<section hidden={panel!==undefined&&panel!=='map'&&panel!=='day'} className="ww-itinerary-map-pane ww-route-map-pane" aria-label="Map of this day's confirmed stops">
-    <div className="ww-itinerary-pane-title"><h3 ref={mapTitle} tabIndex={panel===undefined?undefined:-1}>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span>{panel==='day'&&(!mobile||!mobileScheduleTarget)&&scheduleToggle}</div>
+    <div className="ww-itinerary-pane-title"><h3 ref={mapTitle} tabIndex={panel===undefined?undefined:-1}>Map</h3><span>{stops.length} pinned{items.length>stops.length?' · '+(items.length-stops.length)+' without a map pin':''}</span>{panel==='day'&&scheduleToggle}</div>
     {center?<><ItineraryMapCanvas routeBlocked={stayAnchors?.needsChoice} totalStops={route.totalStops} onApplyOrder={stops.length===items.length&&onApplyOrder?ids=>onApplyOrder(ids.filter(id=>!route.hotelIds.has(id))):undefined} routeDate={routeDate} cityName={destinationName?.trim()||city?.name||''} transportLocation={{name:city?.name||destinationName||'',point:[(fallbackCenter??center)[0],(fallbackCenter??center)[1]],country:city?.country,subdivision:city?.holidaySubdivision}} center={center} stops={route.stops} selected={selected} onSelect={selectStop} view={view} active={panel===undefined||panel==='map'||panel==='day'} routeDock={panel!==undefined} routeSurface={panel}/>
      {!route.stops.length&&<div className="ww-itinerary-unpinned-note"><h4>No stops pinned yet</h4><p>Showing the {city?.name} city map. Your unpinned stops stay in the schedule.</p></div>}
     </>:<div className="ww-itinerary-map-empty"><FiMapPin aria-hidden="true"/><h3>No stops pinned yet</h3>
      <p role="status">{resolvingDestination?'Finding the saved destination on the map…':'The saved destination could not be verified on the map. Unpinned stops stay in your schedule.'}</p></div>}
-    {items.length>stops.length&&<p className="ww-small">To draw the whole route, confirm map locations for {items.flatMap((item,index)=>stops.some(stop=>stop.index===index)?[]:[`${index+1}. ${item.title}`]).join('; ')} using Confirm map location or Recheck map location in Schedule.</p>}
+    {items.length>stops.length&&<p className="ww-small">To draw the whole route, confirm map locations for {items.flatMap((item,index)=>stops.some(stop=>stop.index===index)?[]:[`${index+1}. ${itineraryDisplayTitle(item.title).title}`]).join('; ')} using Confirm map location or Recheck map location in Schedule.</p>}
     {selectedStop&&<p className="ww-small ww-itinerary-selected-stop" role="status">{route.hotelIds.has(selectedStop.id)?selectedStop.title:`Stop ${items.findIndex(i=>i.id===selectedStop.id)+1}: ${selectedStop.title}`}</p>}
    </section>}
   </div>

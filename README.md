@@ -10,7 +10,7 @@ The footer shows the public product series and its beta milestone (for example, 
 
 Current maintenance and release audit: [final Feature Freeze checklist](docs/FINAL-FEATURE-FREEZE.md), [single backlog](MASTER_TASK_LIST.md), [API lifecycle inventory](docs/API_LIFECYCLE_INVENTORY.md), [maintenance guide](docs/MAINTENANCE.md). Beta 7 is the product milestone. Any independently tested Preview remains separate from the live site until explicitly approved.
 
-**Current release checkpoint, 29 December 2026 AEDT:** the public domain remains on Main `041735bb61b531a54ed8260d3cf298c2fece7d4b` (guide-only release). See the [final maintenance checklist](docs/FINAL-FEATURE-FREEZE.md) for candidate status and the [release gate](docs/RELEASE-GOVERNANCE.md) for mandatory real-service checks. Existing live road/AI witnesses are sampled historical results, not comprehensive worldwide availability. In-app transit and actual hosted account sync must not be inferred from preview or emulator results. Feature Freeze: confirmed defects, protected business-flow and data-quality maintenance only. No paid model or new provider required.
+**Current release checkpoint, 29 December 2026 AEDT:** the public domain remains on Main `041735bb61b531a54ed8260d3cf298c2fece7d4b` (guide-only release). See the [final maintenance checklist](docs/FINAL-FEATURE-FREEZE.md) for candidate status and the [release gate](docs/RELEASE-GOVERNANCE.md) for mandatory real-service checks. Existing live road/AI witnesses are sampled historical results, not comprehensive worldwide availability. Actual hosted account sync must not be inferred from preview or emulator results. As of the 30 December scope decision, public transport routing is retired; Walk and Drive are the supported modes. Feature Freeze: confirmed defects, protected business-flow and data-quality maintenance only. No paid model or new provider required.
 
 
 ## Product rules
@@ -45,7 +45,7 @@ flowchart LR
 | Boundary | Responsibility |
 | --- | --- |
 | Browser | Search and display travel information, render maps, keep guest plans, calculate time and currency, and let the traveller review a draft. |
-| Vercel API | Validate requests and normalise provider data. `/api/discover` handles places; `/api/events` serves event listings; `/api/trip-location` looks up currency; `/api/travel-agent` handles Pip. Provider credentials stay on the server. `/api/route-estimate` handles real road and transit estimates; a regional engine is preferred, and metered Geoapify admission is account-quota guarded. |
+| Vercel API | Validate requests and normalise provider data. `/api/discover` handles places; `/api/events` serves event listings; `/api/trip-location` looks up currency; `/api/travel-agent` handles Pip. Provider credentials stay on the server. `/api/route-estimate` handles real walking and driving estimates; a regional engine is preferred, and metered Geoapify admission is account-quota guarded. |
 | External data | Supply factual answers or results. Weather comes from Open-Meteo, not from a model's memory. Rates are reference data; the entered amount is calculated locally. |
 | User data | Store records locally unless the traveller explicitly chooses a supported backup or sync operation. Pip should not receive a traveller's saved expenses, payment details or booking references. |
 
@@ -81,7 +81,7 @@ flowchart TD
     C --> |"Unavailable or invalid"| M
 ```
 
-Draft validation checks the destination, days, budget, currency and required activity fields. A model proposes activities; unverified ticket prices, opening hours or transit details remain unknown. The same My Trip workflow handles confirmation and saving.
+Draft validation checks the destination, days, budget, currency and required activity fields. A model proposes activities; unverified ticket prices, opening hours or travel details remain unknown. The same My Trip workflow handles confirmation and saving.
 
 ## Development
 

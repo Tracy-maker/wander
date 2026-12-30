@@ -76,7 +76,7 @@ async function loadCoverage(signal:AbortSignal):Promise<Coverage|null>{
 
 export default function TripRouteCheck({stops,date,city,transportLocation,totalStops,onPaths,onApplyOrder,active:visible=true,dock=false,surface}:{surface?:string;dock?:boolean;active?:boolean;stops:Stop[];date:string;city:string;transportLocation:TransportLocation;totalStops:number;onApplyOrder?: (ids:string[])=>void;onPaths:(layers:RouteLayer[])=>void}){
  const [expanded,setExpanded]=useState(false);
- const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('transit'),[time,setTime]=useState(walkingReferenceTime);
+ const [pick,setPick]=useState(0),[mode,setMode]=useState<Mode>('walk'),[time,setTime]=useState(walkingReferenceTime);
  const [coverage,setCoverage]=useState<Coverage|null>(null);
  const [loadingCoverage,setLoadingCoverage]=useState(false),[coverageAttempt,setCoverageAttempt]=useState(0);
  const [coverageFailure,setCoverageFailure]=useState<RouteFailure|null>(null);
@@ -494,7 +494,7 @@ export default function TripRouteCheck({stops,date,city,transportLocation,totalS
   <p className="ww-reading-note">{dateLabel} · {city} local time</p>
  </header>;
  const modePicker=<div className={dock?'ww-control-segments':'ww-route-modes'} role="group" aria-label="Travel mode">
-  {([['walk','Walk'],['transit',dock?'Transit':'Public transport'],['car','Drive']] as const).map(([value,label])=>
+  {([['walk','Walk'],['car','Drive']] as const).map(([value,label])=>
    <ActionButton key={value} variant="filter" type="button" aria-pressed={mode===value}
     onClick={()=>{if(value!==mode){reset();setMode(value);if(!restoreSnapshot(value)&&dock)setExpanded(false);}}}>{label}</ActionButton>)}
  </div>;
