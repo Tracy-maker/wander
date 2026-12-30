@@ -243,7 +243,7 @@ export default function ItineraryMapCanvas({ stops, selected, onSelect, onClearS
     </div>}
     {!pinsOnly&&!paths.length && stops.length>1 && <p className="ww-map-route-note">Numbered pins show your stop order. Verified paths appear here after a route check.</p>}
     </div>
-    {routeSurface==='map'&&routeMobile&&<div className="ww-route-results-host" ref={setResultsHost}/>}
+    {routeSurface==='map'&&routeMobile&&<div id="ww-route-results" className="ww-route-results-host" ref={setResultsHost}/>}
     {!routeDock&&routeControls}
   </div>;
 }

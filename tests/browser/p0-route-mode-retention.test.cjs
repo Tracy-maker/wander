@@ -29,7 +29,7 @@ test('Singapore on 20 March 2027: seven-stop Walk/Drive mode switching, repeated
  });
  await page.goto(base+'/trip/pip/p0-route');
  await openPlanPage(page,'Map');
- const planner=page.getByRole('region',{name:'Travel estimate'});
+ const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
  const mode=m=>planner.getByRole('button',{name:m,exact:true}).click();
  const show=()=>planner.getByRole('button',{name:'Show route',exact:true}).click();
  await mode('Walk');await show();
