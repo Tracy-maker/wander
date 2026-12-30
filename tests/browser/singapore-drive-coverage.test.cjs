@@ -49,7 +49,7 @@ for(const configured of [false,true])test('Singapore seven-stop drive '+(configu
  });
  await p.goto(base+'/trip/pip/sg-drive-fixture');
  await openPlanPage(p,'Map');
- const estimate=p.getByRole('region',{name:'Travel estimate'});
+ const estimate=p.getByRole('region',{name:"Map of this day's confirmed stops"});
  await estimate.getByRole('button',{name:'Drive',exact:true}).click();
  assert.equal(await estimate.getByLabel('Stop order').count(),0);
  await estimate.getByRole('button',{name:'Show route',exact:true}).click();

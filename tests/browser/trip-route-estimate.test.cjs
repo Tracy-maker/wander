@@ -161,6 +161,15 @@ test('seven pinned stops show one whole-day route including the added restroom',
  assert.equal(requests.length,6,'one whole-day action checks all six sections');
  assert.ok(Math.abs(requests[5].destination[0]-35.652)<.0001);
  assert.equal(await page.locator('path.ww-route-line-walk').count(),6);
+ // The mobile result must not cover any portion of the interactive map.
+ await page.locator('.ww-mobile-route-summary').getByText(/37 min.*travel only/).waitFor();
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  await page.waitForFunction(()=>{const s=document.querySelector('.ww-mobile-route-summary'),m=document.querySelector('.ww-myplan-map-surface'),r=document.querySelector('.ww-route-results-tray'),d=document.querySelector('.ww-routes-stop-drawer');return s?.getBoundingClientRect().bottom<=m?.getBoundingClientRect().top+1&&m?.getBoundingClientRect().bottom<=r?.getBoundingClientRect().top+1&&r?.getBoundingClientRect().bottom<=d?.getBoundingClientRect().top+1;});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Details ↓',exact:true}).click();
  await page.getByText('Route details',{exact:true}).click();
  await page.getByText('6. Test place 6 → 7. Public restroom',{exact:true}).waitFor();
  assert.equal(requests.length,6,'viewing directions does not request or replace the full route');
@@ -361,7 +370,7 @@ test('an in-flight route cannot finish drawing after its stops leave provider co
   window.dispatchEvent(new StorageEvent('storage',{key}));
  },baseKey);
  await page.getByText(/Driving isn’t covered/).waitFor();
- const planner=page.getByRole('region',{name:'Travel estimate'});
+ const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
  assert.equal(await planner.getByText(/Checking route…/).count(),0,'old query must not leave a loading status');
  release();
  await request.response().catch(()=>null);
@@ -397,7 +406,7 @@ for(const [label,mode,dailyLimit] of [['Walk','walk',false],['Drive','car',false
  await page.getByRole('button',{name:label,exact:true}).click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  if(dailyLimit){
-  const planner=page.getByRole('region',{name:'Travel estimate'});
+  const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
   await planner.getByText(/Today’s free routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
   await planner.getByRole('link',{name:'Open whole route in Google Maps',exact:true}).waitFor();
   assert.equal(await planner.getByText(/total travel, not counting stops/).count(),0);
@@ -406,7 +415,7 @@ for(const [label,mode,dailyLimit] of [['Walk','walk',false],['Drive','car',false
  }
  await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
  await page.getByText('About 12 min total travel, not counting stops · 0.80 km.',{exact:true}).waitFor();
- const planner=page.getByRole('region',{name:'Travel estimate'});
+ const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
  assert.equal(await planner.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
  assert.equal(await planner.getByRole('link',{name:'OpenStreetMap contributors',exact:true}).getAttribute('href'),'https://www.openstreetmap.org/copyright');
  assert.deepEqual(calls,[{origin:[-31.95,115.86],destination:[-31.97,115.88],waypoints:[[-31.96,115.87]],date,time:'09:00',mode}]);
@@ -429,7 +438,7 @@ test('over-limit or partly unpinned day retains direct links only for known adja
   },{missing});
   await page.goto(base+'/trip/pip/safe-links');
   await openPlanPage(page,'Map');
-  const planner=page.getByRole('region',{name:'Travel estimate'});
+  const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
   await planner.getByRole('button',{name:'Walk',exact:true}).click();
   const show=planner.getByRole('button',{name:missing?'Check known connections':'Show route',exact:true});
   if(missing)assert.equal(await show.isEnabled(),true,'known connections are checked only on explicit user action');
@@ -473,7 +482,7 @@ test('duplicate adjacent map pins cannot poison the remaining uncovered road con
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
  await page.getByText('Some driving directions are ready',{exact:true}).waitFor();
- const planner=page.getByRole('region',{name:'Travel estimate'});
+ const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
  await planner.getByText('Same map pin',{exact:true}).waitFor();
  assert.equal(await planner.getByText(/total travel, not counting stops/).count(),0);
  assert.deepEqual(calls.map(({origin,destination,waypoints})=>({origin,destination,waypoints})),[
@@ -515,7 +524,7 @@ test('rejected route, temporary service failure and local rate protection have d
   await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Drive',exact:true}).click();
   await page.getByRole('button',{name:'Show route',exact:true}).click();
-  const planner=page.getByRole('region',{name:'Travel estimate'});
+  const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
   await planner.locator('.ww-route-estimate-card').getByText(expected,{exact:false}).waitFor();
   assert.equal(calls,1,'no background retries or automatic new billable requests');
   assert.equal(await planner.getByText(/free routing allowance has been reached/).count(),0);

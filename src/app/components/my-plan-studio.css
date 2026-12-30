@@ -53,11 +53,15 @@
 .ww-route-results-content{max-height:32vh;overflow:auto;padding:8px}
 .ww-studio-menu-items>button.ww-date-danger{color:#a33c32}
 @media(max-width:959px){
- .ww-routes-workspace{display:block!important}
- .ww-routes-stop-drawer{position:absolute;z-index:455;left:10px;bottom:46px;width:min(210px,50%)}
- .ww-routes-list-collapsed .ww-routes-stop-drawer{width:auto}
+ .ww-routes-workspace{grid-template-columns:minmax(0,1fr)!important;gap:5px}
+ .ww-routes-workspace .ww-itinerary-map-pane{grid-area:1/1}
+ .ww-routes-workspace .ww-routes-stop-drawer{grid-area:2/1}
  .ww-routes-stop-list{max-height:min(35vh,230px)}
- .ww-route-results-tray{width:max-content;max-width:48%;bottom:32px}.ww-route-results-tray[open]{width:calc(100% - 20px);max-width:none;bottom:86px}
+ .ww-route-results-host{grid-column:1}
+ .ww-route-map-docked .ww-route-results-tray{position:static;width:auto;border-radius:0;scroll-margin-top:var(--ww-header-height)}
+ .ww-route-results-content{max-height:none;overflow:visible}
+ .ww-mobile-route-summary{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 6px;background:#e4f1eb;font-size:.8rem;font-weight:650}
+ .ww-mobile-route-summary button{flex:none}
 }
 @media(max-width:520px){
  .ww-itinerary-only .ww-trip-stop-copy{display:block}
