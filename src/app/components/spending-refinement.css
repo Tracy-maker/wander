@@ -4,7 +4,7 @@
 }
 .ww-daily-summary .ww-money-primary{background:none;border-radius:0;padding:8px;min-height:64px;text-align:left;align-content:start}
 .ww-daily-summary .ww-money-primary+ .ww-money-primary{border-inline-start:1px solid var(--ww-line)}
-.ww-daily-summary .ww-money-primary .ww-calendar-amount{font-size:clamp(1rem,1.6vw,1.25rem);font-weight:650;font-variant-numeric:tabular-nums}
+.ww-daily-summary .ww-money-primary .ww-calendar-amount, .ww-workspace-spending :is(p,li){font-size:clamp(1rem,1.6vw,1.25rem);font-weight:650;font-variant-numeric:tabular-nums}
 .ww-daily-summary .ww-money-primary>small,.ww-money-periods small{font-size:var(--ww-note-size);font-weight:500;color:var(--ww-muted)}
 .ww-daily-summary .ww-money-periods{grid-column:1/-1;background:none;display:grid;grid-template-columns:1fr 1fr 2fr;border-top:1px solid var(--ww-line);border-radius:0;padding:8px;min-height:0;text-align:left}
 .ww-money-periods>div{min-width:0;overflow-wrap:anywhere}
@@ -26,14 +26,12 @@
 #trip-workspace-spending{box-shadow:none;border-radius:14px}
 .ww-spend-workspace-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .ww-spend-workspace-header h2{font-size:var(--ww-section-title-size);font-weight:680;line-height:1.3;margin:0}
-#trip-workspace-spending .ww-workspace-spending{gap:1px;background:#f3f6ef;padding:8px;border-radius:10px}
-#trip-workspace-spending .ww-workspace-spending>div{background:none;border-radius:0;padding:8px}
-#trip-workspace-spending .ww-workspace-spending h3{font-weight:650;color:var(--ww-muted)}
-#trip-workspace-spending .ww-workspace-spending :is(p,li){font-variant-numeric:tabular-nums;color:var(--ww-dark);font-weight:600;font-size:1rem}
+ .ww-workspace-spending :is(p,li){color:var(--ww-dark)}
 #trip-workspace-spending .ww-trip-balance-metric[data-over-limit=true]{background:#fff1ef}
 #trip-workspace-spending .ww-trip-balance-metric[data-over-limit=true] :is(p,h3){color:#9d3028}
 #trip-workspace-spending .ww-spend-estimate{padding:12px 0;background:none;border:0;border-block:1px solid var(--ww-line);border-radius:0}
 .ww-spend-secondary-link{color:var(--ww-teal);text-decoration:underline;text-underline-offset:3px;font-size:var(--ww-control-size)}
+#trip-workspace-spending .ww-workspace-breakdown dd span{display:block;text-align:end}
 #trip-workspace-spending .ww-workspace-expense-form{border:1px solid var(--ww-line);background:#f7f9f3}
 @media(max-width:620px){
  .ww-trip-overview #trip-spending .ww-daily-summary{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px}

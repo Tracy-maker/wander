@@ -36,6 +36,8 @@ test('desktop handle drags stop 3 to position 1 and updates numbered pins withou
  await marker.filter({hasText:'3'}).waitFor();
  assert.equal(await lines.count(),0,'the map must not imply a route before one is checked');
  await openPlanPage(page,'Day');
+ assert.equal(await page.locator('.ww-itinerary-grip:visible').count(),0);
+ await button(page,'Reorder stops').click();
  const source=button(page,'Drag '+names[2]+' to reorder');
  // Bring both the source grip and destination row into view before the pointer goes down.
  await schedule(page).evaluate(list=>list.scrollIntoView({block:'center',behavior:'instant'}));

@@ -1,3 +1,4 @@
+const {openRouteDetails}=require('./route-results-ui.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -31,17 +32,17 @@ test('hiding the route map stops new legs, retains verified strokes and preserve
  await openPlanPage(page,'Day');
  await page.getByRole('heading',{name:'Itinerary',exact:true}).waitFor();
  release();
- await openPlanPage(page,'Map');
+ await openPlanPage(page,'Map');await openRouteDetails(page);
  await page.getByText(/Driving directions are ready for 1 of 3 connections/).waitFor();
  assert.equal(count,2,'a later leg is never dispatched after leaving the map');
  assert.equal(await drive.getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('.ww-route-line-drive').count(),1);
  assert.equal(await page.getByText(/min total travel/).count(),0);
  completed=true;
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText('Route for all 4 stops',{exact:true}).waitFor();
  await openPlanPage(page,'Settings');
- await openPlanPage(page,'Map');
+ await openPlanPage(page,'Map');await openRouteDetails(page);
  await page.getByText('Route for all 4 stops',{exact:true}).waitFor();
  assert.equal(count,4,'the verified first connection is reused; only interrupted and unchecked connections are requested');
  assert.equal(await page.locator('.ww-route-line-drive').count(),3);

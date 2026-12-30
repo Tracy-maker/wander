@@ -94,7 +94,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  if(outcome==='locked'){
   await review.getByRole('heading',{name:'Compare walking routes'}).waitFor();
   const initialCalls=calls.length;
-  await review.getByRole('button',{name:'Change which stops stay fixed'}).click();
+  await review.getByRole('button',{name:'Change settings'}).click();
   await panel.getByText('Keep other stops fixed',{exact:false}).click();
   await panel.getByRole('checkbox',{name:/Flexible C/}).check();
   await panel.getByRole('button',{name:'Compare this day'}).click();
@@ -127,7 +127,7 @@ for(const [width,outcome,city] of [[320,'ready',cities.perth],[1440,'ready',citi
  assert.equal(await review.getByRole('list',{name:'Original Plan activity order'}).count(),0);
  assert.equal(await review.getByRole('group',{name:'Map plan'}).count(),0);
  assert.match(await review.getByRole('list',{name:'Suggested stop changes'}).innerText(),/Flexible D[\s\S]*Flexible C/);
- await review.getByText('View details',{exact:true}).click();
+ await review.getByText('Compare schedules and details',{exact:true}).click();
  if(outcome==='partial')await review.getByText(/1 alternative was skipped/).waitFor();
  else await review.getByText(/3\.20 km/).waitFor();
  await review.getByText('2.50 km',{exact:true}).waitFor();
@@ -230,21 +230,20 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  assert.equal(await panel.getByRole('checkbox',{name:/Museum booking/}).count(),0);
  await panel.getByRole('button',{name:'1 hour',exact:true}).click();
  await preview.click();
- const schedule= comparison.getByText('Suggested itinerary',{exact:true});
+ const schedule= comparison.getByText('Compare schedules and details',{exact:true});
  await schedule.waitFor();
  assert.equal(await schedule.evaluate(el=>el.parentElement.open),false,'schedule details are collapsed until requested');await schedule.click();
- await comparison.getByRole('region',{name:'Suggested stops'}).getByText('Breakfast walk · 09:00–09:30',{exact:true}).waitFor();
- await comparison.getByText('Schedule and calculation details',{exact:true}).click();
+ await comparison.getByRole('region',{name:'Suggested schedule list'}).getByText('09:00–09:30 · Breakfast walk',{exact:true}).waitFor();
  await comparison.getByText('08:00–08:30 · Breakfast walk',{exact:true}).waitFor();
  assert.equal(await comparison.getByRole('button',{name:'Use this plan'}).count(),0);
- await comparison.getByRole('button',{name:'Adjust preferences',exact:true}).click();
+ await comparison.getByRole('button',{name:'Change settings',exact:true}).click();
  await panel.getByRole('button',{name:'Custom',exact:true}).click();
  await panel.getByLabel('Start no earlier than (local time)').fill('10:15');
  await preview.click();
  await schedule.waitFor();
  assert.equal(await schedule.evaluate(el=>el.parentElement.open),false,'new comparison keeps schedule details collapsed');await schedule.click();
- await comparison.getByRole('region',{name:'Suggested stops'}).getByText('Breakfast walk · 10:15–10:45',{exact:true}).waitFor();
- await comparison.getByRole('button',{name:'Adjust preferences',exact:true}).click();
+ await comparison.getByRole('region',{name:'Suggested schedule list'}).getByText('10:15–10:45 · Breakfast walk',{exact:true}).waitFor();
+ await comparison.getByRole('button',{name:'Change settings',exact:true}).click();
  await panel.getByLabel('Start no earlier than (local time)').fill('11:01');
  await preview.click();
  await comparison.getByText(/fixed|booking|protected plans/i).first().waitFor();

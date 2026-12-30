@@ -33,14 +33,14 @@ export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,
  const canSwap=!preview&&!archived&&mapCity&&!fixedEvent&&!visits?.some(visit=>visit.id===stop.id);
  return <>
   <div className="ww-trip-stop-copy">
-   <p className="ww-studio-stop-time">{stop.time||"Time not set"} · {stop.category}</p>
+   <p className="ww-studio-stop-time"><strong>{stop.time||(!archived?<button className="ww-studio-stop-title" type="button" aria-label={'Set time for '+display.title} onClick={event=>onEdit('edit',event.currentTarget)}>Time not set</button>:"Time not set")}</strong><small>{stop.category}</small></p>
    <h3 aria-label={display.title}>{pinned?<button className="ww-studio-stop-title" type="button" aria-label={'Show on map: '+display.title} onClick={showOnMap}>{display.title}</button>:display.title}</h3>
-   {display.needsReview&&<p className="ww-small">Place name needs review. {!archived&&!preview&&'Use Edit stop or Change place.'}</p>}
+   {display.needsReview&&<p className="ww-small">Place name needs review.</p>}
     {stop.eventListing&&<p className="ww-small">Listed dates: {eventDatesLabel(stop.eventListing)}{stop.eventListing.url&&<> · <a href={stop.eventListing.url} target="_blank" rel="noopener noreferrer">{stop.eventListing.source||'Original listing'}</a></>}{!stop.eventListing.url&&stop.eventListing.source&&<> · {stop.eventListing.source}</>}</p>}
    {visits?.some(visit=>visit.id===stop.id)&&<p className="ww-small">Visited</p>}
    {visits?.some(visit=>visit.id!==stop.id&&visit.placeId&&visit.placeId===stop.place?.id&&visit.date<date)&&<p className="ww-small">Previously visited · revisit allowed</p>}
    {!archived&&stop.place&&days.some(day=>day.id!==dayId&&day.items.some(item=>item.place?.id===stop.place?.id))&&<p className="ww-small">Also planned on another day</p>}
-   {(!stop.place||isPinOutsideTripCity(mapCity,stop.place))&&<p className="ww-itinerary-no-location">No confirmed map location</p>}
+   {(!stop.place||isPinOutsideTripCity(mapCity,stop.place))&&<p className="ww-itinerary-no-location">{!archived&&!preview?<button type="button" className="ww-studio-stop-title" aria-label={'Confirm location for '+display.title} onClick={event=>onEdit('confirmLocation',event.currentTarget)}>Confirm map location</button>:"No confirmed map location"}</p>}
 
   </div>
   {!archived&&<details className="ww-trip-overflow ww-stop-options" onKeyDown={closeStopMenuOnEscape}>

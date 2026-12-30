@@ -38,11 +38,12 @@ for(const width of [320,390,1280])test('dual-currency daily planning range persi
  await page.getByLabel('Departure city',{exact:true}).fill('Tokyo, Japan');
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();await page.waitForURL('**/trip/pip/*');
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);assert.equal(saved.currency,'JPY');assert.equal(saved.budget,100000);
- const schedule=page.getByRole('region',{name:'Schedule',exact:true});const note=schedule.getByRole('region',{name:'Suggested daily spending range'});await note.getByText(/ExchangeRate-API/).waitFor();
+ const schedule=page.getByRole('complementary',{name:'Day overview'});const note=schedule.getByRole('region',{name:'Suggested daily spending range'});await note.getByText(/ExchangeRate-API/).waitFor();
  assert.match(await note.innerText(),/JPY/);assert.match(await note.innerText(),/AUD/);assert.ok(await note.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  if(process.env.WW_BUDGET_SCREENSHOTS){await schedule.screenshot({path:process.env.WW_BUDGET_SCREENSHOTS+'/my-plan-day-'+width+'.png'});}
  await page.getByRole('button',{name:'Next day',exact:true}).click();await page.getByRole('heading',{name:/Day 2/}).waitFor();await schedule.getByRole('region',{name:'Suggested daily spending range'}).getByText(/ExchangeRate-API/).waitFor();
  await page.goto(base.origin+'/trip/pip/'+saved.id+'?view=spending');
+ await page.getByText('Budget guidance and targets',{exact:true}).click();
  const budget=page.getByRole('region',{name:'Structured trip budget'});await budget.getByText('Daily spending targets',{exact:true}).click();
  const savedCard=budget.getByRole('region',{name:'Suggested daily spending range'}).first();await savedCard.getByText(/ExchangeRate-API/).waitFor();
  assert.match(await savedCard.innerText(),/Budget currency\s+JPY/);assert.match(await savedCard.innerText(),/Local currency\s+AUD/);assert.ok(await savedCard.evaluate(e=>e.scrollWidth<=e.clientWidth+1));

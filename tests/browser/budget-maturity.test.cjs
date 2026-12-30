@@ -21,6 +21,7 @@ for(const width of [390,1280])test('budget targets persist and automatic AUD/JPY
   return url.origin!==origin?r.abort():url.pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue();
  });
  await page.goto(base+'/trip/pip/test-budget?view=spending');
+ await page.getByText('Budget guidance and targets',{exact:true}).click();
  const section=page.getByRole('region',{name:'Structured trip budget'});
  await section.getByText(/JPY\s*200,000/).waitFor();
  assert.equal(fetches,1);

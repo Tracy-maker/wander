@@ -20,6 +20,7 @@ for(const width of [320,1280])test('lodging budget and confirmed receipt linkage
  await page.goto(base+'/trip/pip/'+tripId+'?view=spending');
  const panel=page.getByRole('region',{name:'My Spending',exact:true});
  await panel.getByRole('region',{name:'Budget planning estimates'}).getByText(/200\.00/).waitFor();
+ await panel.getByText('Budget guidance and targets',{exact:true}).click();
  const guidance=panel.getByRole('region',{name:'Structured trip budget'});
  await guidance.getByText(/Remaining daily spending guidance is paused. Link your recorded accommodation payments/).waitFor();
  await panel.getByText('Estimated accommodation costs & payments',{exact:true}).click();
@@ -74,6 +75,7 @@ test('foreign-currency lodging uses one reference snapshot; archive report keeps
  },{day,tripId,ledgerKey,stayKey});
  await page.goto(base+'/trip/pip/'+tripId+'?view=spending');
  const panel=page.getByRole('region',{name:'My Spending',exact:true});
+ await panel.getByText('Budget guidance and targets',{exact:true}).click();
  const projection=panel.getByLabel('Destination currency budget');
  await projection.getByText(/^≈ JPY\s*50,000$/).waitFor();
  assert.equal(rates,1,'the automatic destination budget uses one reference snapshot');

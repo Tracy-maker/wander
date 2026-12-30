@@ -1,3 +1,4 @@
+const {openRouteDetails}=require('./route-results-ui.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -56,7 +57,7 @@ test('two aligned road route buttons, no public transport, and no itinerary chan
   await group.getByRole('button',{name:'Drive',exact:true}).click();
   assert.equal(await group.getByRole('button',{name:'Drive',exact:true}).getAttribute('aria-pressed'),'true');
   await group.getByRole('button',{name:'Walk',exact:true}).click();
-  await page.getByRole('button',{name:'Show route',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
   await page.getByText('About 15 min',{exact:true}).waitFor();
   await page.getByText('0.35 km',{exact:true}).waitFor();
   await page.getByText('This estimate arrives after the next planned stop.').waitFor();
@@ -74,7 +75,7 @@ test('two aligned road route buttons, no public transport, and no itinerary chan
   const canvas=await page.locator('.ww-route-map-canvas').boundingBox();
   const panel=await page.getByRole('region',{name:'Travel estimate',exact:true}).boundingBox();
   assert.ok(canvas&&panel&&canvas.height>=280);
-  assert.ok(panel.x>=canvas.x-1&&panel.x+panel.width<=canvas.x+canvas.width+1&&panel.y+panel.height<=canvas.y+2,'route controls are aligned above the uncluttered map at every width');
+  const bar=await page.locator('.ww-studio-bar').boundingBox();assert.ok(bar&&panel.x>=bar.x-1&&panel.x+panel.width<=bar.x+bar.width+1&&panel.y+panel.height<=canvas.y+2,'route controls share the day toolbar above the uncluttered map at every width');
   const modeBoxes=await Promise.all((await group.getByRole('button').all()).map(button=>button.boundingBox()));
   assert.ok(modeBoxes.every(box=>Math.abs(box.y-modeBoxes[0].y)<=1&&Math.abs(box.width-modeBoxes[0].width)<=1&&box.height>=44&&box.height===modeBoxes[0].height));
   const styles=await group.getByRole('button').evaluateAll(buttons=>buttons.map(button=>{
@@ -118,7 +119,7 @@ test('suggest a faster stop order without moving a fixed stop or writing without
   await page.goto(base+'/trip/pip/route-order-check');
   await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Walk',exact:true}).click();
-  await page.getByRole('button',{name:'Show route',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
   await page.getByRole('button',{name:'Suggest stop order'}).click();
   await page.getByText(/Suggested order.*min less travel/).waitFor();
   assert.deepEqual(await getOrder(),[['r0','08:45'],['r1','Morning'],['r2','Morning'],['r3','12:00']]);
@@ -157,7 +158,9 @@ test('seven pinned stops show one whole-day route including the added restroom',
  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
  await page.getByRole('button',{name:'Walk',exact:true}).click();
  await page.getByRole('button',{name:'Show route',exact:true}).click();
- await page.getByText('Route for all 7 stops',{exact:true}).waitFor();
+ await page.locator('.ww-mobile-route-summary').getByText(/37 min.*travel only/).waitFor();
+ assert.equal(await page.locator('.ww-route-results-tray').evaluate(el=>el.open),false,'details stay collapsed until requested');
+ await openRouteDetails(page);await page.getByText('Route for all 7 stops',{exact:true}).waitFor();
  assert.equal(requests.length,6,'one whole-day action checks all six sections');
  assert.ok(Math.abs(requests[5].destination[0]-35.652)<.0001);
  assert.equal(await page.locator('path.ww-route-line-walk').count(),6);
@@ -198,7 +201,7 @@ test('international stops expose per-mode external directions without inventing 
   },{city,lat,lng});
   await page.goto(base+'/trip/pip/travel-link');
   await openPlanPage(page,'Map');
-  await page.getByRole('button',{name:'Show route',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
   await page.getByText('Routing coverage unavailable for this day',{exact:true}).waitFor();
   const missing=page.getByRole('list',{name:'Unverified connections'});
   assert.equal(await missing.isVisible(),false,'technical details are not shown by default');
@@ -207,7 +210,7 @@ test('international stops expose per-mode external directions without inventing 
   const google=page.getByRole('listitem').filter({hasText:'2. Test place 1 → 3. Test place 2'}).getByRole('link',{name:'Check in Google Maps',exact:true});
   for(const [label,mode] of [['Walk','walking'],['Drive','driving']]){
     await page.getByRole('button',{name:label,exact:true}).click();
-    await page.getByRole('button',{name:'Show route',exact:true}).click();
+    await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
     const routeDetails=page.getByText('Route details',{exact:true});
     if(!await missing.isVisible())await routeDetails.click();
     assert.equal(await info.count(),0,'transit-only fallback must not leak into road modes');
@@ -236,7 +239,7 @@ test('stale Australian transit coverage cannot produce transport buttons or prov
    await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:tile}));
    await page.addInitScript(()=>{const items=[0,1,2].map(i=>({id:'p'+i,title:'Place '+i,time:'10:00',estimate:null,place:{id:'p'+i,name:'Place '+i,latitude:-33.87+.002*i,longitude:151.21+.002*i}}));localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'au-retired',destination:'Sydney, Australia',currency:'AUD',budget:500,startDate:'2027-01-17',transport:'Train booking kept',days:[{items}]}]));});
    await page.goto(base+'/trip/pip/au-retired');await openPlanPage(page,'Map');
-   await page.getByRole('button',{name:'Show route',exact:true}).click();await page.getByText('Routing coverage unavailable for this day',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);await page.getByText('Routing coverage unavailable for this day',{exact:true}).waitFor();
    assert.deepEqual(await page.getByRole('group',{name:'Travel mode'}).getByRole('button').allTextContents(),['Walk','Drive']);
    assert.equal(await page.locator('a[href*="travelmode=transit"]').count(),0);assert.equal(posts,0);
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].transport),'Train booking kept');
@@ -273,7 +276,7 @@ test('appending and inserting stops recalculates changed connections and reuses 
  await page.getByRole('button',{name:'Drive',exact:true}).click();
  await page.getByText('Route options',{exact:true}).click();
  await page.getByLabel('Leave at').fill('10:15');
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText('About 10 min',{exact:true}).waitFor();
  assert.equal(calls.length,1);
  await edit(2,'appended',35.64);
@@ -324,7 +327,7 @@ test('Perth gains whole-day routes and respects the shared road engine’s concu
   await page.goto(base+'/trip/pip/perth-coverage');
   await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Walk',exact:true}).click();
-  await page.getByRole('button',{name:'Show route',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
   await page.getByText('Route for all 5 stops',{exact:true}).waitFor();
   await page.getByText('About 20 min total travel, not counting stops · 1.40 km.',{exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelectorAll('path.ww-route-line-walk').length===4);
@@ -404,7 +407,7 @@ for(const [label,mode,dailyLimit] of [['Walk','walk',false],['Drive','car',false
  await page.goto(base+'/trip/pip/geo-day');
  await openPlanPage(page,'Map');
  await page.getByRole('button',{name:label,exact:true}).click();
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  if(dailyLimit){
   const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
   await planner.getByText(/Today’s free routing allowance has been reached. Please try again tomorrow. You can still explore destinations and view previously saved routes./).waitFor();
@@ -442,7 +445,7 @@ test('over-limit or partly unpinned day retains direct links only for known adja
   await planner.getByRole('button',{name:'Walk',exact:true}).click();
   const show=planner.getByRole('button',{name:missing?'Check known connections':'Show route',exact:true});
   if(missing)assert.equal(await show.isEnabled(),true,'known connections are checked only on explicit user action');
-  else {await show.click();await planner.getByText('Whole-day checks currently support up to 11 stops.',{exact:true}).waitFor();}
+  else {await show.click();await planner.getByText('Whole-day checks currently support up to 11 stops.',{exact:true}).waitFor();await openRouteDetails(page);}
   await planner.getByText('Other connections',{exact:true}).click();
   const links=planner.locator('ol.ww-route-day-details a');
   assert.equal(await links.count(),missing?1:11);
@@ -480,7 +483,7 @@ test('duplicate adjacent map pins cannot poison the remaining uncovered road con
  await page.goto(base+'/trip/pip/duplicate-pin-day');
  await openPlanPage(page,'Map');
  await page.getByRole('button',{name:'Drive',exact:true}).click();
- await page.getByRole('button',{name:'Show route',exact:true}).click();
+ await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
  await page.getByText('Some driving directions are ready',{exact:true}).waitFor();
  const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
  await planner.getByText('Same map pin',{exact:true}).waitFor();
@@ -523,7 +526,7 @@ test('rejected route, temporary service failure and local rate protection have d
   await page.goto(base+'/trip/pip/failure-route-day');
   await openPlanPage(page,'Map');
   await page.getByRole('button',{name:'Drive',exact:true}).click();
-  await page.getByRole('button',{name:'Show route',exact:true}).click();
+  await page.getByRole('button',{name:'Show route',exact:true}).click();await openRouteDetails(page);
   const planner=page.getByRole('region',{name:"Map of this day's confirmed stops"});
   await planner.locator('.ww-route-estimate-card').getByText(expected,{exact:false}).waitFor();
   assert.equal(calls,1,'no background retries or automatic new billable requests');
@@ -547,9 +550,9 @@ test('an explicit road retry refreshes a deployment manifest that previously fai
  await page.goto(base+'/trip/pip/manifest-recovery');
  await openPlanPage(page,'Map');
  await page.getByRole('button',{name:'Walk',exact:true}).click();
- const show=page.getByRole('button',{name:'Show route',exact:true});await show.click();
+ const show=page.getByRole('button',{name:'Show route',exact:true});await show.click();await openRouteDetails(page);
  await page.getByText('Route configuration unavailable',{exact:true}).waitFor();assert.equal(gets,1);assert.equal(posts,0);
- restored=true;await show.click();await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
+ restored=true;await show.click();await openRouteDetails(page);await page.getByText('Route for all 3 stops',{exact:true}).waitFor();
  assert.equal(gets,2,'explicit retry rechecks configuration');assert.equal(posts,1,'only the restored request consumes provider work');
  assert.equal(await page.locator('path.ww-route-line-walk').count(),2);
 });

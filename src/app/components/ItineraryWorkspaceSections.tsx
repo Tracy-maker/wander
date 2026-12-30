@@ -8,7 +8,7 @@ import type {StayDraft} from '../../utils/stayDraft';
 import StructuredTripBudget from './StructuredTripBudget';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import {TripSpendingFx} from './TripSpendingFx';
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {ExpenseEditor,type ExpenseFormDraft} from './SpendingCalendar';
 import {useTrip} from './TripContext';
 import {inspectSavedItineraries} from '../../utils/pipItinerary.mjs';
@@ -52,11 +52,13 @@ export function TripOverviewLink({active}:{active:WorkspaceView}){
 
 export function ItineraryWorkspaceNav({active}:{active:WorkspaceView}){
  const {pathname,search}=useLocation();
- return <nav className="ww-workspace-nav" aria-label="Trip workspace">
+ const ref=useRef<HTMLElement>(null);
+ useEffect(()=>{const nav=ref.current,chosen=nav?.querySelector<HTMLElement>('[aria-current=page]');if(!nav||!chosen)return;const n=nav.getBoundingClientRect(),c=chosen.getBoundingClientRect();if(c.left<n.left)nav.scrollLeft-=n.left-c.left;else if(c.right>n.right)nav.scrollLeft+=c.right-n.right;},[active]);
+ return <nav ref={ref} className="ww-workspace-nav" aria-label="Trip workspace">
   {workspaceSections.filter(section=>section.id!=='overview').map(({id,label,Icon})=>{
    const next=new URLSearchParams(search);
    next.set('view',id);if(id==='plan')next.set('page','day');else next.delete('page');next.delete('review');
-   return <Link key={id} data-workspace-view={id} to={{pathname,search:next.toString()}} aria-current={active===id?'page':undefined}><Icon aria-hidden="true"/><span>{label}</span></Link>;
+   return <Link key={id} data-workspace-view={id} to={{pathname,search:next.toString()}} aria-current={active===id?'page':undefined} aria-label={label}><Icon aria-hidden="true"/><span>{label.startsWith('My ')?<><span className="ww-workspace-prefix">My </span>{label.slice(3)}</>:label}</span></Link>;
   })}
  </nav>;
 }
@@ -136,13 +138,16 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
  const recorded=(expenses??[]).filter(item=>item.itineraryId===plan.id&&isRecordedExpense(item))
   .sort((a,b)=>b.day.localeCompare(a.day)||a.name.localeCompare(b.name));
  const balance=tripReportBalanceLabel(report??{currencies:[]});
+ const dates=[...new Set(recorded.map(row=>row.day))].sort().reverse();
+ const daily=dates.map(date=>({date,totals:(report?.currencies??[]).flatMap(row=>{
+  const amount=row.days.find(([day])=>day===date)?.[1];return amount===undefined?[]:[{currency:row.currency,amount}];
+ })}));
  const log='/trip?'+new URLSearchParams({plan:plan.id,expenseTrip:plan.id,spendingDate:day})+'#trip-log';
  return <section id="trip-workspace-spending" className="ww-panel ww-workspace-card" aria-labelledby="trip-workspace-spending-heading">
   <div className="ww-spend-workspace-header">
    <h2 id="trip-workspace-spending-heading" data-workspace-heading tabIndex={-1}>My Spending</h2>
-   {!sample&&expenses!==null&&!editing&&<ActionButton variant="primary" onClick={()=>{setFeedback('');setEditing({creating:true,draft:{current:null},record:{id:globalThis.crypto?.randomUUID?.()||Date.now()+':'+Math.random(),name:'',day:actualExpenseDateError(day)?localDay():day,amount:0,currency:plan.currency,category:'Food',itineraryId:plan.id}});}}>Add a payment</ActionButton>}
+   {!sample&&expenses!==null&&!editing&&<ActionButton variant="primary" onClick={()=>{setFeedback('');setEditing({creating:true,draft:{current:null},record:{id:globalThis.crypto?.randomUUID?.()||Date.now()+':'+Math.random(),name:'',day:actualExpenseDateError(day)?localDay():day,amount:0,currency:plan.currency,category:'Food',itineraryId:plan.id}});}}>Add expense</ActionButton>}
   </div>
-  <p>Actual payments for this trip. See all payments in Daily Spending.</p>
   <div className="ww-workspace-spending">
    <div><h3>Planned budget</h3>
     <p>{report?.budget?money(report.budget.planned,report.budget.currency)+" "+report.budget.currency:plan.budgetIntent==='free'?'Free activities only':report===null?'See budget in My Trip':plan.budgetIntent==='later'?'Decide later':'Not set'}</p>
@@ -157,28 +162,16 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
     {balance&&report?.budget&&report.budget.balance!==undefined?<p>{money(Math.abs(report.budget.balance),report.budget.currency)} {report.budget.currency}</p>:<p>{report?.budget?'No payments in budget currency':'Not available'}</p>}
    </div>
   </div>
+  {report&&tripReportHasOtherCurrencies(report)&&<p className="ww-small">{mixedTripCurrencyNote}</p>}
   <div className="ww-spending-workbench"><div>
-  {!sample&&expenses!==null&&<StructuredTripBudget key={plan.id} plan={plan} expenses={expenses} stays={stays} editable={readTripLifecycle(plan.id).stage!=='finished'}/>}
-  <TripPlanningEstimates plan={plan} stays={stays}/>
-  {!!stays?.length&&<StaySpending key={plan.id} stays={stays} expenses={expenses} tripId={plan.id} currency={plan.currency} revision={stayRevision} canWriteScope={canWriteStays} onSave={!sample&&!editing?onSaveStays:undefined}/>}
-  </div><div>
+  <section aria-label="Actual payments">
+  <h3>Recorded payments</h3>
   {!sample&&expenses!==null&&editing&&<div className="ww-workspace-expense-form">
    <ExpenseEditor key={editing.record.id} creating={editing.creating} draft={editing.draft} fixedTrip expense={editing.record} defaultCurrency={plan.currency} itineraries={[]} onSave={saveExpense} onCancel={()=>setEditing(null)}/>
   </div>}
-  {report&&tripReportHasOtherCurrencies(report)&&<p className="ww-small">{mixedTripCurrencyNote}</p>}
-  {!sample&&report&&<TripSpendingFx currency={plan.currency} rows={report.currencies}/>}
-  {report?.currencies.length?<details className="ww-workspace-breakdown"><summary>Spending by category</summary>
-   {report.currencies.map(row=><dl key={row.currency} aria-label={'Categories in '+row.currency}>
-    {row.categories.map(([name,amount])=><div key={name}><dt>{name}</dt><dd>{money(amount,row.currency)}</dd></div>)}
-   </dl>)}
-  </details>:null}
-
-
   {feedback&&<p role="status">{feedback}</p>}
   {sample?<p>This sample doesn’t record any spending.</p>:<Link className="ww-workspace-log ww-spend-secondary-link" to={log} aria-label="Log an expense for this trip">Record in Daily Spending</Link>}
-  <p className="ww-small">Payments retain their original currency. <Link to="/currency">Estimate a currency conversion</Link> without changing a payment.</p>
-  {recorded.length>0&&<div className="ww-workspace-receipts">
-   <h3>Recorded payments</h3>
+  {recorded.length>0?<div className="ww-workspace-receipts">
    <ScrollablePanel label="Scrollable trip payments" initialItems={3} compactOnMobile resetKey={plan.id}>
    <ul aria-label="Payment records for this trip">{recorded.map(item=><li key={item.id} data-scroll-item>
     <div><strong>{item.name}</strong><small><time dateTime={item.day}>{item.day}</time> · {item.category}</small></div>
@@ -189,7 +182,25 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
     </div>}
    </li>)}</ul>
    </ScrollablePanel>
-  </div>}
+  </div>:!sample&&expenses!==null&&<p className="ww-small">No actual payments recorded. Add an expense when you pay for something on this trip.</p>}
+  {daily.length>0&&<details className="ww-workspace-breakdown"><summary>Spending by day</summary>
+   <ScrollablePanel label="Daily payment totals" initialItems={4} compactOnMobile resetKey={plan.id}><dl>{daily.map(row=><div key={row.date} data-scroll-item><dt><time dateTime={row.date}>{row.date}</time></dt><dd>{row.totals.map(total=><span key={total.currency}>{money(total.amount,total.currency)} {total.currency}</span>)}</dd></div>)}</dl></ScrollablePanel>
+  </details>}
+  {report?.currencies.length?<details className="ww-workspace-breakdown"><summary>Spending by category</summary>
+   {report.currencies.map(row=><dl key={row.currency} aria-label={'Categories in '+row.currency}>
+    {row.categories.map(([name,amount])=><div key={name}><dt>{name}</dt><dd>{money(amount,row.currency)} {row.currency}</dd></div>)}
+   </dl>)}
+  </details>:null}
+  {!sample&&report&&<TripSpendingFx currency={plan.currency} rows={report.currencies}/>}
+  <p className="ww-small">Original currencies are kept. <Link to="/currency">Estimate a currency conversion</Link>.</p>
+  </section>
+  </div><div>
+  <section aria-label="Planning costs">
+   <h3>Planning costs</h3>
+   <TripPlanningEstimates plan={plan} stays={stays}/>
+   {!!stays?.length&&<StaySpending key={plan.id} stays={stays} expenses={expenses} tripId={plan.id} currency={plan.currency} revision={stayRevision} canWriteScope={canWriteStays} onSave={!sample&&!editing?onSaveStays:undefined}/>}
+   {!sample&&expenses!==null&&<details className="ww-workspace-breakdown"><summary>Budget guidance and targets</summary><StructuredTripBudget key={plan.id} plan={plan} expenses={expenses} stays={stays} editable={readTripLifecycle(plan.id).stage!=='finished'}/></details>}
+  </section>
   </div></div>
  </section>;
 }

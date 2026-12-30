@@ -1,7 +1,6 @@
 import {workspaceStorageEventKey} from '../../utils/deviceWorkspaceScope';
 import {workspaceLocalStorage,workspaceSessionStorage} from '../../utils/deviceWorkspaceScope';
 import FieldnotesPins from '../components/FieldnotesPins';
-import PublicArtwork from '../components/PublicArtwork';
 import {useTripDateNow} from '../components/useTripDateNow';
 import {activeJourneysFull,activeJourneyLimitMessage,journeyDatesPassed} from '../../utils/journeyCapacity';
 import {useTripForecast} from '../components/TripWeatherNotice';
@@ -10,7 +9,7 @@ import {tripDateOverlaps,validArrivalTime} from '../../utils/tripArrival';
 import TripDateOverlapNotice from '../components/TripDateOverlapNotice';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {Link,useLocation,useParams,Navigate,useNavigate} from 'react-router-dom';
-import {readItineraries,tripDate,localDate,validDate,scheduledEvent,updateItinerary,validateEditableItinerary,newItineraryItemId,itineraryKey,itinerariesChanged} from '../../utils/pipItinerary.mjs';
+import {readItineraries,tripDate,validDate,scheduledEvent,updateItinerary,validateEditableItinerary,newItineraryItemId,itineraryKey,itinerariesChanged} from '../../utils/pipItinerary.mjs';
 import type {EditableActivity,EditableDay,ItineraryPatch,SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {addTripDay,removeTripDay,addTripStop,moveTripStops} from '../../utils/itineraryEditor.mjs';
 import {useTrip} from '../components/TripContext';
@@ -20,7 +19,7 @@ import {deleteTripWithStays,snapshotTripDeletion} from '../../utils/deviceTripDe
 import {withWorkspaceLock} from '../../utils/workspaceSyncPolicy';
 import {resolveStayDayAnchors} from '../../utils/stayRouting';
 import {staySimulation} from '../../utils/whatIfStayEvidence';
-import {itineraryWorkspaceView,ItineraryWorkspaceNav,TripOverviewLink,ItineraryWorkspaceOverview,ItinerarySpendingSummary,type WorkspacePaymentEdit} from '../components/ItineraryWorkspaceSections';
+import {itineraryWorkspaceView,TripOverviewLink,ItineraryWorkspaceOverview,ItinerarySpendingSummary,type WorkspacePaymentEdit} from '../components/ItineraryWorkspaceSections';
 import {StopForm,type StopFormDraft} from '../components/ItineraryControls';
 import {destinationSavedEvents,destinationSavedPlaces,exactDestinationCity,isPinOutsideTripCity,isSavedTripCity,readRememberedTripCity,resolveSavedTripCity,savedTripCityKey,tripCityLabel} from '../../utils/itineraryDestination';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -37,27 +36,14 @@ import PipFillTrip from '../components/PipFillTrip';
 import {tripTravelerCount} from '../../utils/tripParty';
 import PipMascot from '../components/TravelBuddy/PipMascot';
 import {applyTripFill,lodgingAnchorForPip} from '../../utils/pipFillTrip';
+import TripWorkspaceFrame from '../components/TripWorkspaceFrame';
 import ItineraryDayWorkspace,{type ItineraryEditor} from '../components/ItineraryDayWorkspace';
 import ItineraryPlanSettings,{type ArrivalEdit} from '../components/ItineraryPlanSettings';
 import './trip-itinerary.css';
 import './my-trip-clarity.css';
 
-// Illustrative stops. Map pins reuse the locations from the Melbourne visitor guide.
-const demo={id:'preview',destination:'Melbourne, Australia',currency:'AUD',budget:180,days:[
- {day:1,items:[
-  {time:'09:30',category:'Culture',title:'Federation Square',estimate:null,place:{id:'sample-fed-square',name:'Federation Square',latitude:-37.8179,longitude:144.9691}},
-  {time:'11:00',category:'Culture',title:'National Gallery of Victoria',estimate:null,place:{id:'sample-ngv',name:'National Gallery of Victoria',latitude:-37.8226,longitude:144.9691}},
-  {time:'13:00',category:'Food',title:'Lunch in central Melbourne',estimate:25},
- ]},
- {day:2,items:[
-  {time:'10:00',category:'Nature',title:'Royal Botanic Gardens Melbourne',estimate:null,place:{id:'sample-rbg',name:'Royal Botanic Gardens Melbourne',latitude:-37.8304,longitude:144.9796}},
-  {time:'15:00',category:'Explore',title:'St Kilda Pier',estimate:null,place:{id:'sample-st-kilda',name:'St Kilda Pier',latitude:-37.8637,longitude:144.9696}},
- ]},
- {day:3,items:[
-  {time:'10:00',category:'Culture',title:'Melbourne Museum',estimate:null,place:{id:'sample-museum',name:'Melbourne Museum',latitude:-37.8033,longitude:144.9717}},
-  {time:'14:00',category:'Nature',title:'Melbourne Zoo',estimate:null,place:{id:'sample-zoo',name:'Melbourne Zoo',latitude:-37.7844,longitude:144.9515}},
- ]},
-]};
+import {makeMelbourneSample,sampleMelbourneDestination} from '../../utils/sampleMelbourneTrip';
+import {SampleRoute,SampleWhatIf,SampleSpending,SampleMemories,SampleOverview} from '../components/SampleTripWorkbench';
 
 const ItineraryWhatIf=lazy(()=>import('../components/ItineraryWhatIf'));
 
@@ -106,11 +92,9 @@ function ItineraryWorkspace({id}: {id: string}){
  },[workspace]);
  const lifecycle=useTripLifecycle(id,!preview),archived=lifecycle.life?.stage==='finished';
  const planPage=workspace==='routes'?'map':workspace==='overview'&&requestedBookmark==='settings'?'settings':workspace==='plan'&&requestedBookmark==='places'&&!archived&&!preview?'places':'day';
- const showDay=workspace==='plan'&&planPage==='day',showMap=workspace==='routes';
+ const showDay=workspace==='plan'&&planPage==='day',showMap=workspace==='routes'&&!preview;
  const {trip,setTrip,storageReadError}=useTrip();
- const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[{
-  ...validateEditableItinerary({...demo,name:'Melbourne trip example',startDate:localDate(),accommodation:'Central Melbourne (sample)',transport:'Walking (sample)'}),id:'preview',
- }]:readItineraries());
+ const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[makeMelbourneSample()]:readItineraries());
  const exploreDayKey='wander.trip.explore-day.v1.'+id;
  const requestedDate=new URLSearchParams(location.search).get('date');
  const requestedPlan=plans.find(p=>p.id===id);
@@ -167,7 +151,7 @@ function ItineraryWorkspace({id}: {id: string}){
   knownCity&&isSavedTripCity(destination,knownCity)?knownCity:null;
  const [lookupFinished,setLookupFinished]=useState<string|null>(null);
  useEffect(()=>{
-  if(workspace!=='plan'||!destination||mapCity)return;
+  if(preview||workspace!=='plan'||!destination||mapCity)return;
   setLookupFinished(null);
   const controller=new AbortController();
   const timeout=setTimeout(()=>{controller.abort();setLookupFinished(destination);},8000);
@@ -463,32 +447,25 @@ function ItineraryWorkspace({id}: {id: string}){
  const bookmarks=<nav className="ww-plan-bookmarks ww-plan-actions" aria-label="Itinerary actions">
    <Link to={planPageTo('day')} state={location.state} preventScrollReset>← Back to itinerary</Link>
   </nav>;
- return <main className="ww-page ww-trip-detail-page" data-fieldnotes={workspace} data-plan-page={planPage}><div className="ww-shell"><div className="ww-trip-introbar">
-  <nav className="ww-itinerary-backbar ww-trip-quick-nav" aria-label="Plan navigation">
-   <Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link>
-   <TripOverviewLink active={workspace}/>
-  </nav>
+ return <TripWorkspaceFrame workspace={workspace} page={planPage} title={preview?sampleMelbourneDestination:plan.name||plan.destination} sample={preview} metadata={<>
+   {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
+   {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
+   {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{' · '+travelerCount+(travelerCount===1?' traveler':' travelers')} · {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</p>}
+   {preview&&<p>Sample data only. Edits are not saved. Times, costs and journal notes are examples.</p>}
+   {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free activities only</p>}
+ </>} notice={<>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
    <div role="status"><strong>Trip saved</strong></div>
    <Link to="/trip#trip-plans">Go to My Trip</Link>
   </div>}
-  <header className="ww-heading ww-trip-detail-head"><div>
-   {preview&&<span className="ww-kicker">SAMPLE PLAN</span>}
-   <h1 className={preview?'ww-trip-sample-title':undefined}>{preview?demo.destination:plan.name||plan.destination}</h1>
-   {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
-   {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
-   {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{' · '+travelerCount+(travelerCount===1?' traveler':' travelers')} · {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</p>}
-   {preview&&<p>Sample data only. Edits are not saved. Times and costs are examples.</p>}
-   {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free activities only</p>}
-  </div>
-  </header></div>
-  <ItineraryWorkspaceNav active={workspace}/>
+ </>}>
   {!preview&&!archived&&workspace!=='memories'&&journeyDatesPassed(plan,localStorage,now)&&
    <p className="ww-trip-inline"><strong>Your travel dates have passed.</strong> Your itinerary is still here. <Link to="?view=memories" style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
-  {workspace==='overview'&&planPage!=='settings'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
+  {preview&&workspace==='overview'&&<SampleOverview plan={plan}/>}
+  {!preview&&workspace==='overview'&&planPage!=='settings'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
   {(workspace==='plan'||workspace==='routes')&&<>
-  {!showDay&&!showMap&&bookmarks}
+  {!showDay&&!showMap&&!preview&&bookmarks}
   <TripDateOverlapNotice overlaps={dateOverlaps}/></>}
   <ItineraryDayWorkspace
    trip={{id,plan,preview,archived,mapCity,resolvingDestination,places,events,emptyTrip}}
@@ -525,15 +502,18 @@ function ItineraryWorkspace({id}: {id: string}){
    feedback={{message,error,downloadNote}}/>
 
   </>}
-  {(workspace==='what-if'||whatIfOpened)&&<Suspense fallback={workspace==='what-if'?<p role="status">Opening What If…</p>:null}>
+  {preview&&workspace==='routes'&&<SampleRoute plan={plan} dayIndex={dayIndex} onDayChange={selectDay}/>}
+  {preview&&workspace==='what-if'&&<SampleWhatIf key={active.id} plan={plan} dayIndex={dayIndex} onDayChange={selectDay} onApply={items=>update({days:plan.days.map(day=>day.id===active.id?{...day,items}:day)})}/>}
+  {preview&&workspace==='spending'&&<SampleSpending plan={plan}/>}
+  {preview&&workspace==='memories'&&<SampleMemories/>}
+  {!preview&&(workspace==='what-if'||whatIfOpened)&&<Suspense fallback={workspace==='what-if'?<p role="status">Opening What If…</p>:null}>
    <ItineraryWhatIf stayAnchors={stayAnchors} stayChoice={stayChoice} stayEstimates={stayResult.ok?stayResult.stays:undefined} readCurrentStaySimulation={(checkDate=date)=>{const fresh=readStays();return fresh.ok?staySimulation(checkDate,resolveStayDayAnchors(fresh.stays,checkDate,fresh.dayChoices[checkDate]),fresh.stays,fresh.dayChoices[checkDate]):{start:null,return:null,uncertain:true,structured:true,estimates:[]};}} key={plan.id} plan={plan} dayId={active.id} onDayChange={selectDay} sample={preview} visible={workspace==='what-if'} renderPin={archived?undefined:(stop,save,cancel)=>
     <StopForm key={stop.id} stop={stop} {...placePicker} locationOnly currency={plan.currency} onCancel={cancel}
      onSave={entry=>{if(entry.place)save(entry.place);}}/>}/>
   </Suspense>}
-  {workspace==='spending'&&<ItinerarySpendingSummary key={stayScopeKey+':'+plan.id} stays={stayResult.ok?stayResult.stays:null} stayRevision={stayResult.ok?stayResult.revision:null} canWriteStays={currentScope} onSaveStays={archived||preview||!stayResult.ok?undefined:(rows,revision)=>saveStays(rows,true,revision).ok} plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
-  {workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
+  {!preview&&workspace==='spending'&&<ItinerarySpendingSummary key={stayScopeKey+':'+plan.id} stays={stayResult.ok?stayResult.stays:null} stayRevision={stayResult.ok?stayResult.revision:null} canWriteStays={currentScope} onSaveStays={archived||preview||!stayResult.ok?undefined:(rows,revision)=>saveStays(rows,true,revision).ok} plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
+  {!preview&&workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
    <h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>
-   <PublicArtwork className="ww-fieldnotes-memory-cover" src="/guide/home-photo/journey.webp" alt="" aria-hidden="true" loading="lazy" decoding="async"/>
    {lifecycle.life&&<TripLifecyclePanel stays={stayResult.ok?stayResult.stays:[]} plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>startWithoutDoubleTravel()}
    onFinish={()=>{
@@ -552,5 +532,5 @@ function ItineraryWorkspace({id}: {id: string}){
    {!lifecycle.life&&<p className="ww-small">{preview?'Visited places and trip reports will appear here for your saved trips.':'Trip records are unavailable on this device right now.'}</p>}
   </section>
   {startConflict&&<p role="alert" className="ww-trip-inline ww-trip-error">{startConflict}</p>}</>}
- </div></main>;
+ </TripWorkspaceFrame>;
 }

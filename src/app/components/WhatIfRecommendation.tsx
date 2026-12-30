@@ -3,16 +3,6 @@ import type {EditableActivity} from '../../utils/pipItinerary.mjs';
 import ScrollablePanel from './ScrollablePanel';
 
 export const pipSuggestion="Pip’s suggestion";
-export function SuggestedDay({items}:{items:EditableActivity[]}){
- return <details className="ww-walk-detail"><summary>Suggested itinerary</summary>
-  <ScrollablePanel label="Suggested stops" initialItems={5} mobileItems={4} compactOnMobile><ol>
-   {items.map(stop=><li data-scroll-item key={stop.id}><strong>{stop.title}</strong>{stop.time?' · '+stop.time:''}</li>)}
-  </ol></ScrollablePanel>
- </details>;
-}
-export function SuggestedLayout({aside,children}:{aside?:ReactNode;children:ReactNode}){
- return <div className={aside?'ww-what-if-suggestion':'ww-what-if-stage'}><div className="ww-what-if-stage">{children}</div>{aside}</div>;
-}
 const reasons:Record<string,string>={
  rain:'Set aside for the weather.',time:'Doesn’t fit the shorter day.',
  spend:'Left out to reduce the estimated cost.',skip:'Skipped for this comparison.',
