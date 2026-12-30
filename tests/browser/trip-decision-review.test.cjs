@@ -42,13 +42,13 @@ for(const width of [390,1280])test('saved day review explains results without AI
  const tools=page.getByRole('region',{name:'Plan tools'});
  const summary=tools.getByText('Check this day’s plan',{exact:true});
  await summary.waitFor();
- assert.ok(await summary.evaluate(el=>el.getBoundingClientRect().top<document.querySelector('.ww-trip-manual-focus').getBoundingClientRect().top),'day tools precede the schedule and map');
+ assert.ok(await summary.evaluate((el,w)=>w>700?el.getBoundingClientRect().top<document.querySelector('.ww-trip-manual-focus').getBoundingClientRect().top:el.getBoundingClientRect().top>document.querySelector('.ww-trip-manual-focus').getBoundingClientRect().top,width),'desktop tools remain nearby; on mobile the itinerary comes first');
  assert.equal(await tools.locator('details[open]').count(),0);
  await tools.getByText('Review times, weather and trip spending.',{exact:true}).waitFor();
  const explore=page.getByRole('link',{name:'Add from Explore',exact:true});
  await explore.waitFor();
  assert.match(await explore.getAttribute('href'),/\/attractions\?/);
- assert.ok(await page.getByRole('button',{name:'Add day',exact:true}).evaluate(el=>el.getBoundingClientRect().top<document.querySelector('.ww-trip-manual-focus').getBoundingClientRect().top));
+ assert.ok(await page.getByRole('button',{name:'Add day',exact:true}).isVisible());
 
  await review.getByText('Check this day’s plan',{exact:true}).click();
  await review.getByRole('heading',{name:/Overlapping stop times.*Confirmed issue/}).waitFor();

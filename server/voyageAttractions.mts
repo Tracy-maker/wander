@@ -7,15 +7,28 @@ import {createHash} from 'node:crypto';
 // Keep the guide link and attribution; text summaries are deliberately not copied.
 type VoyagePage = {missing?: boolean; ns: number; title: string; coordinates?: {lat: number; lon: number}[]; revisions?: {slots?: {main?: {content?: string}}}[]};
 type VoyageResponse = {query?: {pages?: VoyagePage[]}};
-const strip=(s: unknown)=>String(s||'').replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,'$2').replace(/\[\[([^\]]+)\]\]/g,'$1').replace(/<[^>]*>/g,'').replace(/'{2,}/g,'').trim();
+const strip=(s: unknown)=>String(s||'').replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,'$2').replace(/\[\[([^\]]+)\]\]/g,(_,target:string)=>target.split('#')[0].split('/').at(-1)||'').replace(/<[^>]*>/g,'').replace(/'{2,}/g,'').trim();
+// Listing fields are split only at top-level pipes. Wiki links such as
+// [[Paris/7th arrondissement#Q243|Musée d’Orsay]] contain their own pipe.
+function listingFields(body:string){
+ const fields:Record<string,string>={};let start=0,links=0,templates=0;
+ function add(end:number){const m=/^\s*([a-z][a-z0-9_-]*)\s*=\s*([\s\S]*)$/i.exec(body.slice(start,end));if(m)fields[m[1].toLowerCase()]=m[2].trim();}
+ for(let i=0;i<body.length;i++){
+  const two=body.slice(i,i+2);
+  if(two==='[['){links++;i++;}else if(two===']]'){links=Math.max(0,links-1);i++;}
+  else if(two==='{{'){templates++;i++;}else if(two==='}}'){templates=Math.max(0,templates-1);i++;}
+  else if(body[i]==='|'&&!links&&!templates){add(i);start=i+1;}
+ }
+ add(body.length);return fields;
+}
 export function parseVoyageListings(markup: unknown,point: MapPoint,title: string): MappedPlace[]{
  const result=[];
  for(const match of String(markup||'').matchAll(/\{\{\s*(see|do|listing)\s*\|([\s\S]*?)\}\}/gi)){
-  const fields: Record<string,string>={};for(const item of match[2].matchAll(/(?:^|\|)\s*([a-z][a-z0-9_-]*)\s*=\s*([^|]*)(?=\||$)/gi))fields[item[1].toLowerCase()]=item[2].trim();
+  const fields=listingFields(match[2]);
   const kind=match[1].toLowerCase()==='listing'?fields.type:match[1].toLowerCase();
   if(!['see','do'].includes(kind))continue;
   const name=strip(fields.name).slice(0,160),p=coordinate(fields.lat,fields.long||fields.lon);
-  if(!name||!p||distanceKm(point,p)>25)continue;
+  if(!name||/^\[\[[^\]|]+#Q\d+\]\]$/.test(fields.name||'')||/\[\[|\]\]|\{\{|\}\}|#Q\d+/.test(name)||!p||distanceKm(point,p)>25)continue;
   if(/\b(?:closed permanently|permanently closed|defunct|demolished)\b/i.test(fields.content||''))continue;
   const source='https://en.wikivoyage.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_'));
   result.push({id:'voyage:'+createHash('sha256').update(title+'|'+name).digest('hex').slice(0,20),name,latitude:p.lat,longitude:p.lng,address:strip(fields.address).slice(0,180),kind:kind==='see'?'attraction':'activity',summary:'',source:'Wikivoyage',guideUrl:source,website:safeLink(fields.url)||source,wikidata:/^Q\d+$/.test(fields.wikidata||'')?fields.wikidata:undefined,landmark:true,admission:'unknown',rating:null,guideListing:true});

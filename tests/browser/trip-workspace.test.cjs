@@ -185,8 +185,8 @@ for(const width of [320,390,768,1024,1440,1920])test('My Plan keeps controls ali
  await date.waitFor();
  const height=async el=>(await el.boundingBox()).height;
  if(width>=1024) {
-  const row=await Promise.all([date,calendar.locator('..'),add].map(el=>el.boundingBox()));
-  assert.ok(row.every(box=>Math.abs(box.y-row[0].y)<=1 && Math.abs(box.height-row[0].height)<=1));
+  const row=await Promise.all([date,calendar.locator('..')].map(el=>el.boundingBox()));
+  assert.ok(row.every(box=>Math.abs(box.y-row[0].y)<=1 && Math.abs(box.height-row[0].height)<=1),'date controls share baseline');
   const schedule=page.getByRole('region',{name:'Schedule',exact:true});
   const dayWidth=(await page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true}).boundingBox()).width;
   await page.getByRole('navigation',{name:'My Plan bookmarks'}).getByRole('link',{name:'Map',exact:true}).click();
@@ -219,18 +219,21 @@ for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('sa
  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
  page.setDefaultTimeout(9000);
  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({json:{places:[],cities:[]}}):r.continue());
- await page.addInitScript(hasStay=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'toolbar-fixture',name:'Paris test',destination:'Paris, France',source:'manual',currency:'EUR',budget:0,accommodation:hasStay?'Hotel de Paris':'',transport:hasStay?'Metro':'',startDate:'2027-01-16',days:[{id:'one',items:[{id:'one',title:'Louvre',time:'10:30',category:'Sightseeing'}]}]}])),hasStay);
+ await page.addInitScript(hasStay=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'toolbar-fixture',name:'Paris test',destination:'Paris, France',source:'manual',currency:'EUR',budget:0,accommodation:hasStay?'Hotel de Paris':'',transport:hasStay?'Metro':'',startDate:'2027-01-16',days:[{id:'one',items:[{id:'one',title:'[[Paris/7th arrondissement#Q243',time:'10:30',category:'Sightseeing'}]}]}])),hasStay);
  await page.goto(base+'/trip/pip/toolbar-fixture');
  const toolbar=page.locator('.ww-myplan-toolbar');
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
  const calendar=toolbar.getByText('Choose from calendar',{exact:true}).locator('..');
  const stay=toolbar.getByRole('button',{name:hasStay?'Stay & transport':'Add stay & transport',exact:true});
  await add.waitFor();await stay.waitFor();
+ await page.getByRole('heading',{name:'7th arrondissement',exact:true}).waitFor();assert.ok(await page.getByText(/Place name needs review/).isVisible());assert.match(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),/\[\[Paris\/7th arrondissement#Q243/);
  if(hasStay)await page.locator('.ww-stay-card').getByText('Hotel de Paris',{exact:true}).waitFor();
  const [a,c,l]=await Promise.all([add,calendar,stay].map(el=>el.boundingBox()));
- assert.ok(a&&c&&l&&Math.abs(a.y-c.y)<=1&&Math.abs(a.height-c.height)<=1,'Add stop and Calendar share a baseline and height');
- if(width>360)assert.ok(Math.abs(a.y-l.y)<=1&&Math.abs(a.height-l.height)<=1,'Stay & transport uses the same baseline and height');
- else assert.ok(l.y>=a.y+a.height,'on the narrowest phones the stay action wraps as its own row');
+ assert.ok(a&&c&&l,'both date and trip action groups are present');
+ const date=await toolbar.getByRole('combobox',{name:'Itinerary day'}).boundingBox();
+ assert.ok(date&&Math.abs(date.y-c.y)<=1&&Math.abs(date.height-c.height)<=1,'date and calendar aligned together');
+ if(width>600)assert.ok(Math.abs(a.y-l.y)<=1&&Math.abs(a.height-l.height)<=1,'desktop/tablet trip actions share baseline and height');
+ else assert.ok(l.y>=a.y+a.height,'phone stay action occupies its own readable row');
  assert.ok([a,c,l].every(box=>box.height>=44),'touch targets remain usable');
  const explore=page.getByRole('link',{name:'Add from Explore',exact:true});
  await explore.waitFor();assert.ok((await explore.boundingBox()).height>=44);
