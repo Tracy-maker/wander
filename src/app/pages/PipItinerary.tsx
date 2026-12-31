@@ -506,7 +506,7 @@ function ItineraryWorkspace({id}: {id: string}){
    trip={{id,plan,plans,preview,archived,travelerCount,dateOverlaps}}
    editor={{arrivalEdit,setArrivalEdit,dateError,setDateError,editStartDate,confirmArrivalEdit,update}}
    actions={{navigate,saveOffline,removePlan,budgetLink:"?view=spending&date="+encodeURIComponent(date),showBudget,newPipDialog,newPipOpen,setNewPipOpen}}
-   feedback={{message,error,downloadNote}}/>
+   feedback={{downloadNote}}/>
 
   </details>}
   {preview&&workspace==='routes'&&<SampleRoute plan={plan} dayIndex={dayIndex} onDayChange={selectDay}/>}

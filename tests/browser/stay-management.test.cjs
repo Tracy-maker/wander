@@ -1,4 +1,3 @@
-const {openMenu}=require('./my-plan-navigation.cjs');
 const {openPlanPage,openStay}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -35,6 +34,7 @@ for(const width of [320,1280])test('accommodation remains optional and survives 
  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
  await dialog.getByRole('button',{name:'Cancel edit'}).click();
  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+ await openPlanPage(p,'Day');
  await p.getByRole('button',{name:'Next day',exact:true}).click();
  await p.getByRole('button',{name:'Next day',exact:true}).click();
  await p.getByText('First hotel · Checkout / Next hotel · Check-in',{exact:true}).waitFor();
@@ -144,7 +144,7 @@ test('a saved day endpoint whose hotel location changes needs review rather than
    localStorage.setItem('wanderwhiz.trip.v1',JSON.stringify({currency:'JPY',expenses:[{id:'paid',name:'Hotel deposit',amount:1234,currency:'JPY',category:'Accommodation',day:'2026-10-10',itineraryId:'stay-reviewed'}]}));
   },{key,date});
   await p.goto(base+'/trip/pip/stay-reviewed?date='+date);
-  await openMenu(p,'Add stop');await p.getByRole('button',{name:/^(?:Add )?stay & transport$/i}).click();
+  await openStay(p,/^(?:Add )?stay & transport$/i);
   const dialog=p.getByRole('dialog',{name:'Stay & transport'});
   await dialog.getByText('Kyoto Hotel · 2030-01-01 to 2030-01-03',{exact:true}).click();
   await dialog.getByRole('button',{name:'Edit stay'}).click();

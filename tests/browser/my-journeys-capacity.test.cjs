@@ -35,6 +35,7 @@ test('My Journeys caps new active trips at three without discarding any saved tr
  await page.getByRole('link',{name:'Overview',exact:true}).click();
  await page.getByRole('button',{name:'Archive trip',exact:true}).click();
  await page.getByRole('button',{name:'Confirm archive',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await page.getByRole('region',{name:'Trip summary'}).waitFor();
  await page.goto(base.origin+'/trip');
  await page.getByText('Archived trips (1)',{exact:true}).click();
@@ -111,6 +112,7 @@ test('history date restoration rechecks capacity and canceling permanent deletio
  await page.getByRole('link',{name:'Overview',exact:true}).click();
  await page.getByRole('button',{name:'Archive trip',exact:true}).click();
  await page.getByRole('button',{name:'Confirm archive',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await page.getByRole('region',{name:'Trip summary'}).waitFor();
  await page.getByRole('link',{name:'All trips'}).click();
  await openPast();

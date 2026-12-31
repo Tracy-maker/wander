@@ -15,7 +15,7 @@ type SettingsProps={
   editStartDate:(value:string)=>void;confirmArrivalEdit:()=>void;update:(patch:ItineraryPatch,feedback?:string)=>SavedItinerary|undefined};
  actions:{navigate:NavigateFunction;saveOffline:()=>void;removePlan:()=>Promise<void>;budgetLink:string;showBudget:boolean;
   newPipDialog:RefObject<HTMLDialogElement>;newPipOpen:boolean;setNewPipOpen:(value:boolean)=>void};
- feedback:{message:string;error:string;downloadNote:string};
+ feedback:{downloadNote:string};
 };
 
 /** Plan settings and utility actions. The workspace retains draft state across tabs. */
@@ -23,11 +23,9 @@ export default function ItineraryPlanSettings({visible,trip,editor,actions,feedb
  const {id,plan,plans,preview,archived,travelerCount,dateOverlaps}=trip;
  const {arrivalEdit,setArrivalEdit,dateError,setDateError,editStartDate,confirmArrivalEdit,update}=editor;
  const {navigate,saveOffline,removePlan,budgetLink,showBudget,newPipDialog,newPipOpen,setNewPipOpen}=actions;
- const {message,error,downloadNote}=feedback;
+ const {downloadNote}=feedback;
  return <div className="ww-trip-detail-extras ww-plan-bookmark-panel" hidden={!visible} aria-label="Trip details and settings">
    <h2 className="ww-section-title" data-workspace-heading={visible?true:undefined} tabIndex={-1}>Plan settings</h2>
-   {message&&visible&&<p role="status" className="ww-trip-feedback">{message}</p>}
-   {error&&visible&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
    {!preview&&plans.length>1&&<label className="ww-mobile-trip-switch">Switch trip <select value={id} onChange={event=>navigate('/trip/pip/'+encodeURIComponent(event.target.value))}>
     {plans.map(item=><option key={item.id} value={item.id}>{item.name||item.destination}</option>)}
    </select></label>}
