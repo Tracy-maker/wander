@@ -138,12 +138,14 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     <div className="ww-route-controls-host" hidden={!showMap} ref={setRouteControlsHost}/>
     <div className="ww-studio-actions" data-day={showDay||undefined}>
     {showDay&&<div className="ww-itinerary-pane-title"><h3>Itinerary</h3><span>{active.items.length} {active.items.length===1?'stop':'stops'}</span></div>}
-    {showDay&&!archived&&untimed.length>0&&<ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate},event.currentTarget)}>Set times ({untimed.length})</ActionButton>}
-    {showDay&&archived&&untimed.length>0&&<span className="ww-small">{untimed.length} untimed</span>}
     {showMap&&<div className="ww-route-toggle-host" ref={setRouteToggleHost}/>}
+    {showDay&&<div className="ww-studio-actions ww-day-secondary">
+    {!archived&&untimed.length>0&&<ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate},event.currentTarget)}>Set times ({untimed.length})</ActionButton>}
+    {archived&&untimed.length>0&&<span className="ww-small">{untimed.length} untimed</span>}
     {weatherIsWarning&&weatherDialog}
-    {showDay&&<Link className="ww-control ww-day-route-link" data-variant="secondary" aria-label="View day’s route" to={planPageTo('map')} state={location.state} preventScrollReset><FiMap aria-hidden="true"/> View route</Link>}
-    {showDay&&!archived&&<ActionButton ref={editButton} variant="secondary" aria-label={editing?"Done editing":"Edit itinerary"} aria-pressed={editing} onClick={()=>{setEditingDay(!editing);if(editing){cancelEditor();if(addMenu.current)addMenu.current.open=false;const params=new URLSearchParams(location.search);if(params.has("edit")){params.delete("edit");navigate({pathname:location.pathname,search:params.toString()},{replace:true,state:location.state,preventScrollReset:true});}}else requestAnimationFrame(()=>editButton.current?.focus({preventScroll:true}));}}><FiEdit2 aria-hidden="true"/>{editing?"Done":"Edit"}</ActionButton>}
+    {<Link className="ww-control ww-day-route-link" data-variant="secondary" aria-label="View day’s route" to={planPageTo('map')} state={location.state} preventScrollReset><FiMap aria-hidden="true"/> View route</Link>}
+    {!archived&&<ActionButton ref={editButton} variant="secondary" aria-label={editing?"Done editing":"Edit itinerary"} aria-pressed={editing} onClick={()=>{setEditingDay(!editing);if(editing){cancelEditor();if(addMenu.current)addMenu.current.open=false;const params=new URLSearchParams(location.search);if(params.has("edit")){params.delete("edit");navigate({pathname:location.pathname,search:params.toString()},{replace:true,state:location.state,preventScrollReset:true});}}else requestAnimationFrame(()=>editButton.current?.focus({preventScroll:true}));}}><FiEdit2 aria-hidden="true"/>{editing?"Done":"Edit"}</ActionButton>}
+    </div>}
     {showDay&&!archived&&<details className="ww-studio-menu ww-studio-add" ref={addMenu} onKeyDown={event=>{if(event.key==='Escape'&&!event.currentTarget.querySelector('dialog[open]')){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
      <summary className="ww-control" data-variant="primary" role="button" aria-label="Add stop"><FiPlus aria-hidden="true"/> Add stop</summary>
      <div className="ww-studio-menu-items ww-panel">

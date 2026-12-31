@@ -93,7 +93,7 @@ html:has(.ww-trip-detail-page) :is(.pip-greeting,.pip-launch){display:none}
 
 @media(max-width:520px){.ww-trip-day-bar .ww-trip-date-picker>summary{padding:5px;width:44px}.ww-trip-day-bar .ww-calendar-copy{display:none}.ww-itinerary-only .ww-itinerary-stops>li{padding-inline:0;gap:5px}.ww-itinerary-only li:not(:last-child):after{left:13px}}
 .ww-trip-week-bar .ww-trip-date-strip{flex:1}.ww-trip-week-bar .ww-trip-date-tab[data-variant]{flex:1 0 5.6rem;max-width:10rem;text-align:center}
-@media(min-width:1024px){[data-complete-week] .ww-date-step{display:none}}
+@media(min-width:1024px){.ww-trip-week-bar[data-complete-week] .ww-date-step{display:none}}
 .ww-studio-actions[data-day]{width:100%;justify-content:flex-end}
 .ww-studio-actions[data-day]>.ww-itinerary-pane-title{margin-right:auto;padding:0;border:0;background:none;min-height:44px}
-@media(max-width:700px){.ww-studio-actions[data-day]{justify-content:flex-start}.ww-studio-actions[data-day]>.ww-studio-add{order:1;margin-left:auto}.ww-studio-actions[data-day]::after{content:"";flex-basis:100%;order:2}.ww-studio-actions[data-day]>:not(.ww-itinerary-pane-title):not(.ww-studio-add){order:3}}
+@media(max-width:700px){.ww-day-secondary{order:1;flex-basis:100%}}
