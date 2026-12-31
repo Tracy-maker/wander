@@ -93,7 +93,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const scenarioTitle=useRef<HTMLHeadingElement>(null),returnFocus=useRef<ScenarioId|null>(null);
  const ActiveIcon=scenarios.find(([id])=>id===scenario)?.[2];
  const choices=useRef<Partial<Record<ScenarioId,HTMLButtonElement|null>>>({});
- const choose=(next:ScenarioId,autoPreview=true)=>{if(scenario===next&&!parallel)return;returnFocus.current=next;setWalkGoalMode(false);setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview)preview();else clear();};
+ const choose=(next:ScenarioId,autoPreview=true)=>{if(scenario===next&&!parallel)return;returnFocus.current=next;const needsWalkTimes=next==='walk'&&timeIssues(day.items).length>0;setWalkGoalMode(needsWalkTimes);setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview&&!needsWalkTimes)preview();else clear();};
  useEffect(()=>{
   if(scenario)scenarioTitle.current?.focus();
   else if(returnFocus.current)choices.current[returnFocus.current]?.focus();
@@ -416,7 +416,6 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
     {walking&&<ActionButton onClick={()=>{clear();setStatus('Comparison cancelled. Your plan is unchanged.');}}>Cancel comparison</ActionButton>}
    </div>
   </div>}
-  {scenario==='walk'&&!walkGoalMode&&helpVisible&&<div className="ww-what-if-note"><p>Some visits need times. You can estimate visit lengths or set aside flexible untimed visits before comparing shorter walks.</p><ActionButton onClick={()=>{clear();setWalkGoalMode(true);}}>Resolve missing times and compare</ActionButton></div>}
   {scenario==='walk'&&!walkGoalMode&&<div className="ww-what-if-actions"><ActionButton onClick={()=>{clear();setWalkGoalMode(true);}}>Set a walking reduction goal</ActionButton></div>}
   {walkDailyLimit&&<p className="ww-what-if-note" role="status">{backupLimitText}</p>}
   {walking&&<p role="status">Checking walking routes…</p>}

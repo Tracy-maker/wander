@@ -11,9 +11,12 @@ import {amountLabel,clockLabel,km,min,savedEstimateLabel,journeyChanges} from '.
 export type ScenarioKind='rain'|'sleep'|'spend'|'time'|'skip'|'walk';
 export type DecisionGoal={type:'walk';metres:number;minutes?:number}|{type:'sleep';minute?:number;delay?:number;finishBy?:number;flexibleEnd?:boolean}|{type:'time';minute:number;returnToStay?:boolean}|{type:'skip';id:string}|{type:'spend';target:number;ceiling?:number;percentage?:number}|{type:'rain'};
 export type DecisionRow={label:string;before:string;after:string;delta?:string};
+export type TimingDraftEvidence=Readonly<Record<string,{time:string;source:'estimate'|'reviewed-draft';scope?:'suggested'}>>;
 type Budget={currency?:string;original:number;suggested:number;savings:number;target?:number};
 const breakCategory=/^(?:food|meal|breakfast|lunch|dinner|restaurant|cafe|café|rest|break)$/i;
 const transferCategory=/^(?:transport|transfer|flight|train|airport)$/i;
+
+const timingGroup=(item:EditableActivity)=>breakCategory.test(item.category.trim())||isUnpinnedMealSlot(item)?'breaks':transferCategory.test(item.category.trim())?'transfers':'visits';
 
 export function scheduleEvidence(items:readonly EditableActivity[]){
  const slots=items.map(item=>dayTimeSlot(item.time));
@@ -22,15 +25,15 @@ export function scheduleEvidence(items:readonly EditableActivity[]){
  const finish=last&&last.until>last.from?last.until:undefined;
  const fullyTimed=slots.every((slot,i)=>slot&&slot.until>slot.from&&(i===0||slots[i-1]!.until<=slot.from));
  const span=start!==undefined&&finish!==undefined&&finish>=start&&fullyTimed?finish-start:undefined;
- let visits=0,breaks=0,transfers=0;
- if(fullyTimed)for(const [i,item] of items.entries()){
-  const slot=slots[i]!,length=slot.until-slot.from;
-  if(breakCategory.test(item.category.trim())||isUnpinnedMealSlot(item))breaks+=length;
-  else if(transferCategory.test(item.category.trim()))transfers+=length;
-  else visits+=length;
+ const known={visits:0,breaks:0,transfers:0};
+ const unknown={visits:0,breaks:0,transfers:0};
+ for(const [i,item] of items.entries()){
+  const slot=slots[i],group=timingGroup(item);
+  if(slot&&slot.until>slot.from)known[group]+=slot.until-slot.from;
+  else unknown[group]++;
  }
- const gap=span===undefined?undefined:span-visits-breaks-transfers;
- return {start,finish,span,visits:fullyTimed?visits:undefined,breaks:fullyTimed?breaks:undefined,transfers:fullyTimed?transfers:undefined,gap};
+ const gap=span===undefined?undefined:span-known.visits-known.breaks-known.transfers;
+ return {start,finish,span,...known,unknown,gap};
 }
 
 const duration=(value:number|undefined)=>value===undefined?'Not set':value+' min';
@@ -46,18 +49,31 @@ function percent(before:number,after:number){
  return before>0?Math.round((before-after)/before*1000)/10:undefined;
 }
 
-export function decisionComparison(input:{original:readonly EditableActivity[];suggested:readonly EditableActivity[];before:WalkMetric|null;after:WalkMetric|null;currency:string;kind:ScenarioKind;budget?:Budget;routeLabel?:string}){
+export function decisionComparison(input:{original:readonly EditableActivity[];suggested:readonly EditableActivity[];before:WalkMetric|null;after:WalkMetric|null;currency:string;kind:ScenarioKind;budget?:Budget;routeLabel?:string;draftTiming?:TimingDraftEvidence}){
  const {original,suggested,before,after,currency,budget}=input;
  const a=scheduleEvidence(original),b=scheduleEvidence(suggested);
+ const draftItems=suggested.filter(item=>input.draftTiming?.[item.id]);
+ const hasDraft=!!draftItems.length;
+ const mealOnlyTiming=(input.kind==='sleep'||input.kind==='time')&&!suggested.some(item=>timingGroup(item)==='visits');
+ const incomparableTiming=hasDraft||mealOnlyTiming;
  const rows:DecisionRow[]=[];
- const numberRow=(label:string,x:number|undefined,y:number|undefined,fmt:(value:number)=>string,deltaFmt=fmt,lower?:string,higher?:string)=>rows.push({label,before:x===undefined?'Not set':fmt(x),after:y===undefined?'Not set':fmt(y),delta:diff(x,y,deltaFmt,lower,higher)});
- rows.push({label:'Start',before:time(a.start),after:time(b.start),delta:diff(a.start,b.start,duration,'earlier','later')},
- {label:'Finish',before:time(a.finish),after:time(b.finish),delta:diff(a.finish,b.finish,duration,'earlier','later')});
- numberRow('Scheduled day span',a.span,b.span,duration);
- numberRow('Scheduled visits',a.visits,b.visits,duration);
- numberRow('Scheduled meals & rest',a.breaks,b.breaks,duration);
- if(a.transfers||b.transfers)numberRow('Scheduled transfers',a.transfers,b.transfers,duration);
- numberRow('Unallocated time between slots',a.gap,b.gap,duration);
+ const draftNote=hasDraft?' · draft timing':'';
+ rows.push({label:'Start',before:time(a.start),after:time(b.start)+(b.start!==undefined?draftNote:''),delta:incomparableTiming?undefined:diff(a.start,b.start,duration,'earlier','later')},
+ {label:'Finish',before:time(a.finish),after:time(b.finish)+(b.finish!==undefined?draftNote:''),delta:incomparableTiming?undefined:diff(a.finish,b.finish,duration,'earlier','later')});
+ const scheduleRow=(label:string,x:number|undefined,y:number|undefined)=>rows.push({label,before:duration(x),after:duration(y)+(y!==undefined?draftNote:''),delta:incomparableTiming?undefined:diff(x,y,duration)});
+ scheduleRow('Scheduled day span',a.span,b.span);
+ const bucket=(label:string,group:'visits'|'breaks'|'transfers')=>{
+  const draftGroup=draftItems.filter(item=>timingGroup(item)===group);
+  const estimate=draftGroup.some(item=>input.draftTiming?.[item.id]?.source==='estimate');
+  const fmt=(value:number,unknown:number)=>unknown?(value?value+' min known':'No recorded duration')+' · '+unknown+' without duration':duration(value);
+  const note=draftGroup.length?(estimate?' · includes estimated timing':' · includes draft timing'):'';
+  rows.push({label,before:fmt(a[group],a.unknown[group]),after:fmt(b[group],b.unknown[group])+note,
+   delta:mealOnlyTiming||a.unknown[group]||b.unknown[group]||draftGroup.length?undefined:diff(a[group],b[group],duration)});
+ };
+ bucket('Scheduled visits','visits');
+ bucket('Scheduled meals & rest','breaks');
+ if(a.transfers||b.transfers||a.unknown.transfers||b.unknown.transfers)bucket('Scheduled transfers','transfers');
+ scheduleRow('Unallocated time between slots',a.gap,b.gap);
  const routeLabel=input.routeLabel??'Walk between stops';
  rows.push({label:routeLabel,before:before?km(before.metres):'Not verified',after:after?km(after.metres):'Not verified',delta:diff(before?.metres,after?.metres,km)});
  rows.push({label:'Walking time (estimated)',before:before?min(before.seconds):'Not verified',after:after?min(after.seconds):'Not verified',delta:diff(before?Math.ceil(before.seconds/60):undefined,after?Math.ceil(after.seconds/60):undefined,duration)});
@@ -96,6 +112,7 @@ export function decisionGoalStatus(review:ReadyReview,goal:DecisionGoal|null,sav
   const reached=goal.minutes!==undefined?(review.before.seconds-review.after.seconds)>=goal.minutes*60:review.before.metres-review.after.metres>=goal.metres;
   return (reached?'Goal met':'Goal not met')+' on checked walking legs.'+(review.block?' Schedule still needs review.':'');
  }
+ if(!review.suggested.some(item=>timingGroup(item)==='visits'))return 'Timing goal cannot be verified — only meal, rest or transport slots remain; no visit schedule is confirmed.';
  const first=review.remainingOnly?review.remainingStarts?.after:dayTimeSlot(review.suggested.find(i=>!isUnpinnedMealSlot(i))?.time??'')?.from;
  const after=scheduleEvidence(review.suggested);
  const prior=scheduleEvidence(savedOriginal);
@@ -104,7 +121,8 @@ export function decisionGoalStatus(review:ReadyReview,goal:DecisionGoal|null,sav
  const targetEnd=goal.type==='time'?goal.minute:goal.flexibleEnd?undefined:goal.finishBy;
  if(goal.type==='sleep'&&(first===undefined||targetStart===undefined)||targetEnd!==undefined&&finish===undefined)return 'Timing goal cannot be verified without complete times.';
  if(goal.type==='sleep'&&first!<targetStart!||targetEnd!==undefined&&finish!>targetEnd)return 'Timing goal not met — the proposed schedule misses the requested window.';
- if(draftTimes||review.block||!after.span)return 'Proposed times fit the requested window; timing or route still needs review.';
+ if(after.span===undefined)return 'Timing goal cannot be verified without complete, non-overlapping times.';
+ if(draftTimes||review.block||!review.after&&review.suggested.filter(item=>!isUnpinnedMealSlot(item)).length>1)return 'Visit-time draft only — the requested window is not confirmed; timing or route still needs review.';
  return 'Timing goal met in the reviewed schedule; opening hours and actual travel may vary.';
 }
 
