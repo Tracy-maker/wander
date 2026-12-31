@@ -100,7 +100,7 @@ test('layout preview can be opened without a trip and contains no payment action
  assert.equal(await panel.getByRole('button',{name:'Add a payment'}).count(),0);
  assert.equal(await panel.getByRole('link',{name:'Log an expense for this trip'}).count(),0);
  await nav.getByRole('link',{name:'What If'}).click();
- await page.getByRole('region',{name:'What If?',exact:true}).getByText(/no live forecast, routes, prices or opening hours are checked/).waitFor();
+ await page.getByRole('region',{name:'What If?',exact:true}).getByText(/no live forecast, route, price or opening hours are checked/).waitFor();
  assert.equal(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),null);
 });
 

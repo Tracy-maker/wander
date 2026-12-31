@@ -30,6 +30,7 @@ test('manual planning asks for an unknown city’s country and preserves a separ
  await review.getByText(/Ballina, Ireland/).waitFor();
  await review.getByRole('button',{name:/^Save/}).click();
  await p.waitForURL('**/trip/pip/*');
+ await p.getByRole('link',{name:'Overview',exact:true}).click();
  await p.locator('.ww-trip-detail-head').getByText(/^Ballina, Ireland · 1 traveler · /).waitFor();
  const [row]=await saved(p);assert.equal(row.destination,'Ballina, Ireland');assert.equal(row.departureCity,'Adelaide, Australia');assert.equal(row.days.length,3);
 });

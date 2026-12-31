@@ -15,6 +15,7 @@ import type {SavedItinerary} from '../../utils/pipItinerary.mjs';
 import {actualExpenseDateError,localDay,money} from '../../utils/tripPlan.mjs';
 import type {Expense} from '../../utils/tripPlan.mjs';
 import {isRecordedExpense,mixedTripCurrencyNote,tripReportBalanceLabel,tripReportHasOtherCurrencies,tripReportSpending} from '../../utils/tripInsights';
+import {perPersonBudget} from '../../utils/tripParty';
 import {destinationBrief} from '../../utils/destinationBrief';
 import {publicExploreLink} from '../../utils/pipDestination';
 import {tripDiscoveryLink} from '../../utils/discoveryTrip';
@@ -134,6 +135,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
  const recorded=(expenses??[]).filter(item=>item.itineraryId===plan.id&&isRecordedExpense(item))
   .sort((a,b)=>b.day.localeCompare(a.day)||a.name.localeCompare(b.name));
  const balance=tripReportBalanceLabel(report??{currencies:[]});
+ const perPerson=perPersonBudget(plan);
  const dates=[...new Set(recorded.map(row=>row.day))].sort().reverse();
  const daily=dates.map(date=>({date,totals:(report?.currencies??[]).flatMap(row=>{
   const amount=row.days.find(([day])=>day===date)?.[1];return amount===undefined?[]:[{currency:row.currency,amount}];
@@ -146,7 +148,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
   </div>
   <div className="ww-workspace-spending">
    <div><h3>Planned budget</h3>
-    <p>{report?.budget?money(report.budget.planned,report.budget.currency)+' '+report.budget.currency:plan.budgetIntent==='free'?'Free activities only':report===null?'Unavailable':plan.budgetIntent==='later'?'Decide later':'Not set'}</p><small>{plan.days.length} {plan.days.length===1?'day':'days'} · {plan.travelerCount??1} {(plan.travelerCount??1)===1?'traveler':'travelers'} · group total</small>
+    <p>{report?.budget?money(report.budget.planned,report.budget.currency)+' '+report.budget.currency:plan.budgetIntent==='free'?'Free activities only':report===null?'Unavailable':plan.budgetIntent==='later'?'Decide later':'Not set'}</p><small>{plan.days.length} {plan.days.length===1?'day':'days'} · {plan.travelerCount??1} {(plan.travelerCount??1)===1?'traveler':'travelers'} · group total</small>{perPerson&&<small>Estimated per person: {perPerson}</small>}
    </div>
    <div><h3>Actual spending</h3>
     {report===null?<p>Spending is unavailable on this device right now.</p>:report.currencies.length?

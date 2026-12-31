@@ -1,8 +1,10 @@
 // Use the real five peer modules, including compatibility routes.
 const role=(p,r,n)=>p.getByRole(r,{name:n,exact:true});
 async function enterEditMode(page){
- const edit=role(page,'button','Edit itinerary');
+ const edit=role(page,'button','Edit itinerary'),done=role(page,'button','Done editing');
+ await edit.or(done).waitFor();
  if(await edit.isVisible())await edit.click();
+ await done.waitFor();
 }
 async function openMenu(page,name){
  const tab=page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true});if(await tab.isVisible()&&await tab.getAttribute('aria-current')!=='page')await openPlanPage(page,'Day');
