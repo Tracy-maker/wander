@@ -9,7 +9,7 @@ function line(points){
  for(const p of points)p.forEach((v,i)=>{const next=Math.round(v*1e5),delta=next-previous[i];previous[i]=next;let n=delta<0?-delta*2-1:delta*2;while(n>=32){out+=String.fromCharCode(63+32+(n%32));n=Math.floor(n/32);}out+=String.fromCharCode(63+n);});
  return out;
 }
-for(const [width,mode,scenario] of [[390,'checked','sleep'],[1440,'checked','sleep'],[390,'outage','sleep'],[390,'checked','walk'],[1440,'checked','walk'],[390,'outage','walk']])test((scenario==='sleep'?'Sleep more':'Walk less 70 minutes')+' retains useful visits for a mixed-time nine-stop day at '+width+' ('+mode+')',async t=>{
+for(const [width,mode,scenario,count=9] of [[390,'checked','sleep'],[1440,'checked','sleep'],[390,'outage','sleep'],[390,'checked','walk'],[1440,'checked','walk'],[390,'outage','walk'],[390,'checked','walk',3],[390,'outage','walk',3]])test((scenario==='sleep'?'Sleep more':'Walk less 70 minutes')+' retains useful visits for a mixed-time '+count+'-stop day at '+width+' ('+mode+')',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce',timezoneId:'Europe/Paris'});
  page.setDefaultTimeout(15000);
@@ -27,7 +27,7 @@ for(const [width,mode,scenario] of [[390,'checked','sleep'],[1440,'checked','sle
   }
   return u.pathname.startsWith('/api/')?route.fulfill({status:503,json:{}}):route.continue();
  });
- await page.addInitScript(()=>{
+ await page.addInitScript(count=>{
   const rows=[
    ['marais','[[Paris/7th arrondissement#Q243]]','10:30','Sightseeing',48.855,2.350],
    ['lunch','Restaurant de la Cordonnerie','12:30–13:30','Food',48.855,2.344],
@@ -39,12 +39,12 @@ for(const [width,mode,scenario] of [[390,'checked','sleep'],[1440,'checked','sle
    ['disney','Disneyland Paris','','Sightseeing',48.872,2.775],
    ['tuileries','Jardin des Tuileries','','Outdoor',48.863,2.327],
   ];
-  const items=rows.map(([id,title,time,category,latitude,longitude])=>({id,title,time,category,estimate:null,place:{id:'qa-'+id,name:title,latitude,longitude}}));
+  const items=rows.slice(0,count).map(([id,title,time,category,latitude,longitude])=>({id,title,time,category,estimate:null,place:{id:'qa-'+id,name:title,latitude,longitude}}));
   const city={name:'Paris, France',country:'FR',lat:48.8566,lng:2.3522,zone:'Europe/Paris'};
   const plan={id:'paris-qa',name:'Paris mixed-time QA',destination:city.name,startDate:'2027-03-15',currency:'AUD',budget:0,source:'manual',accommodation:'',transport:'Walk',destinationCity:city,days:[{id:'day1',day:1,items}]};
   localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([plan]));
   localStorage.setItem('wander.trip.map-city.v1.paris-qa',JSON.stringify({destination:plan.destination,city}));
- });
+ },count);
  await page.goto(base.origin+'/trip/pip/paris-qa?view=what-if');
  const panel=page.getByRole('region',{name:'What If?',exact:true});
  await panel.getByRole('button',{name:scenario==='sleep'?'Sleep more':'Walk less',exact:true}).click();
@@ -57,13 +57,13 @@ for(const [width,mode,scenario] of [[390,'checked','sleep'],[1440,'checked','sle
   await result.getByRole('table',{name:'Plan comparison'}).waitFor();
   const metrics=result.getByRole('table',{name:'Plan comparison'});
   const values=async label=>metrics.getByRole('rowheader',{name:label,exact:true}).locator('..').locator('[data-comparison-value]').allTextContents();
-  const stops=await values('Stops');assert.equal(stops[0],'9');
+  const stops=await values('Stops');assert.equal(stops[0],String(count));
   const goal=await result.getByLabel('Goal outcome').innerText();
-  if(mode==='outage'){assert.equal(stops[1],'9');assert.match(goal,/not verified|cannot be verified/i);assert.equal(await result.getByRole('button',{name:'Use this plan',exact:true}).count(),0);}
-  else {assert.equal(stops[1],'8');assert.match(goal,/Goal met.*checked walking legs/i);assert.match(await result.getByRole('region',{name:'What changed'}).innerText(),/Left out: Disneyland Paris/);}
+  if(mode==='outage'){assert.equal(stops[1],String(count));assert.match(goal,/not verified|cannot be verified/i);assert.equal(await result.getByRole('button',{name:'Use this plan',exact:true}).count(),0);}
+  else {assert.equal(stops[1],String(count-1));assert.match(goal,count===9?/Goal met.*checked walking legs/i:/Goal not met.*checked walking legs/i);if(count===9)assert.match(await result.getByRole('region',{name:'What changed'}).innerText(),/Left out: Disneyland Paris/);}
   assert.deepEqual(await snapshot(),before);assert.ok(new Set(calls.map(q=>JSON.stringify([q.origin,q.destination,q.date,q.time]))).size<=12);
-  if(process.env.WANDER_SLEEP_PROOF){await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});await page.screenshot({path:process.env.WANDER_SLEEP_PROOF+'/walk-'+width+'-'+mode+'.png',fullPage:true});}
-  if(mode==='checked'){
+  if(count===9&&process.env.WANDER_SLEEP_PROOF){await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});await page.screenshot({path:process.env.WANDER_SLEEP_PROOF+'/walk-'+width+'-'+mode+'.png',fullPage:true});}
+  if(mode==='checked'&&count===9){
    const apply=result.getByRole('button',{name:'Use this plan',exact:true});assert.equal(await apply.count(),1);assert.ok(await apply.isDisabled());
    const saved=await values('Walking time (estimated)');assert.match(saved[0],/888 min/);assert.match(saved[1],/56 min/);
    assert.match(await result.getByRole('region',{name:'Suggested schedule list'}).innerText(),/Proposed estimated visit time/);

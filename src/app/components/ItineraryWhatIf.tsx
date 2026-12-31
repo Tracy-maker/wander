@@ -93,7 +93,7 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
  const scenarioTitle=useRef<HTMLHeadingElement>(null),returnFocus=useRef<ScenarioId|null>(null);
  const ActiveIcon=scenarios.find(([id])=>id===scenario)?.[2];
  const choices=useRef<Partial<Record<ScenarioId,HTMLButtonElement|null>>>({});
- const choose=(next:ScenarioId,autoPreview=true)=>{if(scenario===next&&!parallel)return;returnFocus.current=next;const needsWalkTimes=next==='walk'&&timeIssues(day.items).length>0;setWalkGoalMode(needsWalkTimes);setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview&&!needsWalkTimes)preview();else clear();};
+ const choose=(next:ScenarioId,autoPreview=true)=>{if(scenario===next&&!parallel)return;returnFocus.current=next;const needsWalkTimes=next==='walk'&&day.items.length>=3&&timeIssues(day.items).length>0;setWalkGoalMode(needsWalkTimes);setScenario(next);setAutoScenarioPreview(autoPreview);setHelp(false);setPinId(null);if(next==='walk'&&autoPreview&&!needsWalkTimes)preview();else clear();};
  useEffect(()=>{
   if(scenario)scenarioTitle.current?.focus();
   else if(returnFocus.current)choices.current[returnFocus.current]?.focus();
