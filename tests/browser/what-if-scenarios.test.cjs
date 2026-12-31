@@ -443,7 +443,6 @@ for(const scenario of ['Bad weather','Sleep more','Walk less','Spend less','Less
  const read=()=>page.evaluate(()=>[localStorage.getItem('wander.pip.itineraries.v1'),localStorage.getItem('wanderwhiz.trip.v1')]);
  await page.goto(base.origin+'/trip/pip/missing?view=what-if');const panel=page.getByRole('region',{name:'What If?',exact:true});
  const before=await read();await panel.getByRole('button',{name:scenario,exact:true}).click();
- if(scenario==='Walk less')await panel.getByRole('button',{name:'Resolve missing times and compare'}).click();
  const help=panel.getByRole('region',{name:'Missing visit times'});
  // Use the accessible label on the section; all controls remain in What If.
  const missingToggle=panel.getByText('Review missing visit times',{exact:true});
@@ -560,7 +559,9 @@ for(const mode of ['checked','outage','fixed-conflict'])test('Sleep more keeps t
  await panel.getByRole('button',{name:'Sleep more',exact:true}).click();const before=await raw();
  const choice=panel.getByRole('button',{name:'2 hours',exact:true});await choice.click();
  assert.equal(await choice.getAttribute('aria-pressed'),'true');
- assert.equal(await panel.getByLabel(/Finish by/).inputValue(),'21:05');
+ assert.equal(await panel.getByLabel('When should the day end?').inputValue(),'flexible');
+ await panel.getByLabel('When should the day end?').selectOption('custom');
+ await panel.getByLabel(/Finish by/).fill('21:05');
  await panel.getByRole('button',{name:'Preview a later start'}).click();
  const review=panel.getByRole('region',{name:'Timing comparison',exact:true});
  const goal=panel.locator('[aria-label="Selected comparison goal"]');await goal.waitFor();assert.match(await goal.innerText(),/Requested start: 12:30/);
@@ -571,8 +572,8 @@ for(const mode of ['checked','outage','fixed-conflict'])test('Sleep more keeps t
   await review.getByText(/protected stop The Marais/).waitFor();assert.equal(await review.getByRole('button',{name:'Use this plan'}).count(),0);
  }else{
   const metrics=review.getByRole('table',{name:'Plan comparison'});
-  await metrics.waitFor();assert.deepEqual(await metrics.getByRole('row',{name:/^Start/}).locator('[data-comparison-value]').allTextContents(),['10:30','12:30']);
-  assert.deepEqual(await metrics.getByRole('row',{name:/^Finish/}).locator('[data-comparison-value]').allTextContents(),['Not set','21:05']);
+  await metrics.waitFor();assert.deepEqual((await metrics.getByRole('row',{name:/^Start/}).locator('[data-comparison-value]').allTextContents()).map(s=>s.split(' · ')[0]),['10:30','12:30']);
+  assert.deepEqual((await metrics.getByRole('row',{name:/^Finish/}).locator('[data-comparison-value]').allTextContents()).map(s=>s.split(' · ')[0]),['Not set','21:05']);
   assert.deepEqual(await metrics.getByRole('row',{name:/^Stops/}).locator('[data-comparison-value]').allTextContents(),['9','6']);
   if(mode==='outage')assert.deepEqual(await metrics.getByRole('row',{name:/Walk between stops/}).locator('[data-comparison-value]').allTextContents(),['Not verified','Not verified']);
   await review.getByText(/Left out:.*The Marais/).filter({visible:true}).waitFor();

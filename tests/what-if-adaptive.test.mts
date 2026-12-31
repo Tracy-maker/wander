@@ -188,3 +188,132 @@ test('schedule-window fallback changes the later start even with an unrelated mi
  assert.equal(JSON.stringify(p),snapshot);
  const conflict=proposeClockWindowDraft(p,life,{...c,lockedIds:['optional park']},{kind:'sleep',start:10*60+30,finishBy:16*60});assert.equal(conflict.status,'unavailable');if(conflict.status==='unavailable')assert.match(conflict.reason,/10:30.*protected stop optional park/);
 });
+
+test('a nine-stop mixed-time sightseeing day never collapses to its only restaurant when delaying the start',async()=>{
+ const p=base();
+ const entries=[
+  stop('Early sight','10:30',-31.960,'Attraction'),
+  stop('Museum','',-31.959,'Museum'),
+  stop('Restaurant','12:30–13:30',-31.958,'Food'),
+  stop('Gallery','',-31.957,'Gallery'),
+  stop('Park','',-31.956,'Garden'),
+  stop('Landmark','',-31.955,'Sightseeing'),
+  stop('Square','',-31.954,'Activity'),
+  stop('Distant attraction','',-31.50,'Sightseeing'),
+  stop('Last visit','',-31.953,'Attraction'),
+ ];
+ p.days[0].items=entries;const c=ctx(p),snapshot=structuredClone(p);
+ let calls=0;
+ const missing:WalkLookup=async()=>{calls++;return null;};
+ const req={kind:'sleep' as const,start:12*60+30,finishBy:1439,flexibleEnd:true};
+ const draft=await proposeAdaptiveDay(p,life,c,req,missing,signal);
+ assert.equal(draft.status,'ready');if(draft.status!=='ready')return;
+ assert.equal(calls,0);
+ assert.equal(draft.previewOnly!==undefined,true);
+ assert.deepEqual(draft.items.map(i=>i.id),entries.map(i=>i.id));
+ assert.deepEqual(draft.estimatedTimeIds,entries.filter(i=>i.id!=='Restaurant').map(i=>i.id));
+ assert.equal(dayTimeSlot(draft.items[0].time)?.from,750);
+ assert.ok(draft.items.every(i=>dayTimeSlot(i.time)?.until!==undefined));
+ const reviewed=await reviewScenario(p,life,c,draft,missing,signal);
+ assert.equal(reviewed.status,'ready');
+ if(reviewed.status==='ready'){assert.ok(reviewed.block);assert.equal(confirmScenario(p,life,c,reviewed,true,true),null);}
+ assert.deepEqual(p,snapshot);
+});
+
+test('verified route failure does not trigger omission search or apply a meal-only Sleep More result',async()=>{
+ const p=base(),c=ctx(p);
+ const entries=p.days[0].items.filter(i=>i.id!=='reservation');
+ p.days[0].items=entries;
+ let calls=0;const missing:WalkLookup=async()=>{calls++;return null;};
+ const result=await proposeAdaptiveDay(p,life,c,{kind:'sleep',start:9*60+15,finishBy:1439,flexibleEnd:true},missing,signal);
+ assert.equal(result.status,'ready');if(result.status==='ready'){assert.equal(result.items.length,entries.length);assert.ok(result.previewOnly);}
+ assert.equal(calls,1);
+ const restaurant=stop('Restaurant','12:30–13:30',-31.958,'Food');
+ const dining={...p,days:[{...p.days[0],items:[entries[0],restaurant]}]};
+ const rejected=await reviewScenario(dining,life,ctx(dining),{status:'ready',items:[restaurant],summary:'Sleep later',sleepStart:12*60+30},route,signal);
+ assert.equal(rejected.status,'ready');
+ if(rejected.status==='ready'){assert.match(rejected.block??'',/non-meal visits/);assert.equal(confirmScenario(dining,life,ctx(dining),rejected,true,true),null);}
+});
+
+test('a verified long transfer is prioritized over unrelated optional local sights, within the existing lookup cap',async()=>{
+ const p=base(),entries=[
+  stop('Local one','09:00–09:45',-31.960),
+  stop('Local two','10:00–10:45',-31.959),
+  stop('Local three','11:00–11:45',-31.958),
+  stop('Local four','12:00–12:45',-31.957),
+  stop('Local five','13:00–13:45',-31.956),
+  stop('Local six','14:00–14:45',-31.955),
+  stop('Distant attraction','15:00–15:30',-31.50),
+  stop('Local seven','17:00–17:45',-31.954),
+  stop('Local eight','18:00–18:45',-31.953),
+ ];
+ p.days[0].items=entries;const c=ctx(p),snapshot=structuredClone(p);
+ const keys=new Set<string>();
+ // Controlled evidence: a 9-hour walk to/from one remote pin, local legs
+ // take 8 minutes. No real-provider claims or requests are made.
+ const checked:WalkLookup=async q=>{
+  keys.add(JSON.stringify([q.origin,q.destination,q.date,q.time]));
+  const remote=q.origin[0]===-31.50||q.destination[0]===-31.50;
+  return {metres:remote?40000:500,seconds:remote?9*3600:8*60,source:'test-network'};
+ };
+ const result=await proposeAdaptiveDay(p,life,c,{kind:'sleep',start:10*60+30,finishBy:20*60,flexibleEnd:false},checked,signal);
+ assert.equal(result.status,'ready');if(result.status!=='ready')return;
+ assert.deepEqual(result.items.map(i=>i.id),entries.filter(i=>i.id!=='Distant attraction').map(i=>i.id));
+ assert.match(result.details?.join(' ')??'',/checked 540 min walk.*Distant attraction/);
+ assert.ok(keys.size<=12);
+ const review=await reviewScenario(p,life,c,result,checked,signal);
+ assert.equal(review.status,'ready');if(review.status==='ready'){assert.equal(review.block,null);assert.ok(confirmScenario(p,life,c,review,true,true));}
+ assert.deepEqual(p,snapshot);
+});
+
+test('Walk less checks a seventy-minute reduction with nine mixed-time visits without waiting for complete clocks',async()=>{
+ const p=base();p.days[0].items=[
+  stop('Local one','10:30',-31.960),
+  stop('Local two','',-31.959),
+  stop('Local three','',-31.958),
+  stop('Local four','13:30–14:30',-31.957,'Food'),
+  stop('Local five','',-31.956),
+  stop('Local six','',-31.955),
+  stop('Remote attraction','',-31.50),
+  stop('Local seven','',-31.954),
+  stop('Local eight','',-31.953),
+ ];
+ const c={...ctx(p),lockedIds:['Local four']},snapshot=structuredClone(p);
+ const keys=new Set<string>();
+ const checked:WalkLookup=async q=>{
+  keys.add(JSON.stringify([q.origin,q.destination,q.date,q.time]));
+  const remote=q.origin[0]===-31.50||q.destination[0]===-31.50;
+  return {metres:remote?30000:500,seconds:remote?7*3600:8*60,source:'test-network'};
+ };
+ const proposal=await proposeWalkGoal(p,life,c,0,checked,signal,[],70);
+ assert.equal(proposal.status,'ready');if(proposal.status!=='ready')return;
+ assert.equal(proposal.previewOnly,undefined);
+ assert.deepEqual(proposal.items.find(i=>i.id==='Local four'),p.days[0].items[3]);
+ assert.deepEqual(proposal.items.map(i=>i.id),p.days[0].items.filter(i=>i.id!=='Remote attraction').map(i=>i.id));
+ assert.equal(proposal.estimatedTimeIds?.length,7);
+ assert.ok(proposal.items.every(i=>dayTimeSlot(i.time)!.until>dayTimeSlot(i.time)!.from));
+ assert.ok(keys.size<=12);
+ const review=await reviewScenario(p,life,c,proposal,checked,signal);
+ assert.equal(review.status,'ready');if(review.status==='ready'){
+  assert.ok(review.before&&review.after);
+  assert.ok(review.before.seconds-review.after.seconds>=70*60);
+  assert.equal(review.block,null);assert.equal(review.hoursNeeded,true);
+  assert.equal(confirmScenario(p,life,c,review,true,false),null);
+  const applied=confirmScenario(p,life,c,review,true,true);assert.ok(applied);
+  assert.deepEqual(undoScenario({...p,days:applied.days},life,c,applied.token)?.days,p.days);
+
+ }
+ const unverifiableReview=await reviewScenario(p,life,c,proposal,async()=>null,signal);
+ if(unverifiableReview.status==='ready'){assert.ok(unverifiableReview.block);assert.equal(confirmScenario(p,life,c,unverifiableReview,true,true),null);}
+ assert.deepEqual(p,snapshot);
+ const outage=await proposeWalkGoal(p,life,c,0,async()=>null,signal,[],70);
+ assert.equal(outage.status,'ready');
+ if(outage.status==='ready'){
+  assert.ok(outage.previewOnly);assert.equal(outage.preparationOnly,undefined);
+  assert.match(outage.details?.join(' ')??'',/Walking reduction cannot be verified/);
+  assert.deepEqual(outage.items.map(i=>i.id),p.days[0].items.map(i=>i.id));
+  const failed=await reviewScenario(p,life,c,outage,async()=>null,signal);
+  if(failed.status==='ready')assert.equal(confirmScenario(p,life,c,failed,true,true),null);
+ }
+ assert.deepEqual(p,snapshot);
+});

@@ -1,5 +1,6 @@
 import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
 import {journeyChanges} from '../../utils/whatIfPresentation';
+import type {TimingDraftEvidence} from '../../utils/whatIfDecisionMetrics';
 // A single What If scenario's controls, comparison and explicit apply/keep workflow.
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import ScrollablePanel from './ScrollablePanel';
@@ -8,6 +9,7 @@ import {WhatHappensNext} from './WhatIfGuidance';
 import {ScenarioComparison,ScenarioMetrics,ScenarioGoal,ScenarioChanges} from './WhatIfComparison';
 import {whatIfWeather,weatherScenarios,type WeatherConditionId,type WhatIfWeather} from '../../utils/whatIfWeather';
 import {isUnpinnedMealSlot,mealDetourNote} from '../../utils/whatIfMealWindows';
+import {itineraryDisplayTitle} from '../../utils/itineraryDisplayTitle';
 import {suggestTimes,timeIssues,withDraftTimes,provisionalVisitTimes,untimedFlexibleVisits,withDeferredTimingVisits,type TimeEdits} from '../../utils/whatIfTimeDraft';
 import {favoriteTripCity} from '../../utils/itineraryFavorites';
 import {updateItinerary,type SavedItinerary} from '../../utils/pipItinerary.mjs';
@@ -41,11 +43,11 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const localStorage=workspaceLocalStorage();
  const [offset,setOffset]=useState<number|'custom'|null>(null),[custom,setCustom]=useState(''),[target,setTarget]=useState(''),[verified,setVerified]=useState(''),[checkedPrice,setCheckedPrice]=useState('');
  const [walkUnit,setWalkUnit]=useState<'km'|'min'>('km'),[walkAmount,setWalkAmount]=useState('1');
- const [finishMode,setFinishMode]=useState<'original'|'custom'|'flexible'>('original'),[finishTime,setFinishTime]=useState(''),[returnToStay,setReturnToStay]=useState(true),[timeMode,setTimeMode]=useState<'finish'|'duration'>('finish'),[availableMinutes,setAvailableMinutes]=useState(''),[spendMode,setSpendMode]=useState<'saving'|'ceiling'|'percentage'>('saving');
+ const [finishMode,setFinishMode]=useState<'original'|'custom'|'flexible'>(()=>lastEnd(day.items)===undefined?'flexible':'original'),[finishTime,setFinishTime]=useState(''),[returnToStay,setReturnToStay]=useState(true),[timeMode,setTimeMode]=useState<'finish'|'duration'>('finish'),[availableMinutes,setAvailableMinutes]=useState(''),[spendMode,setSpendMode]=useState<'saving'|'ceiling'|'percentage'>('saving');
  const [weather,setWeather]=useState<WhatIfWeather|null>(null),[override,setOverride]=useState<WeatherConditionId|undefined>();
  const lastRequest=useRef<Request|null>(null),automatic=useRef(false),initialPreviewStarted=useRef(false);
  const weatherSnapshot=useRef<Awaited<ReturnType<typeof fetchWeather>>|undefined>();
- const [autoEstimates,setAutoEstimates]=useState(false);
+ const [draftTiming,setDraftTiming]=useState<TimingDraftEvidence>({}),[omissionsReviewed,setOmissionsReviewed]=useState(false);
  const [requestedStart,setRequestedStart]=useState<number|undefined>();
  const [manualSkip,setManualSkip]=useState<{review:ReadyReview;raw:string|null;ledger:string|null;selection:Selection}|null>(null);
  const [timingChoice,setTimingChoice]=useState<'estimate'|'defer'>('estimate');
@@ -79,7 +81,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const hasSavedPrices=savedPrices.length>0;
  const chosen=eligible.find(item=>item.id===verified);
  const checkedAmount=chosen?.estimate??Number(checkedPrice);
- const clear=()=>{setManualSkip(null);setResult(null);setHours(false);setNotice('');setDailyLimit(false);setAutoEstimates(false);proof.current=null;};
+ const clear=()=>{setManualSkip(null);setResult(null);setHours(false);setNotice('');setDailyLimit(false);setDraftTiming({});setOmissionsReviewed(false);proof.current=null;};
  // Time/pin repairs can change comparison inputs. Invalidate the old proof
  // and pending lookup, but keep the user's selected scenario preferences.
  const inputStamp=JSON.stringify([day.items,draft,userLocks,staySelection.stay]);
@@ -130,12 +132,14 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     if(!timeIssues(working.days.find(row=>row.id===day.id)!.items).length)return;
     // A missing route must not prevent a visit-duration suggestion. Actual
     // routes and time gaps are validated independently by reviewScenario.
-    try{inferred=(await suggestTimes(working,s.life,context,540,{},lookup,controller.signal)).edits;}
-    catch(err){if(controller.signal.aborted)throw err;}
+    if(req.type!=='sleep'&&req.type!=='time'){
+     try{inferred=(await suggestTimes(working,s.life,context,540,{},lookup,controller.signal)).edits;}
+     catch(err){if(controller.signal.aborted)throw err;}
+    }
     inferred=provisionalVisitTimes(working,s.life,context,inferred,540);
     working=withDraftTimes(working,day.id,inferred);
    }
-   if(req.type!=='rain')await inferTimes();
+   if(req.type!=='rain'&&(req.type!=='walk'||timing==='defer'))await inferTimes();
    let proposal:ScenarioProposal=await (async()=>{
     if(req.type==='rain'){
      let rawWeather=weatherSnapshot.current;
@@ -166,8 +170,9 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
      if(!req.flexibleEnd&&req.finishBy===undefined)return {status:'unavailable',reason:'Choose a finish time for the shorter day.'} as const;
      const goal={kind:'sleep' as const,start:startAt,finishBy:req.flexibleEnd?1439:req.finishBy!,flexibleEnd:req.flexibleEnd};
      const optimized=await proposeAdaptiveDay(working,s.life,context,goal,lookup,controller.signal,preferredIds);
-     if(optimized.status==='ready'){const first=optimized.items.find(item=>!isOpenMeal(item)&&!whatIfStopStarted(item,date,context));const from=first?dayTimeSlot(first.time)?.from:undefined;if(from!==undefined&&from>=startAt)return optimized;}
-     return proposeClockWindowDraft(working,s.life,context,goal);
+     if(optimized.status==='ready'){const first=optimized.items.find(item=>!isOpenMeal(item)&&!whatIfStopStarted(item,date,context));const from=first?dayTimeSlot(first.time)?.from:undefined;if(from!==undefined&&from>=startAt)return {...optimized,sleepStart:startAt};}
+     const fallback=proposeClockWindowDraft(working,s.life,context,goal);
+     return fallback.status==='ready'?{...fallback,sleepStart:startAt}:fallback;
     }
     if(req.type==='time'){
      const result=await proposeAdaptiveDay(working,s.life,context,{kind:'time',finishBy:req.minute,returnToStay:req.returnToStay},lookup,controller.signal,preferredIds);
@@ -202,7 +207,9 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
    if(proposal.status==='ready'&&timingDeferred.length)proposal={...proposal,details:[...(proposal.details??[]),'Untimed visits set aside: '+timingDeferred.map(i=>i.title).join(', ')+'.']};
    const draftOnly=(Object.keys({...inferred,...draft}).length>0||timingDeferred.length>0)&&proposal.status==='ready'&&proposal.items.some(item=>!original.items.some(before=>before.id===item.id));
    const review=await reviewScenario(draftOnly?working:s.latest,s.life,context,proposal,lookup,controller.signal);
-   if(!controller.signal.aborted){proof.current={raw:s.raw,ledger:s.ledger,selection,draftOnly};setAutoEstimates(Object.keys(inferred).length>0);setResult(review);}
+   if(!controller.signal.aborted){proof.current={raw:s.raw,ledger:s.ledger,selection,draftOnly};const draftEvidence:Record<string,TimingDraftEvidence[string]>=Object.fromEntries([...Object.entries(draft).map(([id,time])=>[id,{time,source:'reviewed-draft' as const}]),...Object.entries(inferred).map(([id,time])=>[id,{time,source:'estimate' as const}])]);
+    if(review.status==='ready')for(const id of review.proposal.estimatedTimeIds??[]){const item=review.suggested.find(i=>i.id===id);if(item&&!draftEvidence[id])draftEvidence[id]={time:item.time,source:'estimate',scope:'suggested'};}
+    setDraftTiming(draftEvidence);setResult(review);}
   }catch(error){
    if(!controller.signal.aborted)setNotice(error instanceof Error?error.message:'This day couldn’t be checked. Try again.');
   }finally{
@@ -213,7 +220,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  }
  useEffect(()=>{
   initialPreviewStarted.current=true;
-  if(kind==='sleep'){setOffset(support(60)?60:support(30)?30:null);if(knownFinish===undefined&&lastTimedFinish!==undefined&&lastTimedFinish>(savedStart??0)){setFinishMode('custom');setFinishTime(clockLabel(lastTimedFinish));}}
+  if(kind==='sleep'){setOffset(support(60)?60:support(30)?30:null);if(knownFinish===undefined)setFinishMode('flexible');}
   if(kind==='rain'&&autoPreview)void compare({type:'rain'},true);
   if(kind==='spend'&&hasSavedPrices){
    const smallest=Math.min(...savedPrices.map(price=>price.amount));
@@ -233,7 +240,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  },[kind]);
  function apply(review:ReadyReview,manual=false){
   const checked=manual&&manualSkip?.review===review?{...manualSkip,draftOnly:false}:manual?null:proof.current;
-  if(!checked||checked.draftOnly)return;
+  if(!checked||checked.draftOnly||!manual&&massRemoval&&!omissionsReviewed)return;
   try{
    const {raw,ledger}=readForReview(plan,checked.selection,localStorage);
    if(checked.raw!==raw||checked.ledger!==ledger)throw Error('The trip or spending records changed. Compare again before applying.');
@@ -251,16 +258,17 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
   }catch(error){setNotice(error instanceof Error?error.message:'No changes were saved.');}
  }
  const draftOnly=proof.current?.draftOnly===true;
- const hasDraft=Object.keys(draft).length>0||autoEstimates;
+ const hasDraft=Object.keys(draft).length>0||Object.keys(draftTiming).length>0;
  const rainCandidates=remaining.filter(item=>stopWeatherSetting(item.category)==='unknown'&&!isOpenMeal(item));
  const severe=kind==='rain'&&weather?.risk===3;
  const deferred=result?.status==='ready'?result.original.filter(stop=>!result.suggested.some(item=>item.id===stop.id)).map(stop=>({stop,kind})):[];
  const changes=result?.status==='ready'?journeyChanges(day.items,result.suggested):null;
+ const massRemoval=deferred.length>=3&&deferred.length*2>=day.items.length;
  const priorities=base?Object.fromEntries(day.items.flatMap(item=>{const kind=stopPriority(item,base.life,base.context,plan,date,base.expenses).kind;return kind==='flexible'?[]:[[item.id,kind==='must-visit'?'Must visit':'Fixed']];})):undefined;
  const chooseOutdoor=kind==='rain'&&!severe&&!loading&&result?.status==='unavailable'&&rainCandidates.length>0;
  const autoComparison=autoPreview&&(kind==='rain'||kind==='spend'&&hasSavedPrices);
  const initialPreviewPending=autoComparison&&!initialPreviewStarted.current;
- const repairExpanded=repairOpen??(!result&&!autoComparison);
+ const repairExpanded=repairOpen??(!result&&!autoComparison&&kind!=='walk');
  const hasForm=kind!=='rain'&&!result&&!loading&&!manualSkip&&!initialPreviewPending;
  const request=lastRequest.current;
  const goalLabel=request?.type==='sleep'?`${request.delay!==undefined?`${request.delay===120?'2 hours':request.delay===60?'1 hour':`${request.delay} min`} later · `:''}Requested start: ${(requestedStart??request.minute)!<1440?clockLabel((requestedStart??request.minute)!):'Time to confirm'} · ${request.flexibleEnd?'Flexible finish':request.finishBy!==undefined?'Finish by '+clockLabel(request.finishBy):'Finish to confirm'}`:request?.type==='time'?'Finish by '+clockLabel(request.minute):request?.type==='walk'?`Reduce walking by ${request.minutes!==undefined?`${request.minutes} min`:`${request.metres/1000} km`}`:request?.type==='spend'?request.percentage!==undefined?`Save ${request.percentage}% of checked optional costs`:request.ceiling!==undefined?`Known cost limit: ${amountLabel(request.ceiling,plan.currency)}`:`Savings goal: ${amountLabel(request.target,plan.currency)}`:request?.type==='skip'?`Skip ${day.items.find(item=>item.id===request.id)?.title??'the selected stop'}`:request?.type==='rain'?request.override?'Weather simulation: '+(weatherScenarios.find(([id])=>id===request.override)?.[1]??request.override):'Destination forecast or rain preview':undefined;
@@ -278,7 +286,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const hotelEstimates=stayEstimateLabels(staySelection.stay);
  const missingTimes=hasMissing&&!severe&&<section className="ww-what-if-note" aria-label="Missing visit times" aria-busy={loading}>
    <strong>Some visits need times</strong><p>Suggested visit lengths are estimates, not opening hours. We check routes separately. Fixed and already-started stops stay protected.</p>
-   {untimed.length>0&&<><p className="ww-small">{untimed.map(i=>i.title).join(', ')}</p><div className="ww-what-if-actions">
+   {untimed.length>0&&<><p className="ww-small">{untimed.map(i=>itineraryDisplayTitle(i.title).title).join(', ')}</p><div className="ww-what-if-actions">
     <ActionButton disabled={loading} aria-pressed={timingChoice==='estimate'} onClick={()=>{setTimingChoice('estimate');if(lastRequest.current)void compare(lastRequest.current,false,'estimate');}}>Suggest visit times</ActionButton>
     <ActionButton disabled={loading} aria-pressed={timingChoice==='defer'} onClick={()=>{setTimingChoice('defer');if(lastRequest.current)void compare(lastRequest.current,false,'defer');}}>Set untimed visits aside</ActionButton>
    </div>{!lastRequest.current&&<p className="ww-small" role="status">{timingChoice==='estimate'?'The next comparison will suggest visit times.':'The next comparison will try setting untimed flexible visits aside.'}</p>}</>}
@@ -293,13 +301,14 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
    {offset!==null&&offset!=='custom'&&savedStart!==undefined&&<p className="ww-small">Saved next visit: {clockLabel(savedStart)} · Requested start: {clockLabel(savedStart+offset)}</p>}
    {offset==='custom'&&<label className="ww-what-if-day">Start no earlier than (local time)<input type="time" value={custom} onChange={e=>setValue(e.target.value)}/></label>}
    <label className="ww-what-if-day">When should the day end?
-    <select value={finishMode==='original'&&knownFinish===undefined?'custom':finishMode} onChange={e=>{setFinishMode(e.target.value as typeof finishMode);clearSettings();}}>
+    <select value={finishMode==='original'&&knownFinish===undefined?'flexible':finishMode} onChange={e=>{setFinishMode(e.target.value as typeof finishMode);clearSettings();}}>
      {knownFinish!==undefined&&<option value="original">Keep original finish ({clockLabel(knownFinish)})</option>}
      <option value="custom">Choose latest finish</option>
      <option value="flexible">Flexible finish</option>
     </select>
    </label>
-   {(finishMode==='custom'||finishMode==='original'&&knownFinish===undefined)&&<label className="ww-what-if-day">Finish by (local time)<input type="time" value={finishTime} onChange={e=>{setFinishTime(e.target.value);clearSettings();}}/>{knownFinish===undefined&&<small>No saved final end time. {lastTimedFinish!==undefined?`The last timed visit ends at ${clockLabel(lastTimedFinish)}; adjust this suggested finish or choose Flexible finish.`:'Choose a finish time, or select Flexible finish.'}</small>}</label>}
+   {knownFinish===undefined&&<p className="ww-small">Your original finish is not set. {lastTimedFinish!==undefined?`The last saved timed stop ends at ${clockLabel(lastTimedFinish)}, but later stops still need times. This is not your day's finish.`:'Some stops do not have complete times.'} Choose an explicit finish if needed, or keep the finish flexible for the draft.</p>}
+   {finishMode==='custom'&&<label className="ww-what-if-day">Finish by (local time)<input type="time" value={finishTime} onChange={e=>{setFinishTime(e.target.value);clearSettings();}}/></label>}
    {!result&&!loading&&<WhatHappensNext kind="sleep"/>}
    <div className="ww-what-if-actions"><ActionButton variant="primary"
     disabled={offset===null||offset==='custom'&&(start===undefined||savedStart!==undefined&&start<=savedStart)||finishMode!=='flexible'&&(finishMode==='original'?knownFinish??explicitFinish:explicitFinish)===undefined}
@@ -325,7 +334,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
    <div className="ww-what-if-actions"><ActionButton variant="primary" disabled={timeCutoff===undefined} onClick={()=>{if(timeCutoff!==undefined)void compare({type:'time',minute:timeCutoff,returnToStay});}}>Preview changes</ActionButton></div>
   </>}
   {hasForm&&kind==='walk'&&<>
-   <p className="ww-small">Choose a reduction goal by distance or walking time. Check a shorter order first in Walk less; this goal can also set aside flexible stops.</p>
+   <p className="ww-small">Choose how much walking to reduce. We’ll check the map connections and suggest visit times if needed. Fixed visits stay protected.</p>
    <label className="ww-what-if-day">Goal by<select value={walkUnit} onChange={e=>{setWalkUnit(e.target.value as typeof walkUnit);setWalkAmount(e.target.value==='min'?'15':'1');clearSettings();}}><option value="km">Distance (km)</option><option value="min">Walking time (minutes)</option></select></label>
    <label className="ww-what-if-day">Reduce walking by ({walkUnit})<input type="number" inputMode="decimal" min="0.1" step="any" value={walkAmount} onChange={e=>{setWalkAmount(e.target.value);clearSettings();}}/></label>
    <WhatHappensNext kind="walk"/>
@@ -384,11 +393,11 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
      <ChoiceList label="Outdoor stop choices">{rainCandidates.map(item=><ActionButton key={item.id} data-scroll-item onClick={()=>void compare({type:'rain',outdoor:item.id,override})}>{item.title}</ActionButton>)}</ChoiceList>
     </details>}
     <div className="ww-what-if-actions">{!severe&&stateLabel==='Needs review'&&<ActionButton variant="primary" onClick={openHelp}>Review missing details</ActionButton>}<ActionButton onClick={onKeep}>Keep original</ActionButton>{!severe&&<ActionButton onClick={clear}>Change settings</ActionButton>}</div>
-   </>:result.proposal.preparationOnly?<><p>{result.proposal.summary}. This only prepares missing information; the selected scenario has not been achieved.</p><ActionButton variant="primary" onClick={openHelp}>Review or enter visit times</ActionButton><ActionButton onClick={clear}>Change settings</ActionButton><ActionButton onClick={onKeep}>Keep original</ActionButton></>:<>
+   </>:result.proposal.preparationOnly?<><p>{result.proposal.summary}. This only prepares missing information; the selected scenario has not been achieved.</p><ScenarioMetrics review={result} kind={kind} currency={plan.currency} savedOriginal={day.items} draftTiming={draftTiming}/><ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency} savedOriginal={day.items} draftTiming={draftTiming}/><ActionButton variant="primary" onClick={openHelp}>Review or enter visit times</ActionButton><ActionButton onClick={clear}>Change settings</ActionButton><ActionButton onClick={onKeep}>Keep original</ActionButton></>:<>
     <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
     <div className="ww-walk-metrics ww-what-if-decision"><div className="ww-what-if-stage">
     <ScenarioGoal review={result} goal={request} savedOriginal={day.items} draftTimes={hasDraft} requestedStart={requestedStart}/>
-    <ScenarioMetrics review={result} kind={kind} currency={plan.currency} savedOriginal={day.items}/>
+    <ScenarioMetrics review={result} kind={kind} currency={plan.currency} savedOriginal={day.items} draftTiming={draftTiming}/>
     <p className="ww-small"><strong>{changes?.kept}</strong> kept · <strong>{changes?.changed.size}</strong> adjusted · <strong>{changes?.skipped.size}</strong> set aside{changes?.added.size?<> · <strong>{changes.added.size}</strong> added</>:null}</p>
 
     </div><div className="ww-what-if-stage">
@@ -399,18 +408,20 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     {hasDraft&&<p className="ww-small">Preview with draft times. My Itinerary is unchanged. {kind==='sleep'&&savedStart===undefined&&'The starting time is estimated. '}Suggested visit lengths are estimates, not verified opening hours.</p>}
     {result.proposal.setAsideOnly&&<p className="ww-small">{result.proposal.details?.[0]} Your scenario goal has not been verified. This option only sets the untimed visits aside.</p>}
     {result.block&&<p className="ww-what-if-note">{result.block} The suggested plan is a preview, not a verified itinerary.</p>}
+    {result.after?.fits===false&&<p className="ww-small">The checked walking connections do not fit these visit times. The displayed finish excludes travel that cannot fit; no actual arrival or finish is verified.</p>}
     {draftOnly&&<p>Check and save the reviewed times before applying a replacement venue.</p>}
     {!result.block&&!draftOnly&&result.hoursNeeded&&<div className="ww-what-if-stops"><label><input type="checkbox" checked={hours} onChange={e=>setHours(e.target.checked)}/>
      <span>{hasDraft?'I’ve reviewed the draft times and checked that the places are open.':'I’ve checked that the rescheduled places are open at the new times.'}</span></label></div>}
     <ScenarioChanges review={result} kind={kind} savedOriginal={day.items} priorities={priorities}/>
+    {massRemoval&&!result.block&&!draftOnly&&<div className="ww-what-if-note"><strong>{deferred.length} of {day.items.length} stops would move to later.</strong><label><input type="checkbox" checked={omissionsReviewed} onChange={e=>setOmissionsReviewed(e.target.checked)}/> I have reviewed every set-aside stop and want to keep these places for another day.</label></div>}
     <div className="ww-what-if-actions">
-     {!result.block&&!draftOnly&&<ActionButton variant="primary" disabled={result.hoursNeeded&&!hours} onClick={()=>apply(result)}>Use this plan</ActionButton>}
+     {!result.block&&!draftOnly&&<ActionButton variant="primary" disabled={result.hoursNeeded&&!hours||massRemoval&&!omissionsReviewed} onClick={()=>apply(result)}>Use this plan</ActionButton>}
      {result.block&&<ActionButton variant="primary" onClick={openHelp}>Review schedule details</ActionButton>}
      <ActionButton onClick={onKeep}>Keep original</ActionButton>
      <ActionButton className="ww-what-if-quiet" onClick={clear}>Change settings</ActionButton>
     </div>
     </div></div>
-    <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency} savedOriginal={day.items}/>
+    <ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency} savedOriginal={day.items} draftTiming={draftTiming}/>
     {deferred.length>0&&!result.block&&!draftOnly&&<p className="ww-small">Apply to save the set-aside visits for later.</p>}
     {(result.block&&lastRequest.current||weather)&&<details className="ww-walk-detail"><summary>Other review options</summary><div className="ww-what-if-actions">
       {!result.block&&<ActionButton onClick={openHelp}>Review schedule details</ActionButton>}{result.block&&lastRequest.current&&<ActionButton onClick={()=>void compare(lastRequest.current!)}>Check again</ActionButton>}
@@ -422,7 +433,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
 
   {manualSkip&&<section aria-label="Manual stop removal" className="ww-what-if-note ww-what-if-stage">
    <header className="ww-what-if-head"><strong>{manualSkip.review.proposal.summary}</strong><span className="ww-card-title" data-state="Ready">Ready · manual edit</span></header><p>Other visits keep their saved times and order. No new route is confirmed. {kind!=='skip'&&'This does not confirm that your scenario goal or any saving is met. '}You can undo this change.</p>
-   {!result&&<><ScenarioGoal review={manualSkip.review} goal={request} savedOriginal={day.items}/><ScenarioMetrics review={manualSkip.review} kind={kind} currency={plan.currency} savedOriginal={day.items}/></>}
+   {!result&&<><ScenarioGoal review={manualSkip.review} goal={request} savedOriginal={day.items}/><ScenarioMetrics review={manualSkip.review} kind={kind} currency={plan.currency} savedOriginal={day.items}/><ScenarioComparison review={manualSkip.review} city={plan.destination} kind={kind} currency={plan.currency} savedOriginal={day.items}/></>}
    <div className="ww-what-if-actions"><ActionButton variant={result?.status==='ready'&&!result.block?'secondary':'primary'} onClick={()=>apply(manualSkip.review,true)}>Remove stop only</ActionButton>
    {!loading&&kind==='skip'&&(!result||result.status==='unavailable'||result.block)&&<ActionButton onClick={()=>{const id=manualSkip.review.original.find(i=>!manualSkip.review.suggested.some(s=>s.id===i.id))?.id;if(id)void compare({type:'skip',id});}}>Optimize remaining route</ActionButton>}
    {!result&&<><ActionButton onClick={onKeep}>Keep original</ActionButton><ActionButton onClick={clear}>Change settings</ActionButton></>}</div>

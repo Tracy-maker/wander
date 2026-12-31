@@ -222,6 +222,7 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  await panel.getByRole('button',{name:'30 min',exact:true}).waitFor();
  assert.equal(await preview.count(),1,'explicit preview follows the preset and finish-time choice');
  // A valid saved finish now enables the deliberate, non-writing one-hour default.
+ await panel.getByRole('button',{name:'1 hour',exact:true,pressed:true}).waitFor();
  assert.equal(await panel.getByRole('button',{name:'1 hour',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await preview.isEnabled(),true);
  assert.equal(routeCalls,0,'showing a default must not automatically call the routing provider');
@@ -230,9 +231,8 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  assert.equal(await panel.getByRole('checkbox',{name:/Museum booking/}).count(),0);
  await panel.getByRole('button',{name:'1 hour',exact:true}).click();
  await preview.click();
- const schedule= comparison.getByText('Compare schedules and details',{exact:true});
- await schedule.waitFor();
- assert.equal(await schedule.evaluate(el=>el.parentElement.open),false,'schedule details are collapsed until requested');await schedule.click();
+ const schedule=comparison.getByRole('region',{name:'Suggested schedule list'});
+ await schedule.waitFor();assert.ok(await schedule.isVisible(),'schedule times are directly visible');
  await comparison.getByRole('region',{name:'Suggested schedule list'}).getByText('09:00–09:30 · Breakfast walk',{exact:true}).waitFor();
  await comparison.getByText('08:00–08:30 · Breakfast walk',{exact:true}).waitFor();
  assert.equal(await comparison.getByRole('button',{name:'Use this plan'}).count(),0);
@@ -240,8 +240,7 @@ for(const width of [390,768])test('Sleep More compares presets and custom times 
  await panel.getByRole('button',{name:'Custom',exact:true}).click();
  await panel.getByLabel('Start no earlier than (local time)').fill('10:15');
  await preview.click();
- await schedule.waitFor();
- assert.equal(await schedule.evaluate(el=>el.parentElement.open),false,'new comparison keeps schedule details collapsed');await schedule.click();
+ await schedule.waitFor();assert.ok(await schedule.isVisible(),'new comparison keeps times directly visible');
  await comparison.getByRole('region',{name:'Suggested schedule list'}).getByText('10:15–10:45 · Breakfast walk',{exact:true}).waitFor();
  await comparison.getByRole('button',{name:'Change settings',exact:true}).click();
  await panel.getByLabel('Start no earlier than (local time)').fill('11:01');

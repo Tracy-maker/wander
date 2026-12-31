@@ -2,6 +2,7 @@ import {isUnpinnedMealSlot,itinerarySlot,minutesOutsideMeals} from './whatIfMeal
 import {coordinate} from './mapData.mjs';
 import {whatIfDay,whatIfStopStarted,whatIfTransitionOpen,protectedWhatIfDay} from './whatIfDay.ts';
 import {stopChangeProtection} from './whatIfStops.ts';
+import {sleepPlanRetainsVisit} from './whatIfTiming.ts';
 import type {Expense} from './tripPlan.mjs';
 import type {EditableActivity,SavedItinerary} from './pipItinerary.ts';
 import {dayTimeSlot} from './tripClockTime.ts';
@@ -13,7 +14,7 @@ import type {WalkLookup,WalkMetric,WalkPoint} from './walkLessSimulation.ts';
 import {stayRouteRows,stayIncomplete,stayStamp} from './whatIfStayEvidence.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
-export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number;scheduleFinishBy?:number;setAsideOnly?:true;preparationOnly?:true}|{status:'unavailable';reason:string};
+export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number;scheduleFinishBy?:number;sleepStart?:number;walkEvidenceGoal?:'time'|'distance';estimatedTimeIds?:string[];setAsideOnly?:true;preparationOnly?:true}|{status:'unavailable';reason:string};
 type CheckedCoverage={legs:number;verified:number;metres:number;seconds:number;paths?:WalkMetric['paths'];sources:WalkMetric['sources']};
 export type ReadyReview={
  status:'ready'; proposal:Extract<ScenarioProposal,{status:'ready'}>; original:EditableActivity[]; suggested:EditableActivity[];
@@ -87,6 +88,16 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
   return unavailable('This change would move or remove a fixed, booked or paid stop. Try another option.');
  if(!whatIfTransitionOpen(plan,life,c,original,next))return unavailable('This change touches a stop that has already started.');
  let block=proposal.previewOnly??null;
+ if(proposal.sleepStart!==undefined){
+  const target=proposal.sleepStart;
+  if(!sleepPlanRetainsVisit(original,next,date,c))
+   block??='A later start cannot be applied if it removes all remaining non-meal visits.';
+  const first=next.find(item=>!isUnpinnedMealSlot(item)&&!whatIfStopStarted(item,date,c));
+  const firstTime=first?itinerarySlot(first):null;
+  if(!Number.isInteger(target)||target<0||target>1439||!firstTime||firstTime.from<target)
+   block??='The requested later start could not be established. Review the visit times before applying.';
+ }
+
  const nextTimes=next.map(exactTime);
  // A requested schedule end includes retained visits and meal windows;
  // it is separate from the optional return-to-accommodation deadline.
@@ -161,6 +172,10 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
    ...(items.some(isUnpinnedMealSlot)?{mealDetourUnverified:true}:{})};
  };
  const before=metric(originalQueries,from,fromSpatial),after=metric(nextQueries,to,toSpatial);
+ if(proposal.walkEvidenceGoal&&(!before||!after||
+  (proposal.walkEvidenceGoal==='time'?before.seconds<=after.seconds:before.metres<=after.metres)))
+  block??='A shorter comparable walking route cannot be verified. Keep the original plan and compare again.';
+
  const coverage=(qs:ReturnType<typeof queries>):CheckedCoverage=>{
   const results=qs.map(q=>q?(equal(q.origin,q.destination)&&q.hotelEdge?{metres:0,seconds:0,source:'co-located'}:legs.get(key(q))):null)
    .filter((leg):leg is NonNullable<typeof leg>=>!!leg&&Number.isFinite(leg.metres)&&leg.metres>=0&&Number.isFinite(leg.seconds)&&leg.seconds>=0&&(leg.source==='co-located'||leg.metres>0&&leg.seconds>0));

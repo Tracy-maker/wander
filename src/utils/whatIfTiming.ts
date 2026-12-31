@@ -15,6 +15,16 @@ type Slot=NonNullable<ReturnType<typeof dayTimeSlot>>;
 const clock=(minute:number)=>[Math.floor(minute/60),minute%60].map(n=>String(n).padStart(2,'0')).join(':');
 const no=(reason:string):Result=>({status:'unavailable',reason});
 const clockValid=(minute:number)=>Number.isInteger(minute)&&minute>=0&&minute<=1439;
+const mealCategory=/^(?:food|meal|breakfast|lunch|dinner|restaurant|cafe|café|snack)$/i;
+
+/** A delayed start must not turn a sightseeing day into a single restaurant
+ * visit. A genuinely food-only day is still eligible. Started activities
+ * and generated meal placeholders do not count as remaining visits. */
+export function sleepPlanRetainsVisit(original:readonly EditableActivity[],suggested:readonly EditableActivity[],date:string,c:SimulationContext){
+ const visit=(item:EditableActivity)=>!whatIfStopStarted(item,date,c)&&!isUnpinnedMealSlot(item)&&!mealCategory.test(item.category.trim());
+ return !original.some(visit)||suggested.some(visit);
+}
+
 function fixed(item:EditableActivity,life:Scope,c:SimulationContext,plan:SavedItinerary,date:string){
  return !c.movableIds.includes(item.id)||!!stopChangeProtection(item,life,c,plan,date);
 }
