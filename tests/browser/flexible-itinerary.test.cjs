@@ -121,6 +121,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
 
  await openPlanPage(p,'Settings');
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
+ await p.getByRole('link',{name:'Stop estimates & budget currency',exact:true}).click();
  await p.getByText('Stop cost estimates (optional)',{exact:true}).click();
  const costForm=p.getByRole('form',{name:'Estimate for Changed coffee stop',exact:true});
  await costForm.getByLabel('Estimated cost for Changed coffee stop (AUD)',{exact:true}).fill('8.5');

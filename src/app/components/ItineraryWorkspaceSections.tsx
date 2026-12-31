@@ -197,6 +197,7 @@ export function ItinerarySpendingSummary({plan,day,expenses,sample=false,editing
    <h3>Planning costs</h3>
    {!sample&&expenses!==null&&<SpendingWorkspaceBudgetEditor plan={plan}/>}
    <TripPlanningEstimates plan={plan} stays={stays}/>
+   {!sample&&<Link className="ww-spend-secondary-link" to={'/trip?'+new URLSearchParams({plan:plan.id,spendingDate:day})+'#trip-budget'}>Stop estimates &amp; budget currency</Link>}
    {!!stays?.length&&<StaySpending key={plan.id} stays={stays} expenses={expenses} tripId={plan.id} currency={plan.currency} revision={stayRevision} canWriteScope={canWriteStays} onSave={!sample&&!editing?onSaveStays:undefined}/>}
   </section>
   </div></div>

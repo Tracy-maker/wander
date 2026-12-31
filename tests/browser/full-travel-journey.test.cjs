@@ -53,10 +53,13 @@ test('a guest can discover a place, plan a day, record a real visit and spending
 
  await openPlanPage(page,'Settings');
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
+ const spending=page.getByRole('region',{name:'My Spending',exact:true});
+ await spending.getByText(/^(Edit|Set) planned budget$/).first().click();
+ await spending.getByLabel('Planned budget (JPY)',{exact:true}).fill('5000');
+ await spending.getByRole('button',{name:'Save planned budget',exact:true}).click();
+ await spending.getByText('Budget saved: JPY 5,000.',{exact:true}).waitFor();
+ await page.getByRole('link',{name:'Stop estimates & budget currency',exact:true}).click();
  const budgets=page.getByRole('region',{name:'Trip budgets',exact:true});
- await budgets.getByLabel('Planned budget (JPY)',{exact:true}).fill('5000');
- await budgets.getByRole('button',{name:'Save planned budget',exact:true}).click();
- await budgets.getByText('Budget saved: JPY 5,000.',{exact:true}).waitFor();
  const ledgerNav=page.getByRole('navigation',{name:'Daily Spending views'});
  await ledgerNav.getByRole('link',{name:'Record Spending'}).click();
  const log=page.getByRole('form',{name:'Log an expense',exact:true});

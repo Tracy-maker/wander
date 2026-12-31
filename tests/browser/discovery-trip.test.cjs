@@ -275,12 +275,10 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await openPlanPage(page,'Settings');
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
  await page.getByRole('link',{name:'Log an expense for this trip'}).click();
- await page.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();
  const logDate=page.getByLabel('Log date',{exact:true});
  await logDate.waitFor();
  assert.equal(await logDate.inputValue(),'2026-12-18');
  const expense=page.getByRole('form',{name:'Log an expense',exact:true});
- await page.getByRole('link',{name:'Log an expense',exact:true}).click();
  const currencyPrompt=page.getByRole('dialog',{name:'Travel-day currency reminder',exact:true});
  await currencyPrompt.getByRole('button',{name:/^JPY ·/}).click();
  assert.equal(await expense.getByLabel('Expense currency',{exact:true}).inputValue(),'JPY');

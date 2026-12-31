@@ -64,7 +64,7 @@ test('Pip directs saved-trip simulation to the destination-local day without rou
   if(/\/api\/(?:travel-agent|route-estimate|route)/.test(url.pathname))paidRequests++;
   return url.origin!==new URL(base).origin?r.abort():url.pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue();
  });
- await p.goto(base+'/trip/pip/pip-simulation?date=2031-03-15');await b(p,'Ask Pip').click();
+ await p.goto(base+'/trip/pip/pip-simulation?date=2031-03-15');await b(p.getByRole('navigation',{name:'Plan navigation'}),'Ask Pip').click();
  const chat=p.getByRole('complementary',{name:'Pip travel assistant'});
  await chat.getByText(/recorded AUD spending alone is.*50.00 AUD over/i).waitFor();
  await chat.getByRole('textbox',{name:'Ask Pip'}).fill('What if it rains tomorrow?');await b(chat,'Send').click();
