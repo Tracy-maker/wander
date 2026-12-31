@@ -58,7 +58,7 @@ for(const mobile of [false,true]) test('Osaka rain can prompt a reviewed replace
  await modal.getByRole('button',{name:'Close weather forecast'}).click();
  await require('./my-plan-navigation.cjs').chooseDay(page,'osaka-today');
  await page.waitForURL(/date=2026-12-17/);
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await page.getByRole('button',{name:'Start trip'}).click();
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  const original=await read();

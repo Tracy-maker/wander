@@ -33,8 +33,9 @@ export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,
  const canSwap=!preview&&!archived&&mapCity&&!fixedEvent&&!visits?.some(visit=>visit.id===stop.id);
  return <>
   <div className="ww-trip-stop-copy">
-   <p className="ww-studio-stop-time"><strong>{stop.time||(editing&&!archived?<button className="ww-studio-stop-title" type="button" aria-label={'Set time for '+display.title} onClick={event=>onEdit('edit',event.currentTarget)}>Time not set</button>:"Time not set")}</strong><small>{stop.category}</small></p>
+   <p className="ww-studio-stop-time"><strong>{stop.time||(editing&&!archived?<button className="ww-studio-stop-title" type="button" aria-label={'Set time for '+display.title} onClick={event=>onEdit('edit',event.currentTarget)}>Time not set</button>:"Time not set")}</strong></p>
    <h3 aria-label={display.title}>{pinned?<button className="ww-studio-stop-title" type="button" aria-label={'Show on map: '+display.title} onClick={showOnMap}>{display.title}</button>:display.title}</h3>
+   <small className="ww-stop-category">{stop.category}</small>
    {display.needsReview&&<p className="ww-small">Place name needs review.</p>}
     {stop.eventListing&&<p className="ww-small">Listed dates: {eventDatesLabel(stop.eventListing)}{stop.eventListing.url&&<> · <a href={stop.eventListing.url} target="_blank" rel="noopener noreferrer">{stop.eventListing.source||'Original listing'}</a></>}{!stop.eventListing.url&&stop.eventListing.source&&<> · {stop.eventListing.source}</>}</p>}
    {visits?.some(visit=>visit.id===stop.id)&&<p className="ww-small">Visited</p>}

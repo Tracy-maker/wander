@@ -44,7 +44,7 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await page.getByRole('button',{name:/^Show on map: /}).waitFor();
 
  const lifecycle=page.getByRole('region',{name:'Trip status',exact:true});
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await lifecycle.getByRole('button',{name:'Start trip',exact:true}).click();
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  await page.getByText('Where did you go today?',{exact:true}).click();
@@ -74,10 +74,10 @@ test('a guest can discover a place, plan a day, record a real visit and spending
  await budgets.getByRole('link',{name:'Open plan',exact:true}).click();
  await page.waitForURL(tripUrl);
 
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await lifecycle.getByRole('button',{name:'End trip',exact:true}).click();
  await lifecycle.getByRole('button',{name:'Finish & archive',exact:true}).click();
- const report=page.getByRole('region',{name:'Trip summary',exact:true});
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();const report=page.getByRole('region',{name:'Trip summary',exact:true});
  await report.getByText('1 visit recorded · 0 planned stops not marked visited',{exact:true}).waitFor();
  await page.reload();
  await report.getByRole('link',{name:'See linked trip spending',exact:true}).click();

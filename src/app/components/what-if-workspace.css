@@ -50,8 +50,8 @@
 
 /* Pick a scenario first. Settings, timelines and maps are revealed on demand. */
 .ww-what-if-stage{display:grid;gap:.75rem;min-width:0}
-.ww-what-if-scenarios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
-.ww-what-if-choice{display:grid;grid-template-columns:1.2rem minmax(0,1fr);align-items:center;align-content:start;gap:.28rem .5rem;min-width:0;min-height:4.1rem;padding:.65rem .75rem;text-align:start;color:var(--ww-dark);background:#fffdf7;border:1px solid var(--folio-rule);border-radius:9px}
+.ww-what-if-scenarios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;width:100%;max-width:850px;margin-inline:auto}.ww-what-if-picker{max-width:850px;width:100%;margin-inline:auto}
+.ww-what-if-choice{display:grid;grid-template-columns:1.2rem minmax(0,1fr);align-items:center;align-content:start;gap:.28rem .5rem;min-width:0;min-height:5.1rem;padding:.85rem .85rem;text-align:start;color:var(--ww-dark);background:#fffdf7;border:1px solid var(--folio-rule);border-radius:9px}
 .ww-what-if-choice:hover{background:#edf5ed}
 .ww-what-if-choice>svg,.ww-what-if-steps h3 svg{display:block;flex:none;color:var(--ww-teal);width:1.2rem;height:1.2rem}
 .ww-what-if-steps{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem 1rem}
@@ -124,7 +124,7 @@
 }
 @media(forced-colors:active){.ww-walk-timeline li[data-changed=true]{outline:1px solid Highlight;outline-offset:-1px}}
 
-@media(min-width:75em){.ww-what-if-scenarios{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
 @media(max-width:900px) and (max-height:520px) and (orientation:landscape){
  .ww-what-if-scenarios{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

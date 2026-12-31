@@ -59,7 +59,7 @@ for(const width of [320,390,1280]){
   const details=page.getByRole('region',{name:'Itinerary',exact:true});
   await page.getByRole('heading',{name:'Our family trip',exact:true}).waitFor();
   await page.getByRole('heading',{name:'Day 1 · 2027-04-15',exact:true}).waitFor();
-  assert.equal(await details.locator('.ww-stop-options:visible').count(),0);await enterTripEdit(page);
+  assert.ok(await details.locator('.ww-stop-options:visible').count()>0);
   const add=details.getByRole('button',{name:'Add stop',exact:true});
   const first=page.getByRole('list',{name:'Stops for this day'}).getByRole('heading',{name:day1,exact:true});
   assert.ok((await add.boundingBox()).height>=43.9,'primary action must be easy to tap');

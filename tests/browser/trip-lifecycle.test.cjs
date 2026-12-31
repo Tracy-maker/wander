@@ -39,7 +39,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  const original=await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
  await page.getByRole('link',{name:/Osaka.*Osaka break/}).click();
  const lifecycle=page.getByRole('region',{name:'Trip status',exact:true});
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await lifecycle.getByText('Planning',{exact:true}).waitFor();
  assert.equal(await page.getByText('Review this day',{exact:true}).count(),0);
  await lifecycle.getByRole('button',{name:'Start trip'}).click();
@@ -66,18 +66,18 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await page.getByText('Review this day',{exact:true}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum again',exact:true}).isChecked(),true);
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
- const journal=lifecycle.getByRole('region',{name:'Recorded visits',exact:true});
+ const journal=page.getByRole('region',{name:'Recorded visits',exact:true});
  assert.match(await journal.innerText(),/Osaka Science Museum/);
  assert.doesNotMatch(await journal.innerText(),/Night market/);
- const notes=lifecycle.getByRole('region',{name:'Trip notes',exact:true});
+ const notes=page.getByRole('region',{name:'Trip notes',exact:true});
  assert.match(await notes.innerText(),/Museum day/);
  assert.equal(await page.locator('.ww-fieldnotes-memory-cover').count(),0);
- await lifecycle.getByRole('button',{name:'End trip'}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();await lifecycle.getByRole('button',{name:'End trip'}).click();
  await lifecycle.getByRole('button',{name:'Cancel'}).click();
  await lifecycle.getByText('Traveling',{exact:true}).waitFor();
  await lifecycle.getByRole('button',{name:'End trip'}).click();
  await lifecycle.getByRole('button',{name:'Finish & archive'}).click();
- const report=page.getByRole('region',{name:'Trip summary'});
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();const report=page.getByRole('region',{name:'Trip summary'});
  await report.getByText('2 visits recorded · 1 planned stop not marked visited',{exact:true}).waitFor();
  assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).count(),0);
  await report.getByText('See recorded visits',{exact:true}).click();
@@ -111,8 +111,9 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  if(mobile)assert.ok(await report.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  const includeNotes=report.getByRole('checkbox',{name:'Include daily notes in the download'});
  assert.equal(await includeNotes.count(),0);
+ await report.getByRole('link',{name:'Export from Overview'}).click();
  const privateDownload=page.waitForEvent('download');
- await report.getByRole('button',{name:'Download trip summary'}).click();
+ await lifecycle.getByRole('button',{name:'Download trip summary'}).click();
  const noNotes=await readFile(await (await privateDownload).path(),'utf8');
  assert.doesNotMatch(noNotes,/Museum day|Really enjoyed the planetarium/);
  assert.doesNotMatch(noNotes,/Daily notes/);
@@ -121,7 +122,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.match(noNotes,/2025-11-15: .*12\.34 AUD/);
  assert.doesNotMatch(noNotes,/700 JPY|900 JPY/);
  const visualEvent=page.waitForEvent('download');
- await report.getByRole('button',{name:'Download visual summary'}).click();
+ await lifecycle.getByRole('button',{name:'Download visual summary'}).click();
  const visual=await visualEvent;
  assert.equal(visual.suggestedFilename(),'Osaka-break-summary.html');
  const html=await readFile(await visual.path(),'utf8');
@@ -136,7 +137,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  assert.equal(remote,0);
  await detached.close();
  const pendingDownload=page.waitForEvent('download');
- await report.getByRole('button',{name:'Download trip summary'}).click();
+ await lifecycle.getByRole('button',{name:'Download trip summary'}).click();
  const download=await pendingDownload;
  assert.equal(download.suggestedFilename(),'Osaka-break-summary.txt');
  const contents=await readFile(await download.path(),'utf8');
@@ -152,7 +153,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await page.getByText('Archived trips (1)',{exact:true}).click();
  const archive=page.getByRole('region',{name:'Archived itineraries',exact:true});
  await archive.getByRole('link',{name:/Osaka.*Osaka break/}).click();
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await lifecycle.getByRole('button',{name:'Reopen trip'}).click();
  await lifecycle.getByRole('button',{name:'Confirm reopen'}).click();
  await lifecycle.getByText('Traveling',{exact:true}).waitFor();
@@ -181,7 +182,7 @@ test('destination evening invites optional review and never confirms a future st
   ]));
  });
  await page.goto(base+'/trip/pip/eve-osaka');
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await page.getByRole('button',{name:'Start trip'}).click();
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  await page.getByText('Where did you go today?',{exact:true}).click();

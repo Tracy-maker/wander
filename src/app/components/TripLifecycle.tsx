@@ -95,8 +95,8 @@ function DayByDayMemories({memories}:{memories:ReturnType<typeof tripMemories>})
  </details>;
 }
 
-export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish,onReopen,feedback,error}:{
- plan:SavedItinerary;life:Lifecycle;expenses:Expense[];stays?:readonly StayDraft[];onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;
+export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish,onReopen,feedback,error,surface="all"}:{
+ plan:SavedItinerary;life:Lifecycle;expenses:Expense[];stays?:readonly StayDraft[];onStart:()=>boolean;onFinish:()=>boolean;onReopen:()=>boolean;feedback:string;error:string;surface?:"all"|"management"|"memories";
 }){
  const [confirm,setConfirm]=useState<'finish'|'reopen'|null>(null),[downloadError,setDownloadError]=useState('');
  // If another tab/cloud sync changed the trip during an open confirmation,
@@ -132,17 +132,14 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
   }catch{setDownloadError('Could not download the trip summary. Please try again.');}
   finally{if(visual)setPreparingVisual(false);}
  }
- return <section className="ww-panel ww-trip-panel ww-trip-lifecycle" aria-label="Trip status">
-  <div className="ww-trip-lifecycle-header"><div className="ww-trip-status-label"><h2>Trip status</h2><span className="ww-trip-status-badge">{tripStageName[life.stage]}</span></div>
+ const manage=surface!=="memories",journal=surface!=="management";
+ const exportControls=archived&&life.report&&<div className="ww-trip-actions"><button type="button" className="ww-link-button" onClick={()=>void download()}>Download trip summary</button><button type="button" className="ww-secondary" disabled={preparingVisual} onClick={()=>void download(true)}>{preparingVisual?'Preparing visual summary…':'Download visual summary'}</button>{downloadError&&<p role="alert">{downloadError}</p>}</div>;
+ return <section className="ww-panel ww-trip-panel ww-trip-lifecycle" aria-label={manage?"Trip status":"Travel memories"}>
+  {manage&&<><div className="ww-trip-lifecycle-header"><div className="ww-trip-status-label"><h2>Trip status</h2><span className="ww-trip-status-badge">{tripStageName[life.stage]}</span></div>
    {life.stage==='planning'&&!confirm&&<div className="ww-trip-actions"><button type="button" className="ww-secondary" onClick={onStart}>Start trip</button><button type="button" className="ww-secondary" onClick={()=>setConfirm('finish')}>Archive trip</button></div>}
    {life.stage==='traveling'&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('finish')}>End trip</button>}
    {archived&&!confirm&&<button type="button" className="ww-secondary" onClick={()=>setConfirm('reopen')}>Reopen trip</button>}
   </div>
-  <dl className="ww-memory-summary" aria-label="Travel memories at a glance">
-   <div><dt>Visits recorded</dt><dd>{memories.visits.length}</dd></div>
-   <div><dt>Days reviewed</dt><dd>{life.reviewedDates.length}</dd></div>
-   <div><dt>Travel notes</dt><dd>{memories.notes.length}</dd></div>
-  </dl>
   {confirm&&<div className="ww-trip-inline ww-memory-confirm" role="group" aria-label={confirm==='finish'?'Confirm end of trip':'Confirm reopening trip'}>
    {confirm==='finish'?<p>{life.stage==='planning'?'Move this plan to Archived trips? You can still open it or reopen it later.':'Finish and move this trip to Archived trips? Stops you haven’t checked won’t count as visited. You can still open the trip or reopen it later.'}</p>
     :<p>{past?'Reopen this trip to edit its plan? It stays in history until you choose new dates. Saved visits stay.':'Move this trip back to your active list? Saved visits stay, and you can edit the plan again.'}</p>}
@@ -153,6 +150,9 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
   </div>}
   {feedback&&<p className="ww-small" role="status">{feedback}</p>}
   {error&&<p className="ww-small ww-trip-error" role="alert">{error}</p>}
+  {exportControls}</>}
+  {journal&&<>
+  <dl className="ww-memory-summary" aria-label="Travel memories at a glance"><div><dt>Visits recorded</dt><dd>{memories.visits.length}</dd></div><div><dt>Days reviewed</dt><dd>{life.reviewedDates.length}</dd></div><div><dt>Travel notes</dt><dd>{memories.notes.length}</dd></div></dl>
   <div className="ww-memory-journal">
   <section className="ww-trip-inline" aria-label="Recorded visits">
    <h3>Recorded visits</h3>
@@ -182,13 +182,11 @@ export function TripLifecyclePanel({plan,life,expenses,stays=[],onStart,onFinish
    {mapped&&life.visits.length>0&&<details><summary>Visited places map</summary><VisitedPlacesOverview report={mapped}/></details>}
    {spending&&<ArchiveSpending report={spending}/>}
    <p className="ww-small">Both summaries are saved on this device. The visual copy is an HTML file that opens offline. Nothing is uploaded.</p>
-   <div className="ww-trip-actions"><button type="button" className="ww-link-button" onClick={()=>void download()}>Download trip summary</button>
-    <button type="button" className="ww-secondary" disabled={preparingVisual} onClick={()=>void download(true)}>{preparingVisual?'Preparing visual summary…':'Download visual summary'}</button>
-    <Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
-   {downloadError&&<p role="alert">{downloadError}</p>}
+   <div className="ww-trip-actions"><Link to={'/trip/pip/'+encodeURIComponent(plan.id)+'?view=overview'}>Export from Overview</Link><Link to={'/trip?plan='+encodeURIComponent(plan.id)+'#trip-budget'}>See linked trip spending</Link></div>
   </section>}
   <DayByDayMemories key={plan.id} memories={memories}/>
   <small className="ww-small">Visits and notes stay on this device, with optional private workspace sync. Individual itinerary copies do not include them.</small>
+  </>}
  </section>;
 }
 

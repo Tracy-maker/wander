@@ -56,7 +56,7 @@ export function ItineraryWorkspaceNav({active}:{active:WorkspaceView}){
   {workspaceSections.filter(section=>section.id!=='overview').map(({id,label,Icon})=>{
    const next=new URLSearchParams(search);
    next.set('view',id);if(id==='plan')next.set('page','day');else next.delete('page');next.delete('review');next.delete('edit');
-   return <Link key={id} data-workspace-view={id} to={{pathname,search:next.toString()}} aria-current={active===id?'page':undefined} aria-label={label}><Icon aria-hidden="true"/><span>{label.startsWith('My ')?<><span className="ww-workspace-prefix">My </span>{label.slice(3)}</>:label}</span></Link>;
+   return <Link key={id} data-workspace-view={id} to={{pathname,search:next.toString()}} aria-current={active===id?'page':undefined} aria-label={label}><Icon aria-hidden="true"/><span>{label.startsWith('My ')?label.slice(3):label}</span></Link>;
   })}
  </nav>;
 }
