@@ -120,7 +120,7 @@
  .ww-events .ww-nearby-place-card .ww-card-action-row{max-width:32rem;width:100%}
 }
 @media(min-width:851px) and (pointer:fine){
- .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button){flex-direction:row;gap:4px;min-height:44px;padding:5px 3px;font-size:var(--ww-note-size)}
+ .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button){flex-direction:row;gap:4px;min-height:40px;padding:5px 3px;font-size:12px}
  .ww-events .ww-agenda-card .ww-card-action-row > :is(a,button)>svg{width:14px;height:14px;flex-basis:14px}
 }
 @media(max-width:850px){
