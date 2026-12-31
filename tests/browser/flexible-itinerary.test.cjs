@@ -64,7 +64,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await openMenu(p,'Manage dates');await button(p,'Add day').click();
  await heading(p,'Day 3 · 2027-04-28').waitFor();
  await p.getByText(/No stops planned/).waitFor();
- await require('./my-plan-navigation.cjs').enterEditMode(p);await dayOptions(p).click();
+ await openMenu(p,'Manage dates');
  await button(p,'Remove day').click();
  await p.getByRole('group',{name:'Confirm removing day'}).waitFor();
  await button(p,'Confirm day removal').click();
@@ -101,7 +101,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.deepEqual(await stops(p).allTextContents(),['Keep tomorrow’s existing brunch','Changed coffee stop']);
  await button(p,'Previous day').click();
- await require('./my-plan-navigation.cjs').enterEditMode(p);await dayOptions(p).click();
+ await openMenu(p,'Manage dates');
  await button(p,'Remove day').click();
  await p.getByRole('group',{name:'Confirm removing day'}).waitFor();
  await button(p,'Move stops instead').click();
@@ -160,9 +160,8 @@ test('compact 390px mobile separates Day and Map and edits old manual plans',asy
  await p.goto(base+'/trip/pip/manual');
  await p.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
  assert.equal(await button(p,'Next day').isDisabled(),true);
- await require('./my-plan-navigation.cjs').enterEditMode(p);await dayOptions(p).click();
+ await openMenu(p,'Manage dates');
  assert.equal(await button(p,'Remove day').isDisabled(),true);
- await require('./my-plan-navigation.cjs').enterEditMode(p);await dayOptions(p).click();
  await openPlanPage(p,'Map');
  await p.locator('.ww-itinerary-pin').first().waitFor();
  assert.equal(await p.getByRole('region',{name:'Schedule'}).isVisible(),false);
@@ -329,7 +328,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await p.getByLabel('Transport (optional)',{exact:true}).fill('');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].transport,itineraryKey),'');
- await button(p,'Close').click();
+ await button(p,'Close').click();await openPlanPage(p,'Day');
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
  await openPlanPage(p,'Find places');

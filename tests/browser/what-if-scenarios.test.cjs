@@ -271,7 +271,7 @@ test('a missing pin is fixed from What If only after the traveler confirms it',a
  await panel.getByRole('button',{name:'Sleep more',exact:true}).click();
  const before=await raw();
  assert.ok((await back.boundingBox()).width<200);
- const bounds=await panel.boundingBox();assert.ok(bounds.width>=1360*.85&&bounds.x>=0&&bounds.x+bounds.width<=1361,'wide comparison uses the workspace without overflowing');
+ const bounds=await panel.boundingBox();assert.ok(bounds.width>=1000&&bounds.width<=1088&&Math.abs(bounds.x-(1360-bounds.width)/2)<=2&&bounds.x+bounds.width<=1361,'wide comparison uses the centered reading workspace without overflowing');
  await panel.locator('.ww-what-if-diagnostics > summary').click();
  await panel.getByRole('button',{name:'Check map pin: Art Gallery'}).click();
  const form=panel.getByRole('form',{name:'Confirm map location'});

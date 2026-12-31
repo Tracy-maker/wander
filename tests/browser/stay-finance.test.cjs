@@ -85,10 +85,10 @@ test('foreign-currency lodging uses one reference snapshot; archive report keeps
  await panel.getByText(/approximately AUD\s*70\.00/).waitFor();assert.equal(rates,1,'automatic budget, planning and payment conversions share the same snapshot');
  const expense=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).expenses[0],ledgerKey);
  assert.deepEqual([expense.id,expense.currency,expense.amount],['stay-payment','JPY',7000]);
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await page.getByRole('button',{name:'Archive trip',exact:true}).click();
  await page.getByRole('button',{name:'Confirm archive',exact:true}).click();
- const report=page.getByRole('region',{name:'Trip summary',exact:true});
+ const report=page.getByRole('region',{name:'Trip status',exact:true});
  const download=page.waitForEvent('download');await report.getByRole('button',{name:'Download trip summary',exact:true}).click();
  const text=await require('node:fs/promises').readFile(await (await download).path(),'utf8');
  assert.match(text,/Accommodation \(saved plans, not proof of check-in\)/);

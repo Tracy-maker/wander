@@ -28,7 +28,7 @@
 @media(max-width:560px){
  .ww-workspace-nav{display:flex;overflow-x:auto;margin-bottom:8px}
  .ww-workspace-nav a{flex:1 0 auto;font-size:.75rem;padding-inline:6px;white-space:nowrap;min-height:var(--ww-target-min)}
- .ww-workspace-nav :is(svg,.ww-workspace-prefix){display:none}
+ .ww-workspace-nav svg{display:none}
  .ww-trip-detail-page .ww-workspace-date-tools{margin:3px 0 5px}
 }
 .ww-workspace-receipts{margin-block:12px}

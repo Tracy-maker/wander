@@ -18,7 +18,7 @@ test('corrupt history and a stale archive/reopen confirmation cannot overwrite o
    if(url.origin===new URL(base).origin&&!url.pathname.startsWith('/api/'))return route.continue();
    return route.abort();
   });
-  await page.goto(base+'/trip/pip/integrity-fixture?view=memories');
+  await page.goto(base+'/trip/pip/integrity-fixture?view=overview');
   const panel=page.getByRole('region',{name:'Trip status',exact:true});
   await panel.getByText('Traveling',{exact:true}).waitFor();
   await panel.getByRole('button',{name:'End trip',exact:true}).click();

@@ -32,9 +32,10 @@ test('My Journeys caps new active trips at three without discarding any saved tr
  await page.getByRole('heading',{name:'Trip limit reached'}).waitFor();
  assert.equal(await page.getByRole('form',{name:'Create a starter itinerary'}).count(),0);
  await shelf.getByRole('link',{name:/Trip 1$/}).click();
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories'}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await page.getByRole('button',{name:'Archive trip',exact:true}).click();
  await page.getByRole('button',{name:'Confirm archive',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await page.getByRole('region',{name:'Trip summary'}).waitFor();
  await page.goto(base.origin+'/trip');
  await page.getByText('Archived trips (1)',{exact:true}).click();
@@ -108,9 +109,10 @@ test('history date restoration rechecks capacity and canceling permanent deletio
  await page.getByRole('link',{name:'All trips'}).click();
  const saved=page.getByRole('region',{name:'Saved itineraries'});
  await saved.getByRole('link',{name:/active-b$/}).click();
- await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories'}).click();
+ await page.getByRole('link',{name:'Overview',exact:true}).click();
  await page.getByRole('button',{name:'Archive trip',exact:true}).click();
  await page.getByRole('button',{name:'Confirm archive',exact:true}).click();
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await page.getByRole('region',{name:'Trip summary'}).waitFor();
  await page.getByRole('link',{name:'All trips'}).click();
  await openPast();

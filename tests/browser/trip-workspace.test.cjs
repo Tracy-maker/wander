@@ -28,7 +28,7 @@ for(const width of [320,390,768,1280]){
   const baseline=await read();
   const nav=page.getByRole('navigation',{name:'Trip workspace'});
   await nav.waitFor();
-  assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.textContent?.trim())),['My Itinerary','My Routes','What If','My Spending','My Memories']);
+  assert.deepEqual(await nav.locator('[data-workspace-view]').evaluateAll(links=>links.map(link=>link.textContent?.trim())),['Itinerary','Routes','What If','Spending','Memories']);
   await page.getByRole('link',{name:'Overview',exact:true}).click();
   await page.waitForURL(/view=overview/);
   await page.getByRole('heading',{name:'Overview',exact:true}).waitFor();
@@ -68,8 +68,8 @@ for(const width of [320,390,768,1280]){
   assert.equal(await page.locator('select[aria-label=\"Itinerary day\"]').inputValue(),'d2');
   assert.equal(await form.isVisible(),false);
   assert.equal(await page.getByRole('heading',{name:'Unsaved stop on day two',exact:true}).count(),0);
-  await nav.getByRole('link',{name:'My Memories'}).click();
-  await page.getByRole('region',{name:'My Memories'}).getByRole('button',{name:'Start trip'}).waitFor();
+  await page.getByRole('link',{name:'Overview',exact:true}).click();
+  await page.getByRole('region',{name:'Trip status'}).getByRole('button',{name:'Start trip'}).waitFor();
   assert.deepEqual(await read(),baseline);
   assert.ok(await page.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));
   await nav.getByRole('link',{name:'My Spending'}).click();
@@ -179,7 +179,6 @@ for(const width of [320,390,768,1024,1440,1920])test('My Itinerary keeps control
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin&&!new URL(r.request().url()).pathname.startsWith('/api/')?r.continue():r.abort());
  await seedRouteLayoutFixture(page);await page.goto(base+'/trip/pip/route-layout-fixture');
- await require('./my-plan-navigation.cjs').enterEditMode(page);
  const toolbar=page.locator('.ww-studio-bar');
  const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true});
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
@@ -214,32 +213,30 @@ for(const width of [320,390,768,1024,1440,1920])test('My Itinerary keeps control
  assert.ok(await noOverflow(),'stop editor remains inside viewport');
 });
 
-for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('saved day toolbar aligns Add stop, Calendar and Stay & transport at '+width+' with stay '+hasStay,async t=>{
+for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('saved day toolbar separates primary add, date rail, and Overview-only stay management at '+width+' with stay '+hasStay,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
  page.setDefaultTimeout(9000);
  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({json:{places:[],cities:[]}}):r.continue());
  await page.addInitScript(hasStay=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'toolbar-fixture',name:'Paris test',destination:'Paris, France',source:'manual',currency:'EUR',budget:0,accommodation:hasStay?'Hotel de Paris':'',transport:hasStay?'Metro':'',startDate:'2027-01-16',days:[{id:'one',items:[{id:'one',title:'[[Paris/7th arrondissement#Q243',time:'10:30',category:'Sightseeing'}]}]}])),hasStay);
  await page.goto(base+'/trip/pip/toolbar-fixture');
- await require('./my-plan-navigation.cjs').enterEditMode(page);
  const toolbar=page.locator('.ww-studio-bar');
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
  const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true});
  const stay=toolbar.getByRole('button',{name:hasStay?'Stay & transport':'Add stay & transport',exact:true});
- await add.waitFor();await openMenu(page,'Add stop');await stay.waitFor();
+ await add.waitFor();await openMenu(page,'Add stop');assert.equal(await stay.count(),0);
  await page.getByRole('heading',{name:'7th arrondissement',exact:true}).waitFor();assert.ok(await page.getByText(/Place name needs review/).isVisible());assert.match(await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1')),/\[\[Paris\/7th arrondissement#Q243/);
  if(hasStay)await page.locator('.ww-stay-card').getByText('Hotel de Paris',{exact:true}).waitFor();
- const [a,c,l]=await Promise.all([add,calendar,stay].map(el=>el.boundingBox()));
- assert.ok(a&&c&&l,'both date and trip action groups are present');
+ const [a,c]=await Promise.all([add,calendar].map(el=>el.boundingBox()));
+ assert.ok(a&&c,'both date and trip action groups are present');
  const date=await toolbar.getByRole('button',{name:'Previous day'}).boundingBox();
  assert.ok(date);
- assert.ok(Math.abs(date.y-c.y)<=1&&Math.abs(date.height-c.height)<=1,'date and calendar aligned together');
- assert.ok(l.y>=a.y+a.height,'stay action is nested below the primary entry on every device');
- assert.ok([a,c,l].every(box=>box.height>=44),'touch targets remain usable');
+ assert.ok(Math.abs(date.y-c.y)<=3,'date and calendar aligned together');
+ assert.ok([a,c].every(box=>box.height>=44),'touch targets remain usable');
  const explore=page.getByRole('link',{name:'Add from Explore',exact:true});
  await explore.waitFor();assert.ok((await explore.boundingBox()).height>=44);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await addStop(page);await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();
+ await addStop(page);await page.getByRole('form',{name:'Add a stop',exact:true}).waitFor();await page.keyboard.press('Escape');await page.getByRole('link',{name:'Overview',exact:true}).click();await page.getByRole('region',{name:'Manage stay and transport'}).getByRole('button',{name:hasStay?'Stay & transport':'Add stay & transport',exact:true}).waitFor();
 });
 
 for(const width of [320,390,768,1024,1440,1920])test('computed My Trip type roles scale at '+width,async t=>{

@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname));
 
-test('What If scenario chooser uses one desktop row and preserves usable controls at every agreed width',async t=>{
+test('What If scenario chooser uses two centered desktop rows and preserves usable controls at every agreed width',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:320,height:900},reducedMotion:'reduce'});
  await page.clock.setFixedTime(new Date('2026-12-19T04:00:00Z'));
@@ -26,8 +26,7 @@ test('What If scenario chooser uses one desktop row and preserves usable control
   const layout=await buttons.evaluateAll(rows=>({cols:getComputedStyle(rows[0].parentElement).gridTemplateColumns.split(' ').length,container:rows[0].parentElement.clientWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,boxes:rows.map(b=>({h:b.getBoundingClientRect().height,w:b.getBoundingClientRect().width,scroll:b.scrollWidth,client:b.clientWidth}))}));
   assert.ok(!layout.overflow,'no horizontal overflow at '+width);
   assert.ok(layout.boxes.every(b=>b.h>=44&&b.w>=44&&b.scroll<=b.client+1),'legible, accessible scenario buttons at '+width);
-  assert.ok(layout.cols<6||layout.container>=816,'six-column grid needs room at '+width);
-  if(width>=1440)assert.equal(layout.cols,6,'six buttons share a row at '+width);
+  if(width>=768){assert.equal(layout.cols,3,'three columns create two rows at '+width);assert.ok(layout.container<=850,'centered scenario grid retains its readable width at '+width);}
   if(width<=360)assert.equal(layout.cols,2,'narrow phone keeps two legible columns');
   if(width>360&&width<620)assert.equal(layout.cols,2,'help text fits readable two-column phone layout');
  }

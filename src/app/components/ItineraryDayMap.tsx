@@ -165,7 +165,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
 
      {canReorder&&<button type="button" className="ww-secondary ww-order-toggle" aria-pressed={showOrder} aria-controls="ww-trip-stop-list" onClick={()=>setShowOrder(current=>!current)}>{showOrder?'Done reordering':'Reorder stops'}</button>}
     </div>
-    {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or choose <strong>Edit itinerary</strong> to add stops.</p>}
+    {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or choose <strong>Add stop</strong> to plan something.</p>}
     {panel===undefined?<ScrollablePanel label="Daily schedule list" initialItems={3} resetKey={routeDate} mobileOnly>{stopList}</ScrollablePanel>:stopList}
     {panel!=='day'&&scheduleFooter}
    </section>

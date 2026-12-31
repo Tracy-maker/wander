@@ -182,7 +182,11 @@ function ItineraryWorkspace({id}: {id: string}){
   });}catch{/* Preserve the old trip and retry only on a subsequent visit. */}
  },[id,destination,persistedCity,cachedCity,preview,archived]);
  const resolvingDestination=Boolean(destination&&!mapCity&&lookupFinished!==destination);
- const weather=useTripForecast((workspace!=='plan'&&workspace!=='what-if')||preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
+ // Keep an already-open trip's forecast subscription alive while crossing peer
+ // workspaces, without starting a request on an Overview-only visit.
+ const weatherRequested=useRef<string|undefined>(undefined);
+ if(workspace==='plan'||workspace==='what-if')weatherRequested.current=id;
+ const weather=useTripForecast(weatherRequested.current!==id||preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
  if(!plan)return <Navigate to="/trip" replace/>;
  const dateOverlaps=preview?[]:tripDateOverlaps(plan,plans,true);
  function startWithoutDoubleTravel(reopening=false){
@@ -360,17 +364,20 @@ function ItineraryWorkspace({id}: {id: string}){
  }
  function addDay(){
   const dayId=newItineraryItemId();
-  changeDays(days=>addTripDay(days,dayId),'Day added.',()=>dayId);
+  const ok=changeDays(days=>addTripDay(days,dayId),'Day added.',()=>dayId);
+  if(ok&&workspace==='overview'&&plan){const url=planPageTo('day');const params=new URLSearchParams(url.search);params.set('date',tripDate(plan.startDate,plan.days.length));navigate({...url,search:params.toString()},{state:location.state,preventScrollReset:true,replace:true});}
  }
  function removeDay(day: EditableDay){
-  changeDays(days=>removeTripDay(days,day.id,day.items.map(stop=>stop.id)),
+  const ok=changeDays(days=>removeTripDay(days,day.id,day.items.map(stop=>stop.id)),
    dayIndex<(plan?.days.length??1)-1?'Day removed. Later dates moved one day earlier.':'Day removed.',
    next=>next.days[Math.min(dayIndex,next.days.length-1)].id);
+  if(ok&&workspace==='overview'&&plan){const url=planPageTo('day'),params=new URLSearchParams(url.search);params.set('date',tripDate(plan.startDate,Math.min(dayIndex,plan.days.length-2)));navigate({...url,search:params.toString()},{state:location.state,preventScrollReset:true,replace:true});}
  }
  function moveTo(target: string,stop?: EditableActivity){
   const targetIndex=plan?.days.findIndex(d=>d.id===target)??-1;
   const count=stop?1:active.items.length;
-  changeDays(days=>moveTripStops(days,active.id,target,stop?.id),targetIndex<0?'Stops moved.':(count===1?'Stop moved':'Stops moved')+' to Day '+(targetIndex+1)+'.',()=>target);
+  const ok=changeDays(days=>moveTripStops(days,active.id,target,stop?.id),targetIndex<0?'Stops moved.':(count===1?'Stop moved':'Stops moved')+' to Day '+(targetIndex+1)+'.',()=>target);
+  if(ok&&workspace==='overview'&&plan&&targetIndex>=0){const url=planPageTo('day'),params=new URLSearchParams(url.search);params.set('date',tripDate(plan.startDate,targetIndex));navigate({...url,search:params.toString()},{state:location.state,preventScrollReset:true,replace:true});}
  }
  function saveOffline(){
   try{
@@ -499,7 +506,7 @@ function ItineraryWorkspace({id}: {id: string}){
    trip={{id,plan,plans,preview,archived,travelerCount,dateOverlaps}}
    editor={{arrivalEdit,setArrivalEdit,dateError,setDateError,editStartDate,confirmArrivalEdit,update}}
    actions={{navigate,saveOffline,removePlan,budgetLink:"?view=spending&date="+encodeURIComponent(date),showBudget,newPipDialog,newPipOpen,setNewPipOpen}}
-   feedback={{message,error,downloadNote}}/>
+   feedback={{downloadNote}}/>
 
   </details>}
   {preview&&workspace==='routes'&&<SampleRoute plan={plan} dayIndex={dayIndex} onDayChange={selectDay}/>}
@@ -513,9 +520,9 @@ function ItineraryWorkspace({id}: {id: string}){
   </Suspense>}
   {!preview&&workspace==='what-if'&&<div ref={setReviewToolsHost}/>}
   {!preview&&workspace==='spending'&&<ItinerarySpendingSummary key={stayScopeKey+':'+plan.id} stays={stayResult.ok?stayResult.stays:null} stayRevision={stayResult.ok?stayResult.revision:null} canWriteStays={currentScope} onSaveStays={archived||preview||!stayResult.ok?undefined:(rows,revision)=>saveStays(rows,true,revision).ok} plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
-  {!preview&&workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
-   <h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>
-   {lifecycle.life&&<TripLifecyclePanel stays={stayResult.ok?stayResult.stays:[]} plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
+  {!preview&&(workspace==='memories'||workspace==='overview')&&<>  <section id={workspace==='memories'?'trip-workspace-memories':'trip-workspace-status'} className="ww-workspace-memories" aria-label={workspace==='memories'?'My Memories':'Manage trip status'}>
+   {workspace==='memories'&&<h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>}
+   {lifecycle.life&&<TripLifecyclePanel surface={workspace==='memories'?'memories':'management'} stays={stayResult.ok?stayResult.stays:[]} plan={plan} life={lifecycle.life} expenses={trip.expenses} feedback={lifecycle.feedback} error={lifecycle.error}
    onStart={()=>startWithoutDoubleTravel()}
    onFinish={()=>{
     const saved=lifecycle.change(life=>{

@@ -32,11 +32,11 @@ for(const [width,height] of [[390,844],[768,1024],[1280,900]])test('Melbourne sa
  await page.getByRole('heading',{name:'National Gallery of Victoria',exact:true}).waitFor();
  await page.getByRole("heading",{name:"Lunch in central Melbourne",exact:true}).waitFor();
  assert.equal(await page.getByRole('list',{name:'Stops for this day'}).locator(':scope > li').count(),9);
- assert.equal(await page.locator('.ww-stop-options:visible').count(),0);
+ assert.equal(await page.locator('.ww-stop-options:visible').count(),9);
  await page.getByRole('button',{name:'Edit itinerary'}).click();
  assert.equal(await page.locator('.ww-stop-options:visible').count(),9);
  await page.getByRole('button',{name:'Done editing'}).click();
- assert.equal(await page.locator('.ww-stop-options:visible').count(),0);
+ assert.equal(await page.locator('.ww-stop-options:visible').count(),9);
  await proof('itinerary');
  await openPlanPage(page,'Map');
  const showStops=async()=>{const show=page.getByRole('button',{name:/Show stops/});if(await show.isVisible())await show.click();};

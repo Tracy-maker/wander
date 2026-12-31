@@ -16,6 +16,7 @@ import {FiArrowLeft,FiCloudLightning,FiMoon,FiMapPin,FiTag,FiClock,FiXCircle} fr
 import ScrollablePanel from './ScrollablePanel';
 import TripPlanningEstimates from './TripPlanningEstimates';
 import type {CSSProperties} from 'react';
+import TripDayBar from './TripDayBar';
 const surface:CSSProperties={display:'grid',gap:'1rem',padding:'clamp(1rem,2.4vw,1.5rem)'};
 const controls:CSSProperties={display:'flex',flexWrap:'wrap',gap:'.5rem'};
 const layout:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:'1rem'};
@@ -23,9 +24,7 @@ const list:CSSProperties={display:'grid',gap:'.45rem',margin:'.5rem 0',paddingIn
 
 type Shared={plan:SavedItinerary;dayIndex:number;onDayChange:(index:number)=>void};
 function SampleDayPicker({plan,dayIndex,onDayChange}:Shared){
- return <div className="ww-sample-day-picker" style={{...controls,alignItems:"center",justifyContent:"space-between"}}><button type="button" className="ww-control" data-variant="secondary" aria-label="Previous day" disabled={dayIndex===0} onClick={()=>onDayChange(dayIndex-1)}>Previous</button>
- <h2 data-workspace-heading tabIndex={-1} style={{fontSize:"1.1rem",margin:0}}>Day {dayIndex+1} · {tripDate(plan.startDate,dayIndex)}</h2>
- <button type="button" className="ww-control" data-variant="secondary" aria-label="Next day" disabled={dayIndex===plan.days.length-1} onClick={()=>onDayChange(dayIndex+1)}>Next</button></div>;
+ return <><h2 className="ww-plan-sr" data-workspace-heading tabIndex={-1}>Day {dayIndex+1} · {tripDate(plan.startDate,dayIndex)}</h2><TripDayBar dates={plan.days.map((_,i)=>tripDate(plan.startDate,i))} dayIds={plan.days.map(d=>d.id)} active={dayIndex} onSelect={onDayChange} preview/></>;
 }
 function Pins({items}:{items:EditableActivity[]}){
  const [selected,setSelected]=useState<string|null>(null);

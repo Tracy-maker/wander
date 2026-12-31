@@ -1,4 +1,4 @@
-const {openMenu}=require('./my-plan-navigation.cjs');
+const {openStay}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -23,7 +23,7 @@ for(const width of [320,1280])test('Accommodation searches name and address, con
  });
  await p.addInitScript(()=>{if(localStorage.getItem('stay-search-fixture'))return;localStorage.setItem('stay-search-fixture','1');localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'hotel-search',name:'Paris visit',destination:'Paris, France',startDate:'2030-01-01',budget:2000,currency:'AUD',createdAt:'2026-12-21T00:00:00Z',days:[{items:[]},{items:[]},{items:[]},{items:[]}]}]));});
  await p.goto(base+'/trip/pip/hotel-search?date=2030-01-02');
- await openMenu(p,'Add stop');await p.getByRole('button',{name:/^(?:Add )?stay & transport$/i}).click();
+ await openStay(p,/^(?:Add )?stay & transport$/i);
  const dialog=p.getByRole('dialog',{name:'Stay & transport'});
  await dialog.getByRole('button',{name:'Add accommodation',exact:true}).click();
  let form=dialog.getByRole('form',{name:'Add accommodation'});
@@ -54,7 +54,7 @@ test('a user can explicitly select an accommodation map position without geocodi
   let geocodes=0;
   await page.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='tile.openstreetmap.org')return r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/T54AAAAASUVORK5CYII=','base64'),headers:{'Access-Control-Allow-Origin':'*'}});if(u.hostname==='photon.komoot.io')geocodes++;if(u.origin!==origin.origin)return r.abort();if(u.pathname.startsWith('/api/'))return r.fulfill({status:503,json:{error:'fixture'}});return r.continue();});
   await page.addInitScript(()=>{localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'map-pick-stay',destination:'Tokyo, Japan',currency:'JPY',budget:0,startDate:'2030-02-01',days:[{items:[]},{items:[]}]}]));});
-  await page.goto(base+'/trip/pip/map-pick-stay');await openMenu(page,'Add stop');await page.getByRole('button',{name:/^(?:Add )?stay & transport$/i}).click();
+  await page.goto(base+'/trip/pip/map-pick-stay');await openStay(page,/^(?:Add )?stay & transport$/i);
   const dialog=page.getByRole('dialog',{name:'Stay & transport'});await dialog.getByRole('button',{name:'Add accommodation',exact:true}).click();
   const form=dialog.getByRole('form',{name:'Add accommodation'});await form.getByLabel('Hotel name').fill('Map-picked stay');await form.getByRole('button',{name:'Choose on map'}).click();
   const map=form.getByRole('region',{name:'Choose accommodation map location'});await map.getByRole('button',{name:'Confirm map position'}).waitFor();
@@ -90,7 +90,7 @@ test('a hotel in another country uses an independently selected city and local c
    localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'cross-border',name:'Paris then Kyoto',destination:'Paris, France',startDate:'2030-01-01',budget:500,currency:'EUR',days:[{items:[]},{items:[]},{items:[]}]}]));
   });
   await p.goto(base+'/trip/pip/cross-border?date=2030-01-02');
-  await openMenu(p,'Add stop');await p.getByRole('button',{name:/^(?:Add )?stay & transport$/i}).click();
+  await openStay(p,/^(?:Add )?stay & transport$/i);
   const dialog=p.getByRole('dialog',{name:'Stay & transport'});
   await dialog.getByRole('button',{name:'Add accommodation',exact:true}).click();
   let form=dialog.getByRole('form',{name:'Add accommodation'});
