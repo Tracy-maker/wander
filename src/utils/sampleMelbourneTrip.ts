@@ -13,8 +13,8 @@ import type {Expense} from './tripPlan.mjs';
 // All times, prices, example payments and memory notes are fictional.
 const pin=(id:string,name:string,latitude:number,longitude:number)=>({id:'sample-'+id,name,latitude,longitude});
 export const sampleMelbourneDestination='Melbourne, Australia';
-export function makeMelbourneSample():SavedItinerary{
- return {...validateEditableItinerary({
+export function makeMelbourneSample(weekExample=false):SavedItinerary{
+ const sample={...validateEditableItinerary({
   name:'Melbourne trip example',destination:sampleMelbourneDestination,
   currency:'AUD',budget:180,startDate:localDate(),accommodation:'Central Melbourne (sample)',transport:'Walking (sample)',
   days:[
@@ -39,6 +39,13 @@ export function makeMelbourneSample():SavedItinerary{
    ]},
   ],
  }),id:'preview'};
+ // Opt-in design preview on the existing sample route; no additional
+ // locations or prices are invented, and no real trip records are saved.
+ if(!weekExample)return sample;
+ return {...validateEditableItinerary({...sample,days:[
+  ...sample.days.map((day,index)=>index===0?{...day,items:day.items.map((item,i)=>[3,5,8].includes(i)?{...item,time:''}:item)}:day),
+  ...Array.from({length:4},(_,i)=>({id:'sample-open-day-'+i,day:i+4,items:[]})),
+ ]}),id:'preview'};
 }
 export function samplePayments(plan:SavedItinerary):Expense[]{
  return [

@@ -180,7 +180,7 @@ test('first-time and returning planners can move between journeys without replac
  await p.getByRole('link',{name:'Overview',exact:true}).click();
  await p.getByText('From: Ho Chi Minh City, Vietnam',{exact:true}).waitFor();
  await openPlanPage(p,'Day');
- await p.getByRole('button',{name:'Next day',exact:true}).click();
+ await require('./my-plan-navigation.cjs').stepDay(p,1);
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();
  await p.reload();
  await p.getByRole('heading',{name:/Day 2 ·/}).waitFor();

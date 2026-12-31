@@ -100,9 +100,9 @@ for(const width of [320,390,1280]){
    await page.getByRole('button',{name:'Show route',exact:true}).waitFor();
    assert.equal(await page.getByRole('button',{name:'Calendar',exact:true}).count(),1);
    assert.equal(await calendar.isVisible(),false);
-   await page.getByRole('button',{name:'Previous day',exact:true}).click();
+   await require('./my-plan-navigation.cjs').stepDay(page,-1);
    await page.getByRole('heading',{name:'Day 1 · 2027-04-15',exact:true}).waitFor();
-   await page.getByRole('button',{name:'Next day',exact:true}).click();
+   await require('./my-plan-navigation.cjs').stepDay(page,1);
    await page.getByRole('heading',{name:'Day 2 · 2027-04-16',exact:true}).waitFor();
    await openPlanPage(page,'Day');
   }

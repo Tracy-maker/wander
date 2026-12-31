@@ -119,7 +119,7 @@ test('Pip uses the open itinerary day without forwarding its title, notes or dev
  assert.doesNotMatch(JSON.stringify(calls[0]),/PRIVATE|open-osaka|JPY/);
  assert.equal(await page.evaluate(()=>window.geoCalls||0),0);
  await chat.getByRole('button',{name:'Minimise Pip'}).click();
- await page.getByRole('button',{name:'Previous day',exact:true}).click();
+ await require('./my-plan-navigation.cjs').stepDay(page,-1);
  await page.getByRole('heading',{name:/Day 1 · 2026-12-19/}).waitFor();
  await show();
  await ask('What should I wear for this trip?');

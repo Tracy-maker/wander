@@ -7,7 +7,7 @@
 [data-fieldnotes] .ww-trip-section-nav,[data-fieldnotes] .ww-workspace-nav{background:transparent;gap:0;border-radius:0;padding:0;border-bottom:1px solid var(--ww-line)}
 [data-fieldnotes] :is(.ww-trip-section-nav,.ww-workspace-nav,.ww-view-tabs,.ww-plan-actions) a{border-radius:0}
 [data-fieldnotes] :is(.ww-trip-section-nav,.ww-workspace-nav,.ww-view-tabs,.ww-plan-actions) a[aria-current=page]{background:transparent;border-bottom:2px solid var(--ww-teal);color:var(--ww-dark)}
-[data-fieldnotes] :is(.ww-workspace-card,.ww-account-view,.ww-trip-budget,.ww-spending-insights,.ww-trip-lifecycle,.ww-trip-day-panel,.ww-plan-bookmark-panel,.ww-trip-sync-anchor>.ww-panel,#trip-favorites,.ww-pip-review-summary,.ww-pip-review-actions){border:1px solid var(--ww-line);border-radius:14px;box-shadow:none;background:var(--folio-paper)}
+[data-fieldnotes] :is(.ww-workspace-card,.ww-account-view,.ww-trip-budget,.ww-spending-insights,.ww-trip-lifecycle,.ww-plan-bookmark-panel,.ww-trip-sync-anchor>.ww-panel,#trip-favorites,.ww-pip-review-summary,.ww-pip-review-actions){border:1px solid var(--ww-line);border-radius:14px;box-shadow:none;background:var(--folio-paper)}
 [data-fieldnotes] .ww-saved-trips{display:block}
 [data-fieldnotes] .ww-saved-trip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;border:0;border-bottom:1px solid var(--folio-rule);border-radius:0;background:transparent}
 [data-fieldnotes] .ww-saved-trip-copy{flex:1 1 16rem;min-width:0}
@@ -38,8 +38,6 @@
 .ww-fieldnotes-pins .ww-myplan-map-surface{height:clamp(350px,58svh,650px)}
 .ww-workspace-overview-facts>div{background:var(--folio-sage);border-radius:0}
 [data-fieldnotes] .ww-trip-detail-head{margin:0;padding:0 0 10px}.ww-trip-detail-head h1{font-size:clamp(1.75rem,2.8vw,2.5rem);line-height:1.1}.ww-trip-detail-head p{margin:0}.ww-trip-detail-head>div{display:flex;flex-wrap:wrap;gap:4px 12px}.ww-trip-detail-head h1{flex-basis:100%}
-[data-fieldnotes] .ww-trip-day-panel{padding-inline:0}
-[data-fieldnotes] .ww-trip-day-panel>:not(.ww-trip-manual-focus){margin-inline:12px}
 [data-fieldnotes] .ww-itinerary-map-pane,[data-fieldnotes] .ww-itinerary-list-pane{border-radius:12px;box-shadow:none}
 [data-fieldnotes] .ww-parallel-map .ww-myplan-map-surface{height:clamp(300px,46svh,490px)}
 [data-fieldnotes] .ww-trip-lifecycle .ww-memory-summary{border-block:1px solid var(--folio-rule)}

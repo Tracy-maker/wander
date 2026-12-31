@@ -56,7 +56,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await page.getByRole('button',{name:'Mark day reviewed'}).click();
  assert.match(await page.getByText('Reviewed · 1 visit recorded').innerText(),/Reviewed/);
  assert.equal(await page.getByRole('checkbox',{name:'Night market'}).isChecked(),false);
- await page.getByRole('button',{name:'Next day'}).click();
+ await require('./my-plan-navigation.cjs').stepDay(page,1);
  await page.getByText('Previously visited · revisit allowed',{exact:true}).waitFor();
  await page.getByText('Review this day',{exact:true}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum again',exact:true}).isChecked(),false);
@@ -159,7 +159,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await lifecycle.getByText('Traveling',{exact:true}).waitFor();
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
  await page.getByRole('button',{name:'Edit itinerary',exact:true}).waitFor();
- await page.getByRole('button',{name:'Previous day'}).click();
+ await require('./my-plan-navigation.cjs').stepDay(page,-1);
  await page.getByText('Review this day',{exact:true}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true}).isChecked(),true);
  assert.deepEqual(await readNotes(),originalNotes);
@@ -189,7 +189,7 @@ test('destination evening invites optional review and never confirms a future st
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Castle',exact:true}).isChecked(),false);
  await page.getByRole('button',{name:'Mark day reviewed'}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Castle',exact:true}).isChecked(),false);
- await page.getByRole('button',{name:'Next day'}).click();
+ await require('./my-plan-navigation.cjs').stepDay(page,1);
  await page.getByText('Review this day',{exact:true}).click();
  await page.getByText('When it’s 2025-11-16 or later, you can record the stops you actually visited.',{exact:true}).waitFor();
  assert.equal(await page.getByRole('checkbox').count(),0);

@@ -72,7 +72,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  assert.equal(await p.getByRole('group',{name:'Confirm removing day'}).count(),0,'an empty day is removed only after explicit confirmation');
  for(let i=0;i<9;i++){await openMenu(p,'Manage dates');await button(p,'Add day').click();}
  await heading(p,'Day 11 · 2027-05-06').waitFor();
- await button(p,'Previous day').click();
+ await require('./my-plan-navigation.cjs').stepDay(p,-1);
  await heading(p,'Day 10 · 2027-05-05').waitFor();
  await require('./my-plan-navigation.cjs').chooseDay(p,{index:0});
 
@@ -100,7 +100,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await move(p,'Day 2 · 2027-04-27');
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.deepEqual(await stops(p).allTextContents(),['Keep tomorrow’s existing brunch','Changed coffee stop']);
- await button(p,'Previous day').click();
+ await require('./my-plan-navigation.cjs').stepDay(p,-1);
  await openMenu(p,'Manage dates');
  await button(p,'Remove day').click();
  await p.getByRole('group',{name:'Confirm removing day'}).waitFor();
@@ -315,7 +315,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
    source:'manual',currency:'JPY',budget:10000,startDate:'2027-06-20',days:[{items:[]},{items:[]}]}]));
  },{itineraryKey,actualKey});
  await p.goto(base+'/trip/pip/explore-return');
- await button(p,'Next day').click();
+ await require('./my-plan-navigation.cjs').stepDay(p,1);
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('link',{name:'Log spending for this day',exact:true}).count(),0);
  assert.equal(await p.getByText('Not estimated yet',{exact:true}).count(),0);

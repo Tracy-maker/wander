@@ -77,7 +77,7 @@ for(const width of [390,1280])test('saved day review explains results without AI
  assert.equal(agentCalls,0);
  assert.deepEqual(await snapshots(),before);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
- await closeReview(page);await page.getByRole('button',{name:'Next day',exact:true}).click();await openReview(page);
+ await closeReview(page);await require('./my-plan-navigation.cjs').stepDay(page,1);await openReview(page);
  await review.getByText('Check this day’s plan',{exact:true}).click();
  await review.getByRole('heading',{name:/Weather not verified/}).waitFor();
  assert.equal(await review.getByRole('heading',{name:/Precipitation may affect/}).count(),0);

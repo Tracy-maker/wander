@@ -71,7 +71,7 @@
 
 /* The schedule title and count stay together; wrap the action, not the count. */
 .ww-itinerary-list-pane .ww-itinerary-pane-title{flex-wrap:wrap;justify-content:flex-start;column-gap:8px;row-gap:4px}
-.ww-itinerary-list-pane .ww-itinerary-pane-title h3{flex:0 1 auto;font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
+.ww-itinerary-pane-title h3{flex:0 1 auto;font-size:var(--ww-card-title-size);font-weight:650;line-height:1.4}
 .ww-itinerary-list-pane .ww-itinerary-pane-title span{white-space:nowrap}
 .ww-itinerary-list-pane .ww-itinerary-pane-title .ww-order-toggle{margin-inline-start:auto;min-height:44px;font-size:.8125rem;padding-inline:.5rem}
 

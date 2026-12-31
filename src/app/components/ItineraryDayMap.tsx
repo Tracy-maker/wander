@@ -161,10 +161,10 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
   <div ref={workbench} className={'ww-itinerary-workspace ww-itinerary-show-'+view+(panel===undefined?'':' ww-itinerary-split')+((panel==='day'||panel==='map')?' ww-fieldnotes-day ww-studio-workbench':'')+(panel==='map'?' ww-routes-workspace'+(routeListOpen?'':' ww-routes-list-collapsed'):panel==='day'?' ww-itinerary-only'+(showOrder?' ww-order-active':''):'')}>
 
    <section className="ww-itinerary-list-pane" aria-label="Schedule" hidden={panel!==undefined&&panel!=='day'}>
-    <div className="ww-itinerary-pane-title"><h3>{panel===undefined?'Schedule':'Itinerary'}</h3><span>{items.length} {items.length===1?'stop':'stops'}</span>
+    {(panel!=='day'||canReorder)&&<div className="ww-itinerary-pane-title">{panel!=='day'&&<><h3>{panel===undefined?'Schedule':'Itinerary'}</h3><span>{items.length} {items.length===1?'stop':'stops'}</span></>}
 
      {canReorder&&<button type="button" className="ww-secondary ww-order-toggle" aria-pressed={showOrder} aria-controls="ww-trip-stop-list" onClick={()=>setShowOrder(current=>!current)}>{showOrder?'Done reordering':'Reorder stops'}</button>}
-    </div>
+    </div>}
     {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or choose <strong>Add stop</strong> to plan something.</p>}
     {panel===undefined?<ScrollablePanel label="Daily schedule list" initialItems={3} resetKey={routeDate} mobileOnly>{stopList}</ScrollablePanel>:stopList}
     {panel!=='day'&&scheduleFooter}

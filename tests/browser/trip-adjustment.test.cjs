@@ -44,7 +44,7 @@ for(const mobile of [false,true]) test('Osaka rain can prompt a reviewed replace
  assert.equal(await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).count(),1);
  await weatherPanel.getByText('80%',{exact:true}).waitFor();
  await weatherPanel.getByRole('link',{name:'Back to this trip day',exact:true}).click();
- await page.getByRole('button',{name:'Next day',exact:true}).click();
+ await require('./my-plan-navigation.cjs').stepDay(page,1);
  await page.waitForURL(/date=2026-12-18/);
  await page.reload();
  await page.getByRole('heading',{name:'Day 2 · 2026-12-18',exact:true}).waitFor();

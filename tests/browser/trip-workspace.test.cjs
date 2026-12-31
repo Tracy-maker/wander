@@ -185,8 +185,9 @@ for(const width of [320,390,768,1024,1440,1920])test('My Itinerary keeps control
  await calendar.waitFor();
  const height=async el=>(await el.boundingBox()).height;
  const previous=toolbar.getByRole('button',{name:'Previous day',exact:true}),next=toolbar.getByRole('button',{name:'Next day',exact:true});
- const row=await Promise.all([previous,calendar,next].map(el=>el.boundingBox()));
- assert.ok(row.every(box=>Math.abs(box.y-row[0].y)<=1 && Math.abs(box.height-row[0].height)<=1),'date controls share baseline');
+ const row=await Promise.all([previous,calendar,next].filter((_,i)=>width<1024||i===1).map(el=>el.boundingBox()));
+ assert.ok(row.every(box=>Math.abs(box.y+box.height/2-(row[0].y+row[0].height/2))<=3),'date controls share baseline');
+ if(width>=1024){assert.equal(await previous.isVisible(),false);assert.equal(await next.isVisible(),false);const tab=await toolbar.locator('.ww-trip-date-tab').first().boundingBox();assert.ok(Math.abs(tab.y+tab.height/2-(row[0].y+row[0].height/2))<=3);}
  if(width>=1024) {
   const schedule=page.getByRole('region',{name:'Schedule',exact:true});
   const map=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});
@@ -229,9 +230,9 @@ for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('sa
  if(hasStay)await page.locator('.ww-stay-card').getByText('Hotel de Paris',{exact:true}).waitFor();
  const [a,c]=await Promise.all([add,calendar].map(el=>el.boundingBox()));
  assert.ok(a&&c,'both date and trip action groups are present');
- const date=await toolbar.getByRole('button',{name:'Previous day'}).boundingBox();
+ const date=await (width>=1024?toolbar.locator('.ww-trip-date-tab').first():toolbar.getByRole('button',{name:'Previous day'})).boundingBox();
  assert.ok(date);
- assert.ok(Math.abs(date.y-c.y)<=3,'date and calendar aligned together');
+ assert.ok(Math.abs(date.y+date.height/2-(c.y+c.height/2))<=3,'date and calendar aligned together');
  assert.ok([a,c].every(box=>box.height>=44),'touch targets remain usable');
  const explore=page.getByRole('link',{name:'Add from Explore',exact:true});
  await explore.waitFor();assert.ok((await explore.boundingBox()).height>=44);

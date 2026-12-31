@@ -53,8 +53,8 @@ for(const [width,height] of [[390,844],[768,1024],[1280,900]])test('Melbourne sa
  await page.getByRole('button',{name:'Stop 1: Melbourne Museum',exact:true}).waitFor();
  await page.getByRole('button',{name:'Stop 2: Melbourne Zoo',exact:true}).waitFor();
  assert.equal(await saved(),null);
- await page.getByRole('button',{name:'Previous day',exact:true}).click();
- await page.getByRole('button',{name:'Previous day',exact:true}).click();
+ await require('./my-plan-navigation.cjs').stepDay(page,-1);
+ await require('./my-plan-navigation.cjs').stepDay(page,-1);
  await page.getByRole('button',{name:'Drive',exact:true}).click();await showStops();
  await page.getByText(/Drive: this example shows the planned order/).waitFor();
  await proof('routes');

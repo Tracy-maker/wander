@@ -23,6 +23,7 @@ import ItineraryCalendar from './ItineraryCalendar';
 import TripDayBar from './TripDayBar';
 import ItineraryDayMap from './ItineraryDayMap';
 import ItineraryStopRow,{closeItineraryMenu} from './ItineraryStopRow';
+import ItineraryUntimedForm from './ItineraryUntimedForm';
 import {MoveStopsForm,StopForm,type StopFormDraft} from './ItineraryControls';
 import {TripDayReview,type useTripLifecycle} from './TripLifecycle';
 import TripAdjustment,{destinationClock,TripTimeConflicts,verifyTripAdjustment} from './TripAdjustment';
@@ -34,7 +35,7 @@ import type {useItineraryAccommodation} from './useItineraryAccommodation';
 
 import './my-plan-studio.css';
 
-export type ItineraryEditor = {kind:'add'|'explore'|'pipCity'} | {kind:'moveDay'} | {kind:'edit'|'confirmLocation'|'swapPlace'; stop: EditableActivity} | {kind:'moveStop'; stop: EditableActivity} | {kind:'removeStop'; stop: EditableActivity} | {kind:'removeDay'; day: EditableDay};
+export type ItineraryEditor = {kind:'add'|'explore'|'pipCity'} | {kind:'moveDay'} | {kind:'setTimes'; day: EditableDay; startDate:string} | {kind:'edit'|'confirmLocation'|'swapPlace'; stop: EditableActivity} | {kind:'moveStop'; stop: EditableActivity} | {kind:'removeStop'; stop: EditableActivity} | {kind:'removeDay'; day: EditableDay};
 
 type Bookmark='day'|'map'|'places'|'settings';
 type DayOption={id:string;label:string};
@@ -75,6 +76,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const editButton=useRef<HTMLButtonElement>(null);
  useEffect(()=>{if(!showDay||archived)setEditingDay(false);else if(incomingStay||new URLSearchParams(location.search).get("edit")==="1")setEditingDay(true);},[showDay,archived,incomingStay,location.key,location.search]);
  const editing=showDay&&!archived&&editingDay;
+ const untimed=active.items.filter(stop=>!stop.time.trim());
  const planToolsDialog=useRef<HTMLDialogElement>(null);
  const [routeToggleHost,setRouteToggleHost]=useState<HTMLDivElement|null>(null);
  const [routeControlsHost,setRouteControlsHost]=useState<HTMLDivElement|null>(null);
@@ -132,12 +134,16 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  <section hidden={!showDay&&!showMap} id="trip-workspace-plan" className="ww-panel ww-trip-panel ww-trip-day-panel" aria-label={showMap?"Map of this day's confirmed stops":"Itinerary"}>
    <h2 className="ww-plan-sr" data-workspace-heading={showDay||showMap?true:undefined} tabIndex={-1} ref={actionHead}>Day {dayIndex+1} · {date}</h2>
    <div className="ww-studio-bar">
-    <div className="ww-studio-date"><TripDayBar dates={dates} dayIds={plan.days.map(d=>d.id)} active={dayIndex} onSelect={selectDay} preview={preview} calendarActions={!weatherIsWarning&&weatherDialog}/></div>
+    <div className="ww-studio-date"><TripDayBar dates={dates} dayIds={plan.days.map(d=>d.id)} active={dayIndex} onSelect={selectDay} preview={preview} weekRail={showDay} calendarActions={!weatherIsWarning&&weatherDialog}/></div>
     <div className="ww-route-controls-host" hidden={!showMap} ref={setRouteControlsHost}/>
-    <div className="ww-studio-actions">
+    <div className="ww-studio-actions" data-day={showDay||undefined}>
+    {showDay&&<div className="ww-itinerary-pane-title"><h3>Itinerary</h3><span>{active.items.length} {active.items.length===1?'stop':'stops'}</span></div>}
+    {showDay&&!archived&&untimed.length>0&&<ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate},event.currentTarget)}>Set times ({untimed.length})</ActionButton>}
+    {showDay&&archived&&untimed.length>0&&<span className="ww-small">{untimed.length} untimed</span>}
     {showMap&&<div className="ww-route-toggle-host" ref={setRouteToggleHost}/>}
     {weatherIsWarning&&weatherDialog}
-    {showDay&&!archived&&<ActionButton ref={editButton} variant="secondary" aria-pressed={editing} onClick={()=>{setEditingDay(!editing);if(editing){cancelEditor();if(addMenu.current)addMenu.current.open=false;const params=new URLSearchParams(location.search);if(params.has("edit")){params.delete("edit");navigate({pathname:location.pathname,search:params.toString()},{replace:true,state:location.state,preventScrollReset:true});}}else requestAnimationFrame(()=>editButton.current?.focus({preventScroll:true}));}}><FiEdit2 aria-hidden="true"/>{editing?"Done editing":"Edit itinerary"}</ActionButton>}
+    {showDay&&<Link className="ww-control ww-day-route-link" data-variant="secondary" aria-label="View day’s route" to={planPageTo('map')} state={location.state} preventScrollReset><FiMap aria-hidden="true"/> View route</Link>}
+    {showDay&&!archived&&<ActionButton ref={editButton} variant="secondary" aria-label={editing?"Done editing":"Edit itinerary"} aria-pressed={editing} onClick={()=>{setEditingDay(!editing);if(editing){cancelEditor();if(addMenu.current)addMenu.current.open=false;const params=new URLSearchParams(location.search);if(params.has("edit")){params.delete("edit");navigate({pathname:location.pathname,search:params.toString()},{replace:true,state:location.state,preventScrollReset:true});}}else requestAnimationFrame(()=>editButton.current?.focus({preventScroll:true}));}}><FiEdit2 aria-hidden="true"/>{editing?"Done":"Edit"}</ActionButton>}
     {showDay&&!archived&&<details className="ww-studio-menu ww-studio-add" ref={addMenu} onKeyDown={event=>{if(event.key==='Escape'&&!event.currentTarget.querySelector('dialog[open]')){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();}}}>
      <summary className="ww-control" data-variant="primary" role="button" aria-label="Add stop"><FiPlus aria-hidden="true"/> Add stop</summary>
      <div className="ww-studio-menu-items ww-panel">
@@ -146,7 +152,6 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
       {!preview&&<Link to={planPageTo('places')} state={location.state} preventScrollReset onClick={()=>{if(addMenu.current)addMenu.current.open=false;}}>Favorites &amp; Pip</Link>}
      </div>
     </details>}
-    {showDay&&<Link className="ww-control ww-day-route-link" data-variant="secondary" to={planPageTo('map')} state={location.state} preventScrollReset><FiMap aria-hidden="true"/> View day’s route</Link>}
 
     </div>
    </div>
@@ -216,6 +221,11 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    </div>
   </section>
    <dialog ref={editorDialog} className="ww-studio-editor" aria-label="Edit itinerary" onCancel={event=>{event.preventDefault();cancelEditor();}}>
+   {editor?.kind==='setTimes'&&<ItineraryUntimedForm key={editor.day.id} items={editor.day.items.filter(stop=>!stop.time.trim())} onCancel={cancelEditor}
+    onSave={rows=>{changeDays((days,current)=>{
+     if(current.startDate!==editor.startDate||!days.some(day=>day.id===editor.day.id)||!preview&&readTripLifecycleForWrite(current.id).stage==='finished')throw Error('This day changed. Reopen the time editor before saving.');
+     return rows.reduce((next,row)=>editTripStop(next,editor.day.id,row.stop.id,{time:row.time},row.stop),days);
+    },rows.length===1?'Stop time saved.':rows.length+' stop times saved.');}}/>}
    {editor?.kind==='add'&&<StopForm draft={stopDraft} key={editor.kind} {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
    {(editor?.kind==='edit'||editor?.kind==='confirmLocation'||editor?.kind==='swapPlace')&&<StopForm draft={stopDraft} key={editor.kind+editor.stop.id} stop={editor.stop} {...placePicker}

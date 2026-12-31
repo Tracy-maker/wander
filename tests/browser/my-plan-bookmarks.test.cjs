@@ -19,7 +19,7 @@ for(const width of [320,390,1280])test('Itinerary actions split itinerary and ma
  await page.goto(base+'/trip/pip/bookmarks');
  const mobile=width<960;
  assert.equal(await page.getByRole('link',{name:'My Itinerary',exact:true}).getAttribute('aria-current'),'page');
- await page.getByRole('button',{name:'Next day',exact:true}).click();
+ await require('./my-plan-navigation.cjs').stepDay(page,1);
  const day=page.getByRole('heading',{name:'Day 2 · 2026-12-17',exact:true});
  await day.waitFor();
  const schedule=page.getByRole('region',{name:'Schedule',exact:true});
