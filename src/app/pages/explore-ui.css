@@ -24,10 +24,10 @@
 .ww-atlas .ww-discovery-search .ww-map-btn{min-width:var(--ww-target-min);padding:0;border-radius:var(--ww-control-radius)}
 .ww-atlas .ww-discovery-search .ww-discovery-locate{background:#edf5f0;color:var(--ww-teal);border:1px solid var(--ww-line)}
 .ww-explore-directory .ww-atlas .ww-city-typeahead-field>input{border-radius:var(--ww-control-radius);background:#fffefa}
-.ww-explore-options{display:grid;--ww-label-min:max(6.5rem,18%);gap:3px;padding:4px;background:#fffef9ed;border:1px solid var(--ww-line);border-radius:var(--ww-control-radius)}
+.ww-explore-options{display:grid;grid-auto-rows:1fr;--ww-label-min:max(7rem,18%);gap:3px;padding:4px;background:#fffef9ed;border:1px solid var(--ww-line);border-radius:var(--ww-control-radius)}
 .ww-explore-options button,.ww-explore-filter-toggle,.ww-sight-scope-controls button{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;border-radius:var(--ww-control-radius);color:var(--ww-teal);font-size:var(--ww-control-size);font-weight:650}
 .ww-explore-options button svg,.ww-explore-filter-toggle svg{width:1em;height:1em;flex:none}
-.ww-explore-options button span{line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+.ww-explore-options button span{line-height:1.25;max-width:100%;white-space:normal;overflow-wrap:normal;word-break:normal}
 :is(.ww-explore-options,.ww-sight-scope-controls) button[aria-pressed=true]{background:var(--ww-teal);color:white}
 .ww-explore-options button:not([aria-pressed=true]):hover{background:#e9f1e8}
 .ww-atlas-title{max-width:100%;width:fit-content;margin-top:.3rem}
@@ -58,7 +58,6 @@
 @media(max-width:900px){
  .ww-atlas-nav{grid-template-columns:1fr;gap:.4rem}
  .ww-explore-options button{flex-direction:column}
- .ww-explore-options{--ww-label-min:max(4.2rem,18%)}
  .ww-atlas-active{min-height:0;grid-template-rows:auto auto minmax(20rem,46svh) auto}
  .ww-atlas-map{grid-area:3/1/4/2}
  .ww-atlas-active:before{display:none}
@@ -69,9 +68,7 @@
  .ww-explore-results-panel .ww-scroll-panel-content{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:550px){
- .ww-explore-options.ww-label-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
- .ww-explore-options button{grid-column:span 2;font-size:var(--ww-control-size);padding:2px 3px}
- .ww-explore-options button:nth-child(n+4){grid-column:span 3}
+ .ww-explore-options button{padding:2px 3px}
  .ww-atlas .ww-explore-primary-filters>label{flex:1 1 5.65rem;width:auto}
  .ww-explore-results-panel .ww-scroll-panel-content{grid-template-columns:minmax(0,1fr)}
  .ww-atlas-map .ww-map-frame>div .ww-map-controls>span{flex-basis:100%}
