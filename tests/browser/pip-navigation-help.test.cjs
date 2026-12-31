@@ -12,13 +12,13 @@ for(const width of [390,1024,1440])test('Pip helps users find real features in a
  await p.getByRole('link',{name:'Overview',exact:true}).click();
  const overview=p.getByRole('region',{name:'Overview',exact:true});assert.equal(await overview.getByRole('link',{name:'Plan with Pip',exact:true}).count(),0);await openPlanPage(p,'Find places');
  await p.getByRole('button',{name:'Draft with Pip',exact:true}).waitFor();
- await p.goto(base.origin+'/trip/pip/tokyo-nav?view=overview');await p.getByRole('button',{name:'Ask Pip',exact:true}).click();let chat=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await p.goto(base.origin+'/trip/pip/tokyo-nav?view=overview');await p.getByRole('navigation',{name:'Plan navigation'}).getByRole('button',{name:'Ask Pip',exact:true}).click();let chat=p.getByRole('complementary',{name:'Pip travel assistant'});
  await chat.getByRole('button',{name:'Find a feature',exact:true}).click();await chat.getByRole('link',{name:/My Favorites/}).waitFor();
  await chat.getByRole('textbox',{name:'Ask Pip'}).fill('怎么自动规划');await chat.getByRole('button',{name:'Send',exact:true}).click();await chat.getByRole('link',{name:/打开 Pip 规划/}).click();
  await p.getByRole('button',{name:'Draft with Pip',exact:true}).waitFor();
  assert.equal(await chat.isVisible(),false);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await p.getByRole('button',{name:'Ask Pip',exact:true}).click();chat=p.getByRole('complementary',{name:'Pip travel assistant'});
+ await p.getByRole('navigation',{name:'Plan navigation'}).getByRole('button',{name:'Ask Pip',exact:true}).click();chat=p.getByRole('complementary',{name:'Pip travel assistant'});
  await chat.getByRole('textbox',{name:'Ask Pip'}).fill('在哪里记账');await chat.getByRole('button',{name:'Send',exact:true}).click();await chat.getByRole('link',{name:/打开记账/}).click();await p.getByRole('heading',{name:'My Spending',exact:true}).waitFor();
  assert.equal(modelCalls,0);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items[0].id),'keep');
 });
