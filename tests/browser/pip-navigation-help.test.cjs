@@ -10,7 +10,7 @@ for(const width of [390,1024,1440])test('Pip helps users find real features in a
  await openPlanPage(p,'Find places');
  await p.getByRole('button',{name:'Draft with Pip',exact:true}).waitFor();
  await p.getByRole('link',{name:'Overview',exact:true}).click();
- const overview=p.getByRole('region',{name:'Overview',exact:true});const shortcut=overview.getByRole('link',{name:'Plan with Pip',exact:true});await shortcut.waitFor();await shortcut.click();
+ const overview=p.getByRole('region',{name:'Overview',exact:true});assert.equal(await overview.getByRole('link',{name:'Plan with Pip',exact:true}).count(),0);await openPlanPage(p,'Find places');
  await p.getByRole('button',{name:'Draft with Pip',exact:true}).waitFor();
  await p.goto(base.origin+'/trip/pip/tokyo-nav?view=overview');await p.getByRole('button',{name:'Ask Pip',exact:true}).click();let chat=p.getByRole('complementary',{name:'Pip travel assistant'});
  await chat.getByRole('button',{name:'Find a feature',exact:true}).click();await chat.getByRole('link',{name:/My Favorites/}).waitFor();

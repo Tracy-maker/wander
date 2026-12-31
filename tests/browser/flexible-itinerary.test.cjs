@@ -13,7 +13,7 @@ const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 const heading=(p,name)=>p.getByRole('heading',{name,exact:true});
 const day=p=>p.locator('select[aria-label="Itinerary day"]');
-const dayOptions=p=>p.getByLabel('Manage dates',{exact:true});
+const dayOptions=p=>p.getByRole('button',{name:'Calendar',exact:true});
 const options=(p,title)=>p.getByLabel('Options for '+title,{exact:true});
 const stops=p=>p.getByRole('list',{name:'Stops for this day'}).getByRole('heading');
 const seed=async(p,useTiles=false,extraSaved=[])=>{
@@ -64,7 +64,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await openMenu(p,'Manage dates');await button(p,'Add day').click();
  await heading(p,'Day 3 · 2027-04-28').waitFor();
  await p.getByText(/No stops planned/).waitFor();
- await dayOptions(p).click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await dayOptions(p).click();
  await button(p,'Remove day').click();
  await p.getByRole('group',{name:'Confirm removing day'}).waitFor();
  await button(p,'Confirm day removal').click();
@@ -78,7 +78,7 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
 
  for(let i=4;i<=11;i++)await addStop(p,'Additional stop '+i);
  assert.equal(await stops(p).count(),11);
- await options(p,'Additional stop 4').click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await options(p,'Additional stop 4').click();
  await button(p,'Edit stop').click();
  await p.getByLabel('Stop name',{exact:true}).fill('Changed coffee stop');
  await p.getByLabel('Time (optional)').fill('13:45');
@@ -86,22 +86,22 @@ test('saved My Trip is flexible across moves, weather days, budget, reload and o
  await heading(p,'Changed coffee stop').waitFor();
  assert.match(await p.getByRole('region',{name:'Schedule'}).getByText(/13:45/).innerText(),/13:45/);
 
- await options(p,'Additional stop 5').click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await options(p,'Additional stop 5').click();
  await button(p,'Remove stop').click();
  await button(p,'Cancel').click();
  assert.equal(await stops(p).count(),11);
- await options(p,'Additional stop 5').click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await options(p,'Additional stop 5').click();
  await button(p,'Remove stop').click();
  await button(p,'Confirm removal').click();
  assert.equal(await stops(p).count(),10);
 
- await options(p,'Changed coffee stop').click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await options(p,'Changed coffee stop').click();
  await button(p,'Move to another day').click();
  await move(p,'Day 2 · 2027-04-27');
  await heading(p,'Day 2 · 2027-04-27').waitFor();
  assert.deepEqual(await stops(p).allTextContents(),['Keep tomorrow’s existing brunch','Changed coffee stop']);
  await button(p,'Previous day').click();
- await dayOptions(p).click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await dayOptions(p).click();
  await button(p,'Remove day').click();
  await p.getByRole('group',{name:'Confirm removing day'}).waitFor();
  await button(p,'Move stops instead').click();
@@ -159,9 +159,9 @@ test('compact 390px mobile separates Day and Map and edits old manual plans',asy
  await p.goto(base+'/trip/pip/manual');
  await p.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
  assert.equal(await button(p,'Next day').isDisabled(),true);
- await dayOptions(p).click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await dayOptions(p).click();
  assert.equal(await button(p,'Remove day').isDisabled(),true);
- await dayOptions(p).click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await dayOptions(p).click();
  await openPlanPage(p,'Map');
  await p.locator('.ww-itinerary-pin').first().waitFor();
  assert.equal(await p.getByRole('region',{name:'Schedule'}).isVisible(),false);
@@ -175,7 +175,7 @@ test('compact 390px mobile separates Day and Map and edits old manual plans',asy
   'the Day view focuses the itinerary; the map is available on its separate view');
  const last=options(p,'New mobile stop'),pip=button(p,'Ask Pip');
  await last.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- assert.equal(await pip.evaluate(el=>getComputedStyle(el).position),'fixed');
+ assert.notEqual(await pip.evaluate(el=>getComputedStyle(el).position),'fixed','Pip no longer floats over itinerary controls');
  assert.ok(await last.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'the final action can be scrolled clear of the launcher');
  await last.tap();
  await button(p,'Edit stop').tap();
@@ -191,10 +191,10 @@ test('two tabs keep fresh stops and block a stale edit without losing its unsave
  await old.goto(base+'/trip/pip/melbourne-legacy');
  await fresh.goto(base+'/trip/pip/melbourne-legacy');
  const title='Royal Botanic Gardens';
- await options(old,title).click();
+ await require('./my-plan-navigation.cjs').enterEditMode(old);await options(old,title).click();
  await button(old,'Edit stop').click();
  await old.getByLabel('Stop name',{exact:true}).fill('From the first tab');
- await options(fresh,title).click();
+ await require('./my-plan-navigation.cjs').enterEditMode(fresh);await options(fresh,title).click();
  await button(fresh,'Edit stop').click();
  await fresh.getByLabel('Stop name',{exact:true}).fill('Newer edit in second tab');
  await button(fresh,'Save stop').click();
@@ -264,7 +264,7 @@ test('local favorites and confirmed map pins follow the trip destination, not th
   }))));
  },{itineraryKey,actualKey});
  await p.goto(base+'/trip/pip/destination-0');
- await options(p,'Morning outing').click();
+ await require('./my-plan-navigation.cjs').enterEditMode(p);await options(p,'Morning outing').click();
  await button(p,'Edit stop').click();
  await p.getByText(/Choose a city in Japan/).waitFor();
  assert.equal(await p.getByLabel('Map location',{exact:true}).count(),0);
@@ -286,7 +286,7 @@ test('local favorites and confirmed map pins follow the trip destination, not th
  await p.getByRole('button',{name:/^Show on map: /}).waitFor();
  for(const [i,place] of [[1,'Louvre'],[2,'Forbidden City']]){
   await p.goto(base+'/trip/pip/destination-'+i);
-  await options(p,'Morning outing').click();
+  await require('./my-plan-navigation.cjs').enterEditMode(p);await options(p,'Morning outing').click();
   await button(p,'Edit stop').click();
   const select=p.getByLabel('Map location',{exact:true});
   assert.deepEqual(await select.locator('option').allTextContents(),['No map location',place]);

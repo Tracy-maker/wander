@@ -53,7 +53,7 @@ for(const width of [320,390,768,1280]){
   await nav.getByRole('link',{name:'My Itinerary'}).click();
   assert.equal(await page.locator('select[aria-label=\"Itinerary day\"]').inputValue(),'d1');
   await page.getByRole('button',{name:'Calendar',exact:true}).waitFor();
-  await page.getByRole('button',{name:'Add stop',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Edit itinerary',exact:true}).waitFor();
   await require('./my-plan-navigation.cjs').chooseDay(page,'d2');
   await addStop(page);
   const form=page.getByRole('form',{name:'Add a stop',exact:true});
@@ -179,6 +179,7 @@ for(const width of [320,390,768,1024,1440,1920])test('My Itinerary keeps control
  const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin&&!new URL(r.request().url()).pathname.startsWith('/api/')?r.continue():r.abort());
  await seedRouteLayoutFixture(page);await page.goto(base+'/trip/pip/route-layout-fixture');
+ await require('./my-plan-navigation.cjs').enterEditMode(page);
  const toolbar=page.locator('.ww-studio-bar');
  const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true});
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
@@ -194,7 +195,7 @@ for(const width of [320,390,768,1024,1440,1920])test('My Itinerary keeps control
   await openPlanPage(page,'Map');await map.waitFor();
   assert.equal(await schedule.isVisible(),false);
   assert.ok((await map.boundingBox()).width>=Math.min(width,1440)*.70);
-  await openPlanPage(page,'Day');
+  await openPlanPage(page,'Day');await require('./my-plan-navigation.cjs').enterEditMode(page);
  }
  assert.ok(await height(calendar)>=44);
  await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
@@ -220,6 +221,7 @@ for(const width of [320,390,768,1280])for(const hasStay of [false,true])test('sa
  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({json:{places:[],cities:[]}}):r.continue());
  await page.addInitScript(hasStay=>localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'toolbar-fixture',name:'Paris test',destination:'Paris, France',source:'manual',currency:'EUR',budget:0,accommodation:hasStay?'Hotel de Paris':'',transport:hasStay?'Metro':'',startDate:'2027-01-16',days:[{id:'one',items:[{id:'one',title:'[[Paris/7th arrondissement#Q243',time:'10:30',category:'Sightseeing'}]}]}])),hasStay);
  await page.goto(base+'/trip/pip/toolbar-fixture');
+ await require('./my-plan-navigation.cjs').enterEditMode(page);
  const toolbar=page.locator('.ww-studio-bar');
  const add=toolbar.getByRole('button',{name:'Add stop',exact:true});
  const calendar=toolbar.getByRole('button',{name:'Calendar',exact:true});
@@ -352,9 +354,9 @@ for(const width of [320,390,834,1280])test('Overview actions look and behave lik
  await page.route('**/*',r=>new URL(r.request().url()).origin!==origin?r.abort():new URL(r.request().url()).pathname.startsWith('/api/')?r.fulfill({status:503,json:{}}):r.continue());
  await page.addInitScript(()=>{localStorage.setItem('wander.pip.itineraries.v1',JSON.stringify([{id:'overview-perth',name:'Perth',destination:'Perth, Australia',currency:'AUD',budget:200,startDate:'2026-12-15',source:'manual',days:[{id:'d1',day:1,items:[]}]}]));});
  await page.goto(base+'/trip/pip/overview-perth?view=overview');const region=page.getByRole('region',{name:'Overview',exact:true});await region.waitFor();
- const group=region.locator('.ww-overview-actions');const pip=group.getByRole('link',{name:'Plan with Pip',exact:true}),plan=group.getByRole('link',{name:'Open My Itinerary',exact:true}),memories=group.getByRole('link',{name:'Open My Memories',exact:true}),explore=group.getByRole('link',{name:'Explore Perth',exact:true});
- await explore.waitFor();assert.match(await pip.getAttribute('href'),/view=plan.*page=places.*#trip-pip-actions/);assert.match(await plan.getAttribute('href'),/view=plan/);assert.match(await memories.getAttribute('href'),/view=memories/);assert.match(await explore.getAttribute('href'),/attractions/);
- const bounds=await group.locator('a').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {x:r.x,y:r.y,w:r.width,h:r.height,bg:s.backgroundColor,border:s.borderTopWidth};}));assert.equal(bounds.length,5);assert.match(await group.getByRole('link',{name:'Trip settings'}).getAttribute('href'),/view=overview.*page=settings/);assert.ok(bounds.every(b=>b.h>=44&&b.border==='1px'));assert.notEqual(bounds[0].bg,bounds[1].bg);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ const group=region.locator('.ww-overview-actions');const plan=group.getByRole('link',{name:'Open My Itinerary',exact:true}),explore=group.getByRole('link',{name:'Explore Perth',exact:true});
+ await explore.waitFor();assert.equal(await group.getByRole('link',{name:'Plan with Pip',exact:true}).count(),0);assert.match(await plan.getAttribute('href'),/view=plan/);assert.equal(await group.getByRole('link',{name:'Open My Memories',exact:true}).count(),0);assert.match(await explore.getAttribute('href'),/attractions/);
+ const bounds=await group.locator('a').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {x:r.x,y:r.y,w:r.width,h:r.height,bg:s.backgroundColor,border:s.borderTopWidth};}));assert.equal(bounds.length,2);assert.equal(await page.getByRole("button",{name:"Trip settings",exact:true}).count(),1);assert.ok(bounds.every(b=>b.h>=44&&b.border==='1px'));assert.notEqual(bounds[0].bg,bounds[1].bg);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  if(width<560)assert.ok(bounds.slice(1).every((b,i)=>bounds[i].y+bounds[i].h<=b.y));else for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){const a=bounds[i],b=bounds[j];assert.ok(a.x+a.w<=b.x+1||b.x+b.w<=a.x+1||a.y+a.h<=b.y+1||b.y+b.h<=a.y+1,'actions may wrap in the right-hand overview column but cannot cover one another');}
  await plan.click();await page.waitForURL(/view=plan/);
 });

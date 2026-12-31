@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {stopAction}=require('./my-plan-navigation.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
@@ -31,7 +32,7 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
    await openPlanPage(page,'Day');
    for(const [title,place] of [['Go for a walk','park'],['Find lunch','cafe']]){
-    await page.getByLabel('Options for '+title,{exact:true}).click();
+    await enterTripEdit(page);await page.getByLabel('Options for '+title,{exact:true}).click();
     await page.getByRole('button',{name:'Edit stop',exact:true}).click();
     await page.getByRole('combobox',{name:'Map location'}).selectOption(place);
     await page.getByRole('button',{name:'Save stop',exact:true}).click();

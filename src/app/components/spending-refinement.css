@@ -40,3 +40,7 @@
 }
 @media(max-width:480px){.ww-receipt-details input,.ww-receipt-details select{font-size:16px}}
 .ww-money-periods :is(.ww-calendar-amount,.ww-calendar-none){display:block;line-height:1.5;font-size:var(--ww-control-size)}
+
+.ww-spending-budget-form label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}.ww-spending-budget-form input:not([type=checkbox]){min-height:var(--ww-target-min);font-size:16px}
+.ww-spending-budget-guidance{margin-top:12px;border-top:1px solid var(--ww-line)}
+@media(min-width:850px){.ww-spending-budget-guidance .ww-budget-target-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}}

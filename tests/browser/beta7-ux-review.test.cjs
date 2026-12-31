@@ -23,6 +23,7 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  const pin=page.getByRole('button',{name:/^Stop 1: Federation Square/});
  await pin.waitFor();
  await openPlanPage(page,'Day');
+ await require('./my-plan-navigation.cjs').enterEditMode(page);
  const add=page.getByRole('button',{name:'Add stop',exact:true});
  await add.focus();await page.keyboard.press('Enter');
  const entry=page.getByRole('button',{name:'Enter a place manually'});await entry.focus();await page.keyboard.press('Enter');
@@ -51,6 +52,7 @@ async function openSwitchedTrip(t,width,height){
 }
 for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip action remains easy to reach on the Find places bookmark at '+width,async t=>{
  const page=await openSwitchedTrip(t,width,height);
+ await require('./my-plan-navigation.cjs').enterEditMode(page);
  const addStop=page.getByRole('button',{name:'Add stop',exact:true});
  await addStop.waitFor();
  await openPlanPage(page,'Find places');

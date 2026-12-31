@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -42,7 +43,7 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  await p.getByRole('region',{name:'Itinerary',exact:true}).waitFor();
  if(await b(pip,'Close Pip panel').count())await b(pip,'Close Pip panel').click();
  else await p.goto(base+'/trip/pip/'+savedId);
- await p.getByLabel('Options for Sensō-ji',{exact:true}).click();
+ await enterTripEdit(p);await p.getByLabel('Options for Sensō-ji',{exact:true}).click();
  await b(p,'Remove stop').click();
  const box=p.getByRole('checkbox',{name:/Also remove Sensō-ji Temple/});
  assert.equal(await box.isChecked(),false);
@@ -52,12 +53,12 @@ test('confirmed Pip places save to favorites and removal can leave them there',a
  await openPlanPage(p,'Find places');
  await b(p,'Add Sensō-ji Temple to this day').click();
  await openPlanPage(p,'Day');
- await p.getByLabel('Options for Sensō-ji Temple',{exact:true}).click();
+ await enterTripEdit(p);await p.getByLabel('Options for Sensō-ji Temple',{exact:true}).click();
  await b(p,'Edit stop').click();
  await p.getByLabel('Time (optional)',{exact:true}).fill('19:30–21:00');
  await b(p,'Save stop').click();
  await p.getByRole('region',{name:'Schedule'}).getByText(/19:30–21:00/).waitFor();
- await p.getByLabel('Options for Sensō-ji Temple',{exact:true}).click();
+ await enterTripEdit(p);await p.getByLabel('Options for Sensō-ji Temple',{exact:true}).click();
  await b(p,'Remove stop').click();
  await p.getByRole('checkbox',{name:/Also remove Sensō-ji Temple/}).check();
  await b(p,'Confirm removal').click();

@@ -113,6 +113,13 @@ test('remaining spending guidance waits for uncertain lodging rather than subtra
  assert.equal(excluded.scopeSpent,0);
  assert.equal(excluded.spent,paid.amount,'the actual ledger keeps receipts outside the budget scope');
 });
+test('in-scope mixed currency pauses remaining daily guidance while preserving the actual ledger',()=>{
+ const foreign:Expense={id:'foreign',name:'Lunch purchase',day:'2030-12-31',amount:3600,currency:'JPY',category:'Food',itineraryId:'trip'};
+ const result=buildBudgetAllocation(plan,[paid,foreign],[stay],undefined,'2030-12-31','trip');
+ assert.equal(result.foreignCount,1);assert.equal(result.spent,paid.amount);assert.equal(result.remainingDailyTarget,null);assert.equal(result.remainingDailyTargetReason,'mixed-payments');
+ const excluded=buildBudgetAllocation({...plan,budgetScope:{accommodation:'excluded'}},[{...foreign,category:'Accommodation'}],[],undefined,'2030-12-31','trip');assert.notEqual(excluded.remainingDailyTarget,null);assert.equal(excluded.foreignCount,1);
+ assert.equal(foreign.currency,'JPY');assert.equal(foreign.amount,3600);
+});
 test('legacy and model-origin zero cannot become verified free admission; only matching sourced saved place evidence survives',()=>{
  const evidence={kind:'listed-free-admission',source:'Fixture listing',placeId:'park',recordedAt:'2030-01-01T00:00:00Z'};
  const raw={...base,days:[{items:[{title:'Park',time:'10:00',category:'Sightseeing',estimate:null,place:{id:'park',name:'Park',latitude:-33.87,longitude:151.2},priceEvidence:evidence}]}]};

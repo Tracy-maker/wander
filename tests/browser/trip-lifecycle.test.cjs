@@ -157,7 +157,7 @@ for(const mobile of [false,true])test('My Trip records visits, archives, downloa
  await lifecycle.getByRole('button',{name:'Confirm reopen'}).click();
  await lifecycle.getByText('Traveling',{exact:true}).waitFor();
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true}).click();
- await page.getByRole('button',{name:'Add stop',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Edit itinerary',exact:true}).waitFor();
  await page.getByRole('button',{name:'Previous day'}).click();
  await page.getByText('Review this day',{exact:true}).click();
  assert.equal(await page.getByRole('checkbox',{name:'Osaka Science Museum',exact:true}).isChecked(),true);
@@ -286,5 +286,5 @@ test('future days support planned entries, explicit payment and legacy actual da
  assert.equal(scheduled.amount,2500);assert.equal(scheduled.status,undefined);
  await page.getByRole('link',{name:'Tomorrow plan · Melbourne',exact:true}).click();
  await page.getByRole('heading',{name:'Day 1 · 2026-12-14'}).waitFor();
- assert.equal(await page.getByRole('button',{name:'Add stop',exact:true}).isEnabled(),true);
+ assert.equal(await page.getByRole('button',{name:'Edit itinerary',exact:true}).isEnabled(),true);
 });

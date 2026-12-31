@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {openPlanPage,addStop}=require('./my-plan-navigation.cjs');
 const {installArtworkFixture}=require('./fixtures/artwork-fixture.cjs');
 const {test}=require('node:test');
@@ -58,6 +59,7 @@ for(const width of [320,390,1280]){
   const details=page.getByRole('region',{name:'Itinerary',exact:true});
   await page.getByRole('heading',{name:'Our family trip',exact:true}).waitFor();
   await page.getByRole('heading',{name:'Day 1 · 2027-04-15',exact:true}).waitFor();
+  assert.equal(await details.locator('.ww-stop-options:visible').count(),0);await enterTripEdit(page);
   const add=details.getByRole('button',{name:'Add stop',exact:true});
   const first=page.getByRole('list',{name:'Stops for this day'}).getByRole('heading',{name:day1,exact:true});
   assert.ok((await add.boundingBox()).height>=43.9,'primary action must be easy to tap');
@@ -111,7 +113,7 @@ for(const width of [320,390,1280]){
   await page.getByLabel('Stop name',{exact:true}).fill('Temporary place');
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal(await page.getByRole('heading',{name:'Temporary place',exact:true}).count(),0);
-  await page.getByRole('button',{name:'Reorder stops',exact:true}).click();
+  await enterTripEdit(page);await page.getByRole('button',{name:'Reorder stops',exact:true}).click();
   await page.getByRole('button',{name:'Move Queen Victoria Market up'}).click();
   const titles=await page.getByRole('list',{name:'Stops for this day'}).getByRole('heading').allTextContents();
   assert.deepEqual(titles,['Queen Victoria Market','State Library']);

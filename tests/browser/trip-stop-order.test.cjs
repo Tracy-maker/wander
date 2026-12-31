@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {openPlanPage,addStop}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -37,7 +38,7 @@ test('desktop handle drags stop 3 to position 1 and updates numbered pins withou
  assert.equal(await lines.count(),0,'the map must not imply a route before one is checked');
  await openPlanPage(page,'Day');
  assert.equal(await page.locator('.ww-itinerary-grip:visible').count(),0);
- await button(page,'Reorder stops').click();
+ await enterTripEdit(page);await button(page,'Reorder stops').click();
  const source=button(page,'Drag '+names[2]+' to reorder');
  // Bring both the source grip and destination row into view before the pointer goes down.
  await schedule(page).evaluate(list=>list.scrollIntoView({block:'center',behavior:'instant'}));
@@ -67,7 +68,7 @@ test('desktop handle drags stop 3 to position 1 and updates numbered pins withou
  await button(page,'Next day').click();
  assert.deepEqual(await order(page),['Keep tomorrow intact']);
  await button(page,'Previous day').click();
- await page.getByLabel('Options for '+names[0],{exact:true}).click();
+ await enterTripEdit(page);await page.getByLabel('Options for '+names[0],{exact:true}).click();
  await button(page,'Remove stop').click();
  await button(page,'Confirm removal').click();
  assert.deepEqual(await order(page),[names[2],names[1]]);
@@ -82,7 +83,7 @@ test('touch reordering uses deliberate buttons with no visible draggable handles
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await seed(page);
  assert.equal(await page.locator('.ww-itinerary-grip:visible').count(),0);
- await button(page,'Reorder stops').tap();
+ await enterTripEdit(page);await button(page,'Reorder stops').tap();
  const up=button(page,'Move '+names[2]+' up');
  await up.tap();
  await page.waitForFunction(name=>document.activeElement?.getAttribute('aria-label')===name,'Move '+names[2]+' up');

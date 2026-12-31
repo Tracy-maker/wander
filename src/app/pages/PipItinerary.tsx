@@ -64,6 +64,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const requestedParams=new URLSearchParams(location.search);
  const workspace=requestedWorkspace==='plan'&&!requestedParams.has('page')&&location.state?.openDiscoveryMapDate===requestedParams.get('date')&&location.state?.openDiscoveryMapDate?'routes':requestedWorkspace;
  const [whatIfOpened,setWhatIfOpened]=useState(workspace==='what-if');
+ const [reviewToolsHost,setReviewToolsHost]=useState<HTMLDivElement|null>(null);
  useEffect(()=>{if(workspace==='what-if')setWhatIfOpened(true);},[workspace]);
  const bookmarkParams=new URLSearchParams(location.search);
  const bookmarkKey=bookmarkParams.get('page');
@@ -74,7 +75,7 @@ function ItineraryWorkspace({id}: {id: string}){
   const params=new URLSearchParams(location.search);
   params.set('view',page==='map'?'routes':page==='settings'?'overview':'plan');
   if(page==='map')params.delete('page');else params.set('page',page);
-  params.delete('review');
+  params.delete('review');params.delete('edit');
   return {pathname:location.pathname,search:params.toString()};
  };
  const [compactDate,setCompactDate]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(max-width:520px)').matches);
@@ -181,7 +182,7 @@ function ItineraryWorkspace({id}: {id: string}){
   });}catch{/* Preserve the old trip and retry only on a subsequent visit. */}
  },[id,destination,persistedCity,cachedCity,preview,archived]);
  const resolvingDestination=Boolean(destination&&!mapCity&&lookupFinished!==destination);
- const weather=useTripForecast(workspace!=='plan'||preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
+ const weather=useTripForecast((workspace!=='plan'&&workspace!=='what-if')||preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
  if(!plan)return <Navigate to="/trip" replace/>;
  const dateOverlaps=preview?[]:tripDateOverlaps(plan,plans,true);
  function startWithoutDoubleTravel(reopening=false){
@@ -448,11 +449,11 @@ function ItineraryWorkspace({id}: {id: string}){
    <Link to={planPageTo('day')} state={location.state} preventScrollReset>← Back to itinerary</Link>
   </nav>;
  return <TripWorkspaceFrame workspace={workspace} page={planPage} title={preview?sampleMelbourneDestination:plan.name||plan.destination} sample={preview} metadata={<>
-   {plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
-   {plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
-   {!preview&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{' · '+travelerCount+(travelerCount===1?' traveler':' travelers')} · {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</p>}
+   {workspace==='overview'&&plan.departureCity&&<p><strong>From:</strong> {tripCityLabel(plan.departureCity)||plan.departureCity}</p>}
+   {workspace==='overview'&&plan.arrival?.departureDate&&<p>Depart {plan.arrival.departureDate} · Arrive {plan.arrival.date}{plan.arrival.time?' at '+plan.arrival.time+' local time':''}</p>}
+   {!preview&&workspace==='overview'&&<p>{(mapCity&&tripCityLabel(mapCity.name,mapCity.country))||tripCityLabel(plan.destination)||plan.destination}{' · '+travelerCount+(travelerCount===1?' traveler':' travelers')} · {dates[0]}{dates.length>1?' to '+dates[dates.length-1]:''}</p>}
    {preview&&<p>Sample data only. Edits are not saved. Times, costs and journal notes are examples.</p>}
-   {!preview&&plan.budgetIntent==='free'&&<p className="ww-small">Free activities only</p>}
+   {!preview&&workspace==='overview'&&plan.budgetIntent==='free'&&<p className="ww-small">Free activities only</p>}
  </>} notice={<>
   {!preview&&id&&location.state?.justSavedTrip===id&&<div className="ww-trip-saved">
    <span className="ww-trip-saved-icon" aria-hidden="true">✓</span>
@@ -463,14 +464,14 @@ function ItineraryWorkspace({id}: {id: string}){
   {!preview&&!archived&&workspace!=='memories'&&journeyDatesPassed(plan,localStorage,now)&&
    <p className="ww-trip-inline"><strong>Your travel dates have passed.</strong> Your itinerary is still here. <Link to="?view=memories" style={{textDecoration:"underline"}}>Review your memories</Link> whenever you’re ready.</p>}
   {preview&&workspace==='overview'&&<SampleOverview plan={plan}/>}
-  {!preview&&workspace==='overview'&&planPage!=='settings'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
+  {!preview&&workspace==='overview'&&<ItineraryWorkspaceOverview plan={plan} dates={dates} preview={preview} stage={lifecycle.life?.stage} travelers={travelerCount} city={mapCity}/>}
   {(workspace==='plan'||workspace==='routes')&&<>
   {!showDay&&!showMap&&!preview&&bookmarks}
   <TripDateOverlapNotice overlaps={dateOverlaps}/></>}
   <ItineraryDayWorkspace
    trip={{id,plan,preview,archived,mapCity,resolvingDestination,places,events,emptyTrip}}
    day={{active,datedActive,dates,date,dayIndex,today,evening,hasVisitedStops,isArrivalDay}}
-   navigation={{bookmarks,showDay,showMap,compactDate,planPage,location,navigate,planPageTo,requestedDate,actionHead,selectDay,openDay}}
+   navigation={{bookmarks,showDay,showMap,showOverview:workspace==='overview'&&!preview,reviewToolsHost,compactDate,planPage,location,navigate,planPageTo,requestedDate,actionHead,selectDay,openDay}}
    accommodation={{stayScope,usableStayScope,stayScopeKey,stayResult,saveStays,hasGuestStayCopy,copyGuestStays,incomingStay,clearStayHandoff,
     downloadStayBackup,stayAnchors,stayChoice,stayChoiceKey,unconfirmedStayEndpoint,chooseStay}}
    form={{editor,stopDraft,moveDraft,placePicker,fixedEventStops,selectOptions,eligibleMoveOptions,removalFavorite,unfavorite,setUnfavorite}}
@@ -493,15 +494,14 @@ function ItineraryWorkspace({id}: {id: string}){
     onCity={city=>{setOpenPipAfterCity(true);placePicker.onCity(city);cancelEditor();}} onCancel={cancelEditor} onSave={()=>{}}/>}
   </section>}
 
-  {workspace==='overview'&&planPage==='settings'&&<>
-  <nav className="ww-plan-actions" aria-label="Trip settings navigation"><TripOverviewLink active={workspace}/></nav>
+  {!preview&&workspace==='overview'&&<details className="ww-panel ww-workspace-card ww-overview-settings" open={planPage==='settings'||undefined}><summary className="ww-control" data-variant="secondary" role="button">Trip settings</summary>
   <ItineraryPlanSettings visible
    trip={{id,plan,plans,preview,archived,travelerCount,dateOverlaps}}
    editor={{arrivalEdit,setArrivalEdit,dateError,setDateError,editStartDate,confirmArrivalEdit,update}}
-   actions={{navigate,saveOffline,removePlan,budgetLink,showBudget,newPipDialog,newPipOpen,setNewPipOpen}}
+   actions={{navigate,saveOffline,removePlan,budgetLink:"?view=spending&date="+encodeURIComponent(date),showBudget,newPipDialog,newPipOpen,setNewPipOpen}}
    feedback={{message,error,downloadNote}}/>
 
-  </>}
+  </details>}
   {preview&&workspace==='routes'&&<SampleRoute plan={plan} dayIndex={dayIndex} onDayChange={selectDay}/>}
   {preview&&workspace==='what-if'&&<SampleWhatIf key={active.id} plan={plan} dayIndex={dayIndex} onDayChange={selectDay} onApply={items=>update({days:plan.days.map(day=>day.id===active.id?{...day,items}:day)})}/>}
   {preview&&workspace==='spending'&&<SampleSpending plan={plan}/>}
@@ -511,6 +511,7 @@ function ItineraryWorkspace({id}: {id: string}){
     <StopForm key={stop.id} stop={stop} {...placePicker} locationOnly currency={plan.currency} onCancel={cancel}
      onSave={entry=>{if(entry.place)save(entry.place);}}/>}/>
   </Suspense>}
+  {!preview&&workspace==='what-if'&&<div ref={setReviewToolsHost}/>}
   {!preview&&workspace==='spending'&&<ItinerarySpendingSummary key={stayScopeKey+':'+plan.id} stays={stayResult.ok?stayResult.stays:null} stayRevision={stayResult.ok?stayResult.revision:null} canWriteStays={currentScope} onSaveStays={archived||preview||!stayResult.ok?undefined:(rows,revision)=>saveStays(rows,true,revision).ok} plan={plan} day={date} expenses={preview?[]:storageReadError?null:trip.expenses} sample={preview} editing={paymentEdit?.record.itineraryId===plan.id?paymentEdit:null} setEditing={setPaymentEdit}/>}
   {!preview&&workspace==='memories'&&<>  <section id="trip-workspace-memories" className="ww-workspace-memories" aria-labelledby="trip-workspace-memories-heading">
    <h2 id="trip-workspace-memories-heading" data-workspace-heading tabIndex={-1}>My Memories</h2>

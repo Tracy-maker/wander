@@ -79,6 +79,7 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
  const dragging=useRef<string|null>(null);
  const [drop,setDrop]=useState<{id:string;side:Side}|null>(null);
  const canReorder=Boolean(onReorder&&items.length>1);
+ useEffect(()=>{if(!canReorder)setShowOrder(false);},[canReorder]);
  function step(index:number,delta:-1|1,button:HTMLButtonElement){
   const item=items[index],anchor=items[index+delta];
   if(!item||!anchor)return;
@@ -164,11 +165,10 @@ export default function ItineraryDayMap({items,children,city,destinationName,res
 
      {canReorder&&<button type="button" className="ww-secondary ww-order-toggle" aria-pressed={showOrder} aria-controls="ww-trip-stop-list" onClick={()=>setShowOrder(current=>!current)}>{showOrder?'Done reordering':'Reorder stops'}</button>}
     </div>
-    {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or use <strong>Add stop</strong> to make a plan.</p>}
+    {!items.length&&<p className="ww-itinerary-empty">No stops planned. Leave this day open or choose <strong>Edit itinerary</strong> to add stops.</p>}
     {panel===undefined?<ScrollablePanel label="Daily schedule list" initialItems={3} resetKey={routeDate} mobileOnly>{stopList}</ScrollablePanel>:stopList}
     {panel!=='day'&&scheduleFooter}
    </section>
-   {panel==='day'&&(!mobile||scheduleFooter)&&<aside className="ww-itinerary-day-brief" aria-label="Day overview">{!mobile&&<><h3>Day at a glance</h3><dl><div><dt>Planned stops</dt><dd>{items.length}</dd></div><div><dt>Times to confirm</dt><dd>{items.filter(item=>!/^\d{2}:\d{2}$/.test(item.time??'')).length}</dd></div><div><dt>Locations to confirm</dt><dd>{items.length-stops.length}</dd></div></dl></>}{scheduleFooter}</aside>}
    {panel==='map'&&!mobile&&routeToggleHost&&createPortal(routeToggle,routeToggleHost)}
    {panel==='map'&&<aside hidden={!mobile&&!!routeToggleHost&&!routeListOpen} className="ww-routes-stop-drawer ww-panel" aria-label="Map stops">{(mobile||!routeToggleHost)&&routeToggle}<ol id="ww-route-stop-list" hidden={!routeListOpen} className="ww-routes-stop-list ww-itinerary-stops">{items.map((item,index)=>{const pinned=stops.some(stop=>stop.id===item.id),title=itineraryDisplayTitle(item.title).title;return <li key={item.id} id={'ww-route-stop-'+item.id} className={selected===item.id?'ww-active-itinerary-stop':''}><button type="button" className="ww-route-stop-focus" disabled={!pinned} aria-pressed={pinned?selected===item.id:undefined} onClick={()=>selectStop(item.id)}><span className="ww-itinerary-index">{index+1}</span><span><strong>{title}</strong><small>{item.time||'Time not set'} · {pinned?item.category:'No map pin'}</small></span></button>{!pinned&&onOpenItinerary&&<button type="button" className="ww-control" data-variant="text" onClick={onOpenItinerary}>Confirm in itinerary</button>}</li>})}</ol></aside>}
    {(panel===undefined||panel==='map'||mapOpened)&&<section hidden={panel!==undefined&&panel!=='map'} className="ww-itinerary-map-pane ww-route-map-pane" aria-label={panel!==undefined?undefined:"Map of this day's confirmed stops"}>

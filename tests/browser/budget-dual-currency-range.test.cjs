@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['127.0.0.1','localhost'].includes(base.hostname));
-for(const width of [320,390,1280])test('dual-currency daily planning range persists and fits '+width,async t=>{
+for(const width of [320,390,1280])test('dual-currency daily planning target persists and fits '+width,async t=>{
  const browser=await chromium.launch(process.env.WW_TEST_CHROMIUM?{executablePath:process.env.WW_TEST_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']}:{});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},timezoneId:'Australia/Melbourne',reducedMotion:'reduce'});
  page.setDefaultTimeout(20000);
@@ -25,28 +25,26 @@ for(const width of [320,390,1280])test('dual-currency daily planning range persi
   localStorage.setItem('wander.pip.review-draft.v1.budget-fx',JSON.stringify({id:'budget-fx',kind:'chat',updated:Date.now(),persistent:true,plan}));
  });
  await page.goto(base.origin+'/trip/draft/budget-fx');
- const stops=page.getByRole('region',{name:'Review suggested stops'}),card=stops.getByRole('region',{name:'Suggested daily spending range'}).first();
+ const stops=page.getByRole('region',{name:'Review suggested stops'}),card=stops.getByRole('region',{name:'Daily spendable target'}).first();
  await card.getByText(/AUD/).first().waitFor();
  await card.getByText(/ExchangeRate-API/).waitFor();
  assert.match(await card.innerText(),/Budget currency\s+JPY/);assert.match(await card.innerText(),/Local currency\s+AUD/);assert.match(await card.innerText(),/Reserve excluded: JPY 5,000 ≈ AUD 50\.00/);
  assert.ok(await card.evaluate(e=>e.scrollWidth<=e.clientWidth+1));assert.equal(rateCalls,1);
  // Verify that subsequent day and nested budget section reuse the same quote.
  await stops.locator('summary').filter({hasText:'Day 2'}).click();
- await stops.getByRole('region',{name:'Suggested daily spending range'}).nth(1).getByText(/ExchangeRate-API/).waitFor();
+ await stops.getByRole('region',{name:'Daily spendable target'}).nth(1).getByText(/ExchangeRate-API/).waitFor();
  await page.getByText('Review category and daily budget targets',{exact:true}).click();assert.equal(rateCalls,1);
  if(process.env.WW_BUDGET_SCREENSHOTS){await card.screenshot({path:process.env.WW_BUDGET_SCREENSHOTS+'/draft-card-'+width+'.png'});}
  await page.getByLabel('Departure city',{exact:true}).fill('Tokyo, Japan');
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();await page.waitForURL('**/trip/pip/*');
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);assert.equal(saved.currency,'JPY');assert.equal(saved.budget,100000);
- const schedule=page.getByRole('complementary',{name:'Day overview'});const note=schedule.getByRole('region',{name:'Suggested daily spending range'});await note.getByText(/ExchangeRate-API/).waitFor();
- assert.match(await note.innerText(),/JPY/);assert.match(await note.innerText(),/AUD/);assert.ok(await note.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
- if(process.env.WW_BUDGET_SCREENSHOTS){await schedule.screenshot({path:process.env.WW_BUDGET_SCREENSHOTS+'/my-plan-day-'+width+'.png'});}
- await page.getByRole('button',{name:'Next day',exact:true}).click();await page.getByRole('heading',{name:/Day 2/}).waitFor();await schedule.getByRole('region',{name:'Suggested daily spending range'}).getByText(/ExchangeRate-API/).waitFor();
+ assert.equal(await page.getByRole('region',{name:'Daily spendable target'}).count(),0,'Saved itinerary is not a budget dashboard');
+ await page.getByRole('button',{name:'Next day',exact:true}).click();await page.getByRole('heading',{name:/Day 2/}).waitFor();assert.equal(await page.getByRole('region',{name:'Daily spendable target'}).count(),0);
  await page.goto(base.origin+'/trip/pip/'+saved.id+'?view=spending');
  await page.getByText('Budget guidance and targets',{exact:true}).click();
  const budget=page.getByRole('region',{name:'Structured trip budget'});await budget.getByText('Daily spending targets',{exact:true}).click();
- const savedCard=budget.getByRole('region',{name:'Suggested daily spending range'}).first();await savedCard.getByText(/ExchangeRate-API/).waitFor();
- assert.match(await savedCard.innerText(),/Budget currency\s+JPY/);assert.match(await savedCard.innerText(),/Local currency\s+AUD/);assert.ok(await savedCard.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ const savedCard=budget.getByRole('region',{name:'Daily spendable target'}).first();await savedCard.getByText(/ExchangeRate-API/).waitFor();
+ assert.match(await savedCard.innerText(),/Budget currency\s+JPY/);assert.match(await savedCard.innerText(),/Local currency\s+AUD/);assert.doesNotMatch(await savedCard.locator('.ww-day-range-values').innerText(),/\d–\d/);assert.ok(await savedCard.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  if(process.env.WW_BUDGET_SCREENSHOTS){await savedCard.screenshot({path:process.env.WW_BUDGET_SCREENSHOTS+'/saved-card-'+width+'.png'});}
  assert.equal(providerCalls,0);
 });

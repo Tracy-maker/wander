@@ -36,6 +36,7 @@ for (const width of [390,1280]) test('the day and replacement option come first 
  });
  assert.equal(first,true);
  const before=await page.evaluate(()=>localStorage.getItem('wander.pip.itineraries.v1'));
+ await require('./my-plan-navigation.cjs').enterEditMode(page);
  const menu=page.getByLabel('Options for Tokyo Trip Garden',{exact:true});await menu.click();
  const trigger=page.getByRole('button',{name:'Change place for Tokyo Trip Garden'});
  await trigger.focus();
