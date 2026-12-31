@@ -5,7 +5,7 @@ import {Link,useLocation} from 'react-router-dom';
 import {FiCalendar,FiInfo,FiMapPin,FiTrash2} from 'react-icons/fi';
 import {groupFavoriteCities,groupFavoriteCountries,OTHER_CITY} from '../../utils/favoriteCities.mjs';
 import type {SavedPlace} from '../../utils/tripPlan.mjs';
-import {eventDatesLabel,isAccommodationFavorite} from '../../utils/tripPlan.mjs';
+import {eventDatesLabel,eventListedClock,isAccommodationFavorite} from '../../utils/tripPlan.mjs';
 import {readItineraries} from '../../utils/pipItinerary.mjs';
 import {readTripLifecycle} from '../../utils/tripLifecycle.mjs';
 import {favoriteTripDay,favoriteTripCity} from '../../utils/itineraryFavorites';
@@ -48,7 +48,7 @@ function FavoriteCard({place:p,onRemove}: {place:SavedPlace; onRemove:(id:string
    <button type="button" className="ww-secondary ww-favorite-remove" aria-label={'Remove saved '+p.name} title="Remove favorite" onClick={()=>{if(window.confirm('Remove this favorite?'))onRemove(p.id);}}><FiTrash2 aria-hidden="true"/></button>
   </div>
   <h5>{p.name}</h5><p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{p.address||'Street address unavailable'}</span></p>
-  {dates&&<small className="ww-favorite-date"><FiCalendar aria-hidden="true"/>Listed dates: {dates}</small>}
+  {dates&&<small className="ww-favorite-date"><FiCalendar aria-hidden="true"/>Listed dates: {dates}{eventListedClock(p)?' · '+eventListedClock(p)+' local time':''}</small>}
   <div className="ww-favorite-actions">
    <a href={p.url||'https://www.google.com/search?q='+encodeURIComponent([p.name,p.address].filter(Boolean).join(' '))} target="_blank" rel="noreferrer"><FiInfo aria-hidden="true"/>{p.url?'Details':'Search details'}</a>
    {(p.address||(Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)))&&<a href={directions(p)} target="_blank" rel="noreferrer"><FiMapPin aria-hidden="true"/>Directions</a>}

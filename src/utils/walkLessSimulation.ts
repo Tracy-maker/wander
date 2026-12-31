@@ -22,7 +22,7 @@ type Ready=Readonly<{
  changes:readonly StopChange[];order:readonly string[];checked:number;skipped:number;segment?:WalkScope; includesAccommodation?:boolean; accommodationIncomplete?:boolean; includeHotelDeparture?:boolean; remainingOnly?:boolean;
 }>;
 export type WalkLessResult=Ready|
- {status:'unavailable';reason:'protected-day'|'missing-pins'|'uncertain-times'|'select-stops'|'coverage'|'accommodation'}|
+ {status:'unavailable';reason:'protected-day'|'missing-pins'|'uncertain-times'|'select-stops'|'coverage'|'accommodation'|'non-walking'}|
  Readonly<{status:'unchanged';reason:'no-shorter-option'|'original-time-conflict';original:WalkMetric;alternative:WalkMetric;checked:number;skipped:number;segment?:WalkScope;includesAccommodation?:boolean;accommodationIncomplete?:boolean;includeHotelDeparture?:boolean;remainingOnly?:boolean}>;
 type Undo=Readonly<{tripId:string;dayId:string}>;
 type Proof={original:string;scope:string;context:string;before:SavedItinerary['days'];after:SavedItinerary['days'];expires:number;latestDeparture?:number;allowed:boolean};
@@ -58,6 +58,10 @@ function evidenceRows(items:readonly EditableActivity[],c:SimulationContext,life
 export async function simulateWalkLess(
  plan:SavedItinerary,life:Scope,c:SimulationContext,lookup:WalkLookup,signal:AbortSignal,
 ):Promise<WalkLessResult>{
+ // Do not measure a driving itinerary as if its saved transport were
+ // walking. This optimizer preserves the selected mode; no hidden mode
+ // change or driving-distance claim can become a walking saving.
+ if(plan.transport.trim()&&!/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim()))return {status:'unavailable',reason:'non-walking'};
  const originalStamp=stamp(plan),originalScope=scopeOf(life),originalContext=contextOf(c);
  const selected=whatIfDay(plan,life,c);
  if(!selected)return {status:'unavailable',reason:'protected-day'};

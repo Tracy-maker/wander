@@ -56,6 +56,18 @@ export async function proposeAdaptiveDay(plan:SavedItinerary,life:Life,c:Simulat
  if(!valid(start)||!valid(deadline)||start>=deadline||(request.kind==='sleep'&&start<=firstTime))return no('Choose a valid start and a later finish time.');
  const active=date===c.localToday;
  if(active&&deadline<=c.localMinute!)return no('Choose a finish time later than now at your destination.');
+ // A reserved meal remains protected, but a later meal cannot silently
+ // disappear from the requested end-of-day calculation. Unlike Skip,
+ // Sleep more and Less time have explicit clock limits.
+ if(request.kind!=='skip'){
+  const outsideMeal=original.find(i=>isUnpinnedMealSlot(i)&&!whatIfStopStarted(i,date,c)&&slotById.get(i.id)!.until>deadline);
+  if(outsideMeal)return no('The protected stop (meal break) '+outsideMeal.title+' ('+outsideMeal.time+') extends beyond '+clock(deadline)+'. Choose a later finish to keep it.');
+  const fixedOutside=original.find(i=>!isUnpinnedMealSlot(i)&&!whatIfStopStarted(i,date,c)&&!movable(i)&&
+   (slotById.get(i.id)!.from<start||slotById.get(i.id)!.until>deadline));
+  if(fixedOutside)return no('The requested '+(request.kind==='sleep'?'start '+clock(start)+' and finish '+clock(deadline):'finish '+clock(deadline))+
+   ' cannot fit protected stop '+fixedOutside.title+' ('+fixedOutside.time+'). Keep this stop unchanged and choose another time.');
+
+ }
  const arrival=plan.arrival?.date===date&&plan.arrival.planThatDay?dayTimeSlot(plan.arrival.time??''):undefined;
  if(arrival===null)return no('Check the local arrival time first.');
  // Stay return participates only when selected. The existing review also
@@ -158,7 +170,7 @@ export async function proposeAdaptiveDay(plan:SavedItinerary,life:Life,c:Simulat
   if(!missingRoutes||request.kind!=='sleep')return null;
   const partial=proposeSleepAdjustment(plan,life,c,start,preferredIds);
   if(partial.status!=='ready'||!partial.items.every(i=>isUnpinnedMealSlot(i)||whatIfStopStarted(i,date,c)||(itinerarySlot(i)?.until??1440)<=deadline))return null;
-  return {...partial,previewOnly:'Route timing is not verified. This is a schedule-only preview, not a confirmed finish time.',
+  return {...partial,scheduleFinishBy:deadline,previewOnly:'Route timing is not verified. This is a schedule-only preview, not a confirmed finish time.',
    details:[...(partial.details??[]),'The new walking connections must be checked before applying.']};
  }
  let result:EditableActivity[]|null=null;
@@ -184,7 +196,7 @@ export async function proposeAdaptiveDay(plan:SavedItinerary,life:Life,c:Simulat
    const fixedOutside=retained.some(i=>!whatIfStopStarted(i,date,c)&&!isUnpinnedMealSlot(i)&&
     (slotById.get(i.id)!.from<start||slotById.get(i.id)!.until>deadline));
    if(dropped.length&&retained.some(i=>!isUnpinnedMealSlot(i)&&!whatIfStopStarted(i,date,c))&&!fixedOutside){
-    return {status:'ready',items:retained,summary:'Keep the visits within your chosen time window; route timing is still pending.',
+    return {status:'ready',items:retained,scheduleFinishBy:deadline,summary:'Keep the visits within your chosen time window; route timing is still pending.',
      details:['The saved times stay unchanged.','Set aside: '+dropped.map(i=>i.title).join(', ')+'.','Connections and the requested finish are not verified.'],
      previewOnly:'Not all connections could be checked; this plan is only a preview, not a verified finish time.'};
    }
@@ -203,6 +215,7 @@ export async function proposeAdaptiveDay(plan:SavedItinerary,life:Life,c:Simulat
  request.kind==='sleep'?'Start at '+clock(start)+(request.flexibleEnd?'; keep the finish flexible.':'; finish by '+clock(deadline)+'.'):
  'Finish by '+clock(deadline)+' with '+result.filter(i=>!isUnpinnedMealSlot(i)).length+' visits.';
  return {status:'ready',items:result,summary,
+  ...(request.kind!=='skip'?{scheduleFinishBy:deadline}:{}),
   ...(request.kind!=='skip'&&needsReturn?{finishBy:deadline}:{}),
   details:[...(firstVisit?['First remaining visit: '+firstVisit.time+'.']:[]),...(ending?['Last visit: '+ending.time+'.']:[]),
    ...(removed.length?['Keep for later: '+removed.map(i=>i.title).join(', ')+'.']:[]),
@@ -224,6 +237,8 @@ export function proposeClockWindowDraft(plan:SavedItinerary,life:Life,c:Simulati
  const end=request.finishBy;
  if(!valid(start)||!valid(end)||start>=end)return no('Choose a valid start and a later finish time.');
  const slots=original.map(itinerarySlot);
+ const lateMeal=original.find((item,i)=>isUnpinnedMealSlot(item)&&!whatIfStopStarted(item,date,c)&&(!slots[i]||slots[i]!.until>end));
+ if(lateMeal)return no('The protected stop (meal break) '+lateMeal.title+' ('+(lateMeal.time||'time not set')+') cannot be kept within the requested finish. Choose a later finish or check its time.');
  const movable=(item:EditableActivity)=>c.movableIds.includes(item.id)&&!stopChangeProtection(item,life,c,plan,date);
  const completed=(item:EditableActivity)=>whatIfStopStarted(item,date,c);
  const target=clock(request.kind==='sleep'?start:end);
@@ -260,6 +275,7 @@ export function proposeClockWindowDraft(plan:SavedItinerary,life:Life,c:Simulati
    ...(shifted.length?['Move: '+shifted.map(item=>item.title).join(', ')+'.']:[]),
    ...(removed.length?['Set aside: '+removed.map(item=>item.title).join(', ')+'.']:[]),
    'Fixed, booked, already-started and recorded payments remain unchanged.'],
+  scheduleFinishBy:end,
   ...(request.kind==='sleep'||request.returnToStay!==false?{finishBy:end}:{}),
   ...(unknownProtected||c.stay?.start&&request.kind==='sleep'?{previewOnly:'A protected visit duration or departure time still needs checking. The requested window is not verified.'}:{})};
 }
@@ -333,6 +349,7 @@ export async function proposeWalkGoal(plan:SavedItinerary,life:Life,c:Simulation
  // Return the exact checked proposal with its valid review proof intact. The
  // result's summary is presentation only; save still verifies the fresh trip.
  const met=goalMinutes!==undefined?bestSeconds>=goalMinutes*60:bestGain>=goalMetres;
- const chosen={...best.proposal,summary:best.proposal.summary+(met?'':' This improves the walk but does not meet your full goal.')};
+ const chosen={...best.proposal,summary:best.proposal.summary+(met?'':' This improves the walk but does not meet your full goal.'),
+  details:[...(best.proposal.details??[]),...(best.mealDetourUnverified?['The reduction is for verified connections between mapped stops only; meal detours and whole-day walking cannot be confirmed.']:[])]};
  return chosen;
 }

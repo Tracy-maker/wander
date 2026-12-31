@@ -28,7 +28,7 @@ import type {SavedPlace} from '../../utils/tripPlan.mjs';
 import {favoriteMatchesPlace,stopMatchesFavorite,withLegacyEventDates} from '../../utils/itineraryFavorites';
 import {coordinate} from '../../utils/mapData.mjs';
 import {distanceKm} from '../../utils/discovery.mjs';
-import {tripDiscoveryLink} from '../../utils/discoveryTrip';
+import {tripDiscoveryLink,discoveryTripActivity,addDiscoveryActivity} from '../../utils/discoveryTrip';
 import {downloadOfflineTrip} from '../../utils/offlineItinerary.mjs';
 import {finishTrip,readTripLifecycle,startOrReopenTrip,tripReviewClock} from '../../utils/tripLifecycle.mjs';
 import {TripLifecyclePanel,useTripLifecycle} from '../components/TripLifecycle';
@@ -350,7 +350,7 @@ function ItineraryWorkspace({id}: {id: string}){
   const pin=point&&mapCity&&distanceKm(mapCity,point)<=40
    ?{id:place.id,name:place.name,latitude:point.lat,longitude:point.lng}:undefined;
   const reason=alreadyAdded?'Added':!eligible?'Not listed for this day':'Add to day';
-  return <li key={place.id} ref={highlighted?favoriteFocus:undefined} tabIndex={highlighted?-1:undefined} className={highlighted?'ww-favorite-handoff':''}><div><strong>{place.name}</strong>{place.address&&<small>{place.address}</small>}{eventListing&&<small>Listed dates: {eventDatesLabel(eventListing)}</small>}</div>
+  return <li key={place.id} ref={highlighted?favoriteFocus:undefined} tabIndex={highlighted?-1:undefined} className={highlighted?'ww-favorite-handoff':''}><div><strong>{place.name}</strong>{place.address&&<small>{place.address}</small>}{eventListing&&<small>Listed dates: {eventDatesLabel(eventListing)}{eventListing.listedTime?' · '+discoveryTripActivity(place).time+' local time · check travel in Routes':''}</small>}</div>
    <button type="button" className="ww-secondary" disabled={alreadyAdded||!eligible||(!isEvent&&!pin)}
      aria-label={alreadyAdded?place.name+' already on this day':!eligible?place.name+' is not listed for this day':'Add '+place.name+' to this day'}
      onClick={()=>changeDays((days,current)=>{
@@ -358,7 +358,7 @@ function ItineraryWorkspace({id}: {id: string}){
       if(index<0||current.destination!==destinationBeforeEdit)throw Error('This trip changed. Choose a day again.');
       if(!canPlan(place,tripDate(current.startDate,index)))throw Error('This event is not listed for this day.');
       if(duplicate(days[index]))throw Error('This place is already on this day.');
-      return addTripStop(days,active.id,{title:place.name,time:'',category:place.kind==='food'?'Food':isEvent?'Event':'Sightseeing',estimate:null,...(pin?{place:pin}:{}),...(eventListing?{eventListing}:{})});
+      return addDiscoveryActivity(days,active.id,{...discoveryTripActivity(place),place:pin});
      },place.name+' added to this day.')}>{reason}</button>
   </li>;
  }

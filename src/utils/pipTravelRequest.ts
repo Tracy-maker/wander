@@ -9,7 +9,7 @@ import type {PlanningTurn} from './pipPlanningContext.ts';
 export function pipTravelRequest(question:string,history:PlanningTurn[]|null){
  const excluded=(q:string,english:string,chinese:string)=>new RegExp("(?:\\b(?:avoid|skip|no|not|do not want|don[’']t want|don[’']t like)\\s+(?:any\\s+)?(?:"+english+")\\b)|(?:不要|不喜欢|避开|不去)(?:"+chinese+")","iu").test(q);
  const turns=[...(history??[]),{role:'user' as const,content:question}];
- let destination:string|undefined,departureCity:string|undefined,accessibility:TripPreferences['accessibility'],sightInterests:NonNullable<TripPreferences['sightInterests']>=[],excludedSights=new Set<NonNullable<TripPreferences['sightInterests']>[number]>(),excludedFood=new Set<string>(),accessibilityBlocked=false,food:TripPreferences['food']='',sight:TripPreferences['sight']='',pace:TripPreferences['pace'];
+ let destination:string|undefined,departureCity:string|undefined,accessibility:TripPreferences['accessibility'],sightInterests:NonNullable<TripPreferences['sightInterests']>=[],excludedSights=new Set<NonNullable<TripPreferences['sightInterests']>[number]>(),excludedFood=new Set<string>(),accessibilityBlocked=false,food:TripPreferences['food']='',sight:TripPreferences['sight']='',pace:TripPreferences['pace'],visitExperience:TripPreferences['visitExperience'];
  for(let i=turns.length-1;i>=0;i--){
   if(turns[i].role!=='user')continue;
   const q=normalizePipDayPlanRequest(turns[i].content).replace(/，/g,',').trim();
@@ -61,9 +61,13 @@ export function pipTravelRequest(question:string,history:PlanningTurn[]|null){
   sightInterests=[...new Set([...sightInterests,...positive])];
   if(!accessibility&&excluded(q,'wheelchair|step[- ]free|mobility aid|accessible travel','轮椅|无障碍'))accessibilityBlocked=true;
   if(!accessibility&&!accessibilityBlocked&&!excluded(q,'wheelchair|step[- ]free|mobility aid|accessible travel','轮椅|无障碍')&&/\b(?:wheelchair|step[- ]free|mobility aid|accessible travel)\b|轮椅|无障碍/iu.test(q))accessibility='step-free';
+  if(!visitExperience){
+   if(/\b(?:returning visit|return visit|been there before|been to .{1,35} before|not my first (?:time|visit))\b|不是第一次|去过这里|再次到访/iu.test(q))visitExperience='returning';
+   else if(/\b(?:my first (?:visit|time)|first visit|first time visiting|never been to)\b|第一次(?:去|到|访问|旅行)/iu.test(q))visitExperience='first';
+  }
   if(!pace&&/\b(?:walk less|less walking|relaxed|slow pace|easy pace)\b|少走路|慢节奏/iu.test(q))pace='relaxed';
  }
- return {destination,departureCity,preferences:validateTripPreferences({food,sight,pace:pace??(accessibility?'relaxed':undefined),sightInterests,accessibility})};
+ return {destination,departureCity,preferences:validateTripPreferences({food,sight,pace:pace??(accessibility?'relaxed':undefined),sightInterests,accessibility,visitExperience})};
 }
 export function matchesRequestedDestination(requested:string|undefined,returned:string){
  return !requested||tripCityLabel(returned).normalize('NFKC').toLowerCase()===requested.normalize('NFKC').toLowerCase();

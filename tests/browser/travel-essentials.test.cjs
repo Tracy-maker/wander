@@ -48,6 +48,8 @@ for(const width of [320,390,1440])test('Travel Essentials opens one tool, keeps 
  await page.waitForURL('**/travel-essentials');
  const tools=page.getByRole('navigation',{name:'Travel Essentials tools'});
  assert.equal(await tools.getByRole('link',{name:'Weather',exact:true}).getAttribute('aria-current'),'page');
+ assert.notEqual(await tools.getByRole('link',{name:'Weather',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),await tools.getByRole('link',{name:'World Clock',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),'Selected travel tool shares the visible My Trip tab state');
+
  assert.equal(await page.locator('main').count(),1);
  assert.equal(reports.rates,0);
  const search=page.getByLabel('City or coordinates',{exact:true});

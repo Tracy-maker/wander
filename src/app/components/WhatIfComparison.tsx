@@ -9,79 +9,72 @@ import {coordinate} from '../../utils/mapData.mjs';
 import type {EditableActivity} from '../../utils/pipItinerary.mjs';
 import type {ReadyReview} from '../../utils/whatIfReview';
 import type {WalkLessResult,WalkMetric} from '../../utils/walkLessSimulation';
-import {dayTimeSlot} from '../../utils/tripClockTime';
 import {hotelClock,stayRouteRows,type StaySimulation} from '../../utils/whatIfStayEvidence';
 import {rainReplacementSources} from '../../utils/whatIfRainPlaces';
 import {isUnpinnedMealSlot,mealDetourNote} from '../../utils/whatIfMealWindows';
-import {lastEnd,clockLabel,amountLabel,km,min,usesGeoapify,savedEstimateLabel} from '../../utils/whatIfPresentation';
+import {amountLabel,clockLabel,km,min,usesGeoapify,savedEstimateLabel} from '../../utils/whatIfPresentation';
+import {decisionComparison,decisionChanges,decisionGoalStatus,reviewBudget,type DecisionGoal,type DecisionRow,type ScenarioKind} from '../../utils/whatIfDecisionMetrics';
 type WalkReview=Extract<WalkLessResult,{status:'ready'}>;
 
-type ScenarioKind='rain'|'sleep'|'spend'|'time'|'skip'|'walk';
-type MetricRow={label:string;before:string;after:string};
-function scenarioMetrics(review:ReadyReview,kind:ScenarioKind,currency:string){
- const groups=[{items:review.original,metric:review.before},{items:review.suggested,metric:review.after}];
- const rows:MetricRow[]=[],details:MetricRow[]=[];
- const row=(label:string,values:string[],show=true)=>(show?rows:details).push({label,before:values[0],after:values[1]});
- const time=(value:number|undefined)=>value!==undefined?clockLabel(value):'Not set';
- const spend=kind==='spend'?(review.proposal as typeof review.proposal & {budget?:{original:number;suggested:number;savings:number;tripBudget:number|null}}).budget:undefined;
- if(kind==='sleep'||kind==='time'||kind==='skip'){
-  row(review.remainingOnly?'Next remaining visit':review.accommodation?'First visit':'Start',groups.map(({items},i)=>time(review.remainingOnly?i?review.remainingStarts?.after:review.remainingStarts?.before:dayTimeSlot(items.find(item=>!isUnpinnedMealSlot(item))?.time??'')?.from)));
-  row('Finish',groups.map(({items})=>time(lastEnd(items))));
- }
- if(review.accommodation?.start)row('Hotel departure (estimated)',[review.accommodation.beforeDeparture,review.accommodation.afterDeparture].map(n=>n===undefined?'Not verified':hotelClock(n)));
- if(review.accommodation?.return)row('Hotel return (estimated)',[review.accommodation.beforeReturn,review.accommodation.afterReturn].map(n=>n===undefined?'Not verified':hotelClock(n)));
- if(spend)row('Estimated stop cost',[amountLabel(spend.original,currency),amountLabel(spend.suggested,currency)]);
- row('Stops',groups.map(({items})=>String(items.length)));
- const walking=groups.map(({metric})=>metric?km(metric.metres)+' · '+min(metric.seconds):'Not verified');
- row(review.remainingOnly?'Remaining walk':review.accommodation?'Walk with hotel endpoints':'Walk between stops',walking,kind==='walk'||kind!=='spend'&&walking[0]!==walking[1]);
- if(kind!=='spend'){
-  const prices=groups.map(({items})=>savedEstimateLabel(items,currency));
-  row('Saved cost estimates',prices,prices[0]!==prices[1]);
- }
- return {rows,details};
+type MetricRow=DecisionRow;
+function scenarioMetrics(review:ReadyReview,kind:ScenarioKind,currency:string,savedOriginal:readonly EditableActivity[]){
+ const routeLabel=review.remainingOnly?'Remaining walk':review.accommodation?'Walk with hotel endpoints':'Walk between stops';
+ return decisionComparison({original:savedOriginal,suggested:review.suggested,before:review.before,after:review.after,currency,kind,budget:kind==='spend'?reviewBudget(review):undefined,routeLabel}).rows;
 }
-function MetricTable({rows,label='Plan comparison'}:{rows:MetricRow[];label?:string}){
+export function MetricTable({rows,label='Plan comparison'}:{rows:MetricRow[];label?:string}){
  if(!rows.length)return null;
  return <table className="ww-what-if-metric-table" aria-label={label}>
-  <thead><tr><th scope="col">{label==='Plan comparison'?'Metric':'Detail'}</th><th scope="col"><h4>Original</h4></th><th scope="col"><h4>Suggested</h4></th></tr></thead>
-  <tbody>{rows.map(row=><tr key={row.label}><th scope="row">{row.label}</th><td>{row.before}</td><td>{row.after}</td></tr>)}</tbody>
+  <thead><tr><th scope="col">Metric</th><th scope="col"><h4>Original</h4></th><th scope="col"><h4>Suggested</h4></th></tr></thead>
+  <tbody>{rows.map(row=><tr key={row.label}><th scope="row">{row.label}</th><td><span data-comparison-value>{row.before}</span></td><td><span data-comparison-value>{row.after}</span>{row.delta&&row.delta!=='No change'&&<small className="ww-small" style={{display:'block',fontWeight:400}}>{row.delta}</small>}</td></tr>)}</tbody>
  </table>;
 }
-export function ScenarioMetrics({review,kind,currency}:{review:ReadyReview;kind:ScenarioKind;currency:string}){
- return <MetricTable rows={scenarioMetrics(review,kind,currency).rows}/>;
+export function ScenarioMetrics({review,kind,currency,savedOriginal=review.original}:{review:ReadyReview;kind:ScenarioKind;currency:string;savedOriginal?:readonly EditableActivity[]}){
+ const rows=scenarioMetrics(review,kind,currency,savedOriginal);
+ if(review.remainingOnly&&review.remainingStarts)rows.splice(1,0,{label:'Next remaining visit',before:review.remainingStarts.before===undefined?'Not set':clockLabel(review.remainingStarts.before),after:review.remainingStarts.after===undefined?'Not set':clockLabel(review.remainingStarts.after)});
+ const accommodation=review.accommodation;
+ const hotel=(value:number|undefined)=>value===undefined?'Not verified':hotelClock(value);
+ if(accommodation?.start)rows.splice(2,0,{label:'Hotel departure (estimated)',before:hotel(accommodation.beforeDeparture),after:hotel(accommodation.afterDeparture)});
+ if(accommodation?.return)rows.splice(3,0,{label:'Hotel return (estimated)',before:hotel(accommodation.beforeReturn),after:hotel(accommodation.afterReturn)});
+ return <><MetricTable rows={rows}/><p className="ww-small">Schedule values use saved local times; suggested times are drafts until applied. Walking time is a network estimate, not an actual elapsed time. Unallocated time may include waiting, travel or breaks; it is not confirmed rest.</p></>;
 }
+export function ScenarioGoal({review,goal,savedOriginal,draftTimes,requestedStart}:{review:ReadyReview;goal:DecisionGoal|null;savedOriginal:readonly EditableActivity[];draftTimes?:boolean;requestedStart?:number}){
+ return <p className="ww-small" aria-label="Goal outcome"><strong>{decisionGoalStatus(review,goal,savedOriginal,draftTimes,requestedStart)}</strong></p>;
+}
+export function ScenarioChanges({review,kind,savedOriginal=review.original,priorities}:{review:ReadyReview;kind:ScenarioKind;savedOriginal?:readonly EditableActivity[];priorities?:Readonly<Record<string,string>>}){
+ const changes=decisionChanges(savedOriginal,review.suggested,kind);
+ const costs=(review.proposal as typeof review.proposal & {costEvidence?:readonly {stopId:string;title:string;amount:number;currency:string;source:string;removed:boolean}[]}).costEvidence;
+ return <>
+  <section aria-label="What changed" className="ww-what-if-stage">
+   {!!changes.added.length&&<p><strong>Replacement:</strong> {changes.added.map(({stop})=>stop.title).join(', ')}. {changes.added[0].reason}</p>}
+   {!!changes.changed.length&&<p><strong>Adjusted:</strong> {changes.changed.map(({stop})=>stop.title).join(', ')}. {changes.changed[0].reason}</p>}
+   {!!changes.removed.length&&<p><strong>Left out:</strong> {changes.removed.map(({stop})=>stop.title).join(', ')}. {changes.removed[0].reason}</p>}
+   {!!changes.kept.length&&<p className="ww-small"><strong>Kept:</strong> {changes.kept.map(item=>item.title+(priorities?.[item.id]?' ('+priorities[item.id]+')':'')).join(', ')}.</p>}
+   {kind==='rain'&&rainReplacementSources(review.proposal).map(({title,url})=><p key={url}><a href={url} target="_blank" rel="noreferrer">{title}</a></p>)}
+   <ul className="ww-small">{(review.proposal.details??[]).filter((_,i)=>kind!=='rain'||i!==0).map(line=><li key={line}>{line}</li>)}</ul>
+  </section>
 
-export function ScenarioComparison({review,city,kind,currency}:{review:ReadyReview;city:string;kind:'rain'|'sleep'|'spend'|'time'|'skip'|'walk';currency:string}){
+  {costs?.length?<ul className="ww-small">{costs.map(cost=><li key={cost.stopId}>{cost.title}: {amountLabel(cost.amount,cost.currency)} · {cost.source==='traveller-checked'?'traveller checked':'saved unpaid estimate'} · {cost.removed?'set aside':'kept'}</li>)}</ul>:null}
+ </>;
+}
+export function ScenarioComparison({review,city,kind,currency,savedOriginal=review.original}:{review:ReadyReview;city:string;kind:ScenarioKind;currency:string;savedOriginal?:readonly EditableActivity[]}){
  const [map,setMap]=useState<'Original'|'Suggested'>('Suggested'),[showMap,setShowMap]=useState(false);
- const groups=[{name:'Original' as const,items:review.original,metric:review.before},{name:'Suggested' as const,items:review.suggested,metric:review.after}];
- const added=review.suggested.filter(item=>!review.original.some(previous=>previous.id===item.id));
- const removed=review.original.filter(item=>!review.suggested.some(next=>next.id===item.id));
- const shifted=review.suggested.filter(item=>review.original.some(before=>before.id===item.id&&before.time!==item.time));
- const spend=kind==='spend'?(review.proposal as typeof review.proposal & {budget?:{original:number;suggested:number;savings:number;tripBudget:number|null}}).budget:undefined;
+ const groups=[{name:'Original' as const,items:savedOriginal,metric:review.before},{name:'Suggested' as const,items:review.suggested,metric:review.after}];
+ const spend=kind==='spend'?reviewBudget(review):undefined;
  const mapped=groups[map==='Suggested'?1:0];
  const mappedCoverage=map==='Suggested'?review.partialRoute?.after:review.partialRoute?.before;
  const mappedPaths=mapped.metric?.paths?.length?mapped.metric.paths:mappedCoverage?.paths;
- const shiftedNames=shifted.map(item=>item.title);
- const kept=review.suggested.filter(item=>review.original.some(old=>old.id===item.id&&old.time===item.time));
  return <>
   {review.partialRoute&&<p className="ww-small">Partial route only: {review.partialRoute.before.verified}/{review.partialRoute.before.legs} original and {review.partialRoute.after.verified}/{review.partialRoute.after.legs} suggested connections verified. These are not whole-day walking totals. {review.partialRoute.before.verified>0&&<>Original checked legs: {km(review.partialRoute.before.metres)} · {min(review.partialRoute.before.seconds)}. </>}{review.partialRoute.after.verified>0&&<>Suggested checked legs: {km(review.partialRoute.after.metres)} · {min(review.partialRoute.after.seconds)}.</>}</p>}
   {review.accommodation&&<p className="ww-small">{[review.accommodation.start,review.accommodation.return].filter(Boolean).join(' · ')}. Accommodation locations are unchanged. Times are walking estimates{review.accommodation.checkinAt!==undefined?' · Check-in from '+hotelClock(review.accommodation.checkinAt):''}.</p>}
   {(usesGeoapify(review.before,review.after)||review.partialRoute?.before.sources.includes('geoapify')||review.partialRoute?.after.sources.includes('geoapify'))&&<GeoapifyAttribution/>}
   {spend&&<p className="ww-small">Only checked optional stop costs are priced here. Other costs are not estimated; your trip budget and actual spending stay unchanged.</p>}
   {kind==='walk'&&review.before&&review.after&&(review.before.metres>review.after.metres||review.before.seconds>review.after.seconds)&&<p className="ww-walk-gain"><strong>{review.before.metres===review.after.metres?'Same distance':`${km(Math.abs(review.before.metres-review.after.metres))} ${review.before.metres>review.after.metres?'less':'more'} walking`}</strong> · {review.before.seconds===review.after.seconds?'Same walking time':`${Math.ceil(Math.abs(review.before.seconds-review.after.seconds)/60)} min ${review.before.seconds>review.after.seconds?'less':'more'} walking`} on checked legs.</p>}
-  {kind==='skip'&&<p className="ww-small">Saved activity estimates: {savedEstimateLabel(review.original,currency)} → {savedEstimateLabel(review.suggested,currency)}. Recorded spending is unchanged.</p>}
+
   {(review.before?.paths?.length||review.after?.paths?.length||review.partialRoute?.before.paths?.length||review.partialRoute?.after.paths?.length)?<details className="ww-walk-detail" onToggle={event=>setShowMap(event.currentTarget.open)}><summary>Compare on map</summary>
    {showMap&&<section className="ww-walk-map" aria-label="Compare routes on the map"><div className="ww-what-if-actions ww-walk-map-switch" role="group" aria-label="Map plan">{groups.map(({name})=><ActionButton key={name} aria-pressed={map===name} onClick={()=>setMap(name)}>{name}</ActionButton>)}</div>
    {mappedPaths?.length?<><VerifiedWalkMap key={map} items={map==='Suggested'?review.routeItems.after:review.routeItems.before} metric={{paths:mappedPaths}} city={city} partial={!mapped.metric}/>{!mapped.metric&&<p>Verified connections only; unverified gaps are left blank.</p>}</>:<p>There’s no verified route to show for this plan.</p>}</section>}
   </details>:null}
   <details className="ww-walk-detail"><summary>Compare schedules and details</summary>
-   <MetricTable rows={scenarioMetrics(review,kind,currency).details} label="Additional comparison details"/>
-   {!!added.length&&<p><strong>Replacement:</strong> {added.map(item=>item.title).join(', ')}.</p>}
-   {!!shiftedNames.length&&<p><strong>Adjusted:</strong> {shiftedNames.join(', ')}.</p>}
-   {!!kept.length&&<p><strong>Kept:</strong> {kept.map(item=>item.title).join(', ')}.</p>}
-   {!!removed.length&&<p><strong>Left out:</strong> {removed.map(item=>item.title).join(', ')}.</p>}
-   {kind==='rain'&&rainReplacementSources(review.proposal).map(({title,url})=><p key={url}><a href={url} target="_blank" rel="noreferrer">{title}</a></p>)}
-   <ul>{(review.proposal.details??[]).filter((_,i)=>kind!=='rain'||i!==0).map(line=><li key={line}>{line}</li>)}</ul>
    <div className="ww-walk-metrics">{groups.map(({name,items},i)=><section key={name} className="ww-walk-card" data-proposed={i===1}>
     <h4>{name} schedule</h4><ScrollablePanel label={name+' schedule list'} initialItems={4} mobileOnly><ol>{items.map(item=><li key={item.id} data-scroll-item>{item.time||'Time not set'} · {item.title}</li>)}</ol></ScrollablePanel>
    </section>)}</div>
@@ -131,7 +124,7 @@ function VerifiedWalkMap({items,metric,city,partial=false}:{items:EditableActivi
   selected={selected} onSelect={setSelected} view="map"/>;
 }
 
-export function WalkComparison({review,items,city,currency,fixed,onApply,onKeep,draftPreview,stay}:{review:WalkReview;items:EditableActivity[];city:string;currency:string;fixed:readonly string[];onApply:()=>void;onKeep:()=>void;draftPreview:boolean;stay?:StaySimulation}){
+export function WalkComparison({review,items,savedOriginal=items,city,currency,fixed,onApply,onKeep,draftPreview,stay}:{review:WalkReview;items:EditableActivity[];savedOriginal?:EditableActivity[];city:string;currency:string;fixed:readonly string[];onApply:()=>void;onKeep:()=>void;draftPreview:boolean;stay?:StaySimulation}){
  const [proposedMap,setProposedMap]=useState(false),[showDetails,setShowDetails]=useState(false),[showMap,setShowMap]=useState(false);
  const proposedItems=useMemo(()=>{
   const source=items.map((_,index)=>index);
@@ -147,20 +140,17 @@ export function WalkComparison({review,items,city,currency,fixed,onApply,onKeep,
   <p className="ww-small">{review.segment?<>Section only · Checked stops {review.segment.from+1}–{review.segment.to+1} only. The rest of the day stays unchanged.</>:<>{review.accommodationIncomplete?'Activity route only · Accommodation route incomplete':(review.remainingOnly?'Remaining walking legs checked':'Whole day · All scheduled walking legs checked')+(review.includesAccommodation?' including selected accommodation endpoints':'')}.</>}</p>
   {(review.original.mealDetourUnverified||review.proposed.mealDetourUnverified)&&<p className="ww-small">{mealDetourNote}</p>}
   <p className="ww-walk-gain"><strong>{km(review.original.metres-review.proposed.metres)} less walking</strong><span>{changedTime}</span></p>
-  <div className="ww-walk-metrics ww-what-if-decision"><div className="ww-what-if-stage"><MetricTable rows={[
-   {label:'Walking distance',before:km(review.original.metres),after:km(review.proposed.metres)},
-   {label:'Walking time (estimated)',before:min(review.original.seconds),after:min(review.proposed.seconds)},
-   {label:'Stops',before:String(items.length),after:String(proposedItems.length)},
-  ]}/>
+  <div className="ww-walk-metrics ww-what-if-decision"><div className="ww-what-if-stage"><MetricTable rows={decisionComparison({original:savedOriginal,suggested:proposedItems,before:review.original,after:review.proposed,currency,kind:'walk',routeLabel:'Walking distance'}).rows}/>
   {usesGeoapify(review.original,review.proposed,review.simple)&&<GeoapifyAttribution/>}
   </div><div className="ww-what-if-stage">
   {!review.segment&&<p>All stops kept. The shorter route fits the time between stops.</p>}
+  <p className="ww-small">Walking time is estimated on checked legs. Saved activity estimates do not change actual payments.</p>
  <div className="ww-what-if-actions">
   {review.accommodationIncomplete?<p>Activity-only or partial walking preview. A complete hotel route could not be checked; My Itinerary is unchanged.</p>:draftPreview?<p>Preview with draft times. My Itinerary is unchanged.</p>:<ActionButton variant="primary" onClick={onApply}>Use this plan</ActionButton>}
   <ActionButton onClick={onKeep}>Keep original</ActionButton>
  </div>
   <ol className="ww-walk-changes" aria-label="Suggested stop changes">
-   {[...review.changes].sort((a,b)=>a.to-b.to).map(move=><li key={move.to}><strong>{move.to}. {move.title}</strong> <span>{move.before} → {move.after}</span></li>)}
+   {[...review.changes].sort((a,b)=>a.to-b.to).map(move=><li key={move.to}><strong>{move.to}. {move.title}</strong> <span>{move.before} → {move.after} · Reordered for the shorter checked walk.</span></li>)}
   </ol>
   </div></div>
   {review.original.paths?.length&&review.proposed.paths?.length?<details className="ww-walk-detail" onToggle={event=>setShowMap(event.currentTarget.open)}>
@@ -176,7 +166,7 @@ export function WalkComparison({review,items,city,currency,fixed,onApply,onKeep,
   <details className="ww-walk-detail" onToggle={event=>setShowDetails(event.currentTarget.open)}><summary>Compare schedules and details</summary>
    {showDetails&&<div className="ww-what-if-stage">
     <div className="ww-walk-metrics">
-     <WalkCard title="Original Plan" metric={null} items={items} currency={currency} fixed={fixed} details/>
+     <WalkCard title="Original Plan" metric={null} items={savedOriginal} currency={currency} fixed={fixed} details/>
      <WalkCard title="Suggested Plan" metric={null} items={proposedItems} currency={currency} fixed={fixed} original={items} proposed details/>
     </div>
   <h4>What was checked?</h4>

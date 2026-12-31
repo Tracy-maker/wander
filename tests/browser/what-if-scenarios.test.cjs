@@ -21,7 +21,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  ['Walk less',390,async p=>{await p.getByRole('button',{name:'Set a walking reduction goal'}).click();await p.getByRole('spinbutton',{name:'Reduce walking by (km)'}).fill('0.5');await p.getByRole('button',{name:'Compare shorter day'}).click();},'optional'],
  ['Spend less',390,async()=>{},'optional'],
  ['Spend less',390,async p=>{await p.getByRole('spinbutton',{name:'Savings goal (AUD)'}).fill('20');await p.getByText('No checked prices yet. Add one').click();await p.getByLabel('Optional, unpaid stop with a price you’ve checked').selectOption('optional');await p.getByRole('spinbutton',{name:'Checked, unpaid price (AUD)'}).fill('25');await p.getByRole('button',{name:'Preview savings'}).click();},'optional',true],
- ['Less time',390,async p=>{await p.getByLabel('Finish by (local time)').fill('14:00');await p.getByRole('button',{name:'Preview changes'}).click();},'optional'],
+ ['Less time',390,async p=>{await p.getByLabel('Plan by').selectOption('duration');await p.getByLabel('Available minutes').fill('360');await p.getByRole('button',{name:'Preview changes'}).click();},'optional'],
  ['Skip a stop',1360,async p=>{assert.equal(await p.getByRole('button',{name:/Fixed museum/}).count(),0);await p.getByRole('button',{name:'Kings Park',exact:true}).click();await p.getByRole('button',{name:'Optimize remaining route',exact:true}).click();},'park'],
 ])test(scenario+(priceFallback?' with a checked price':'')+' compares, safely applies and undoes at '+w,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
@@ -43,7 +43,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
   const make=(id,title,time,category,estimate,latitude)=>({id,title,time,category,estimate,place:{id:'poi-'+id,name:title,latitude,longitude:115.86}});
   const saved={id:'six',name:'Perth QA',destination:name,startDate:tripDate,currency:'AUD',budget:120,source:'manual',days:[{id:'d1',day:1,items:[
    make('park','Kings Park','08:00–08:30','Outdoor',null,-31.96),
-   make('fixed','Fixed museum','11:30–12:10','Reservation',null,-31.95),
+   {...make('fixed','Fixed museum','11:30–12:10','Reservation',null,-31.95),eventListing:{id:'event:qa-event',source:'QA fixture event',start:tripDate,end:tripDate,listedTime:{start:'11:30',end:'12:10',zone:'Australia/Perth'}}},
    {id:'lunch',title:'Lunch · place to choose',time:'13:00–13:30',category:'Food',estimate:null},
    {...make('optional','Optional gallery','15:00–16:00','Indoor',savedOptionalPrice?25:null,-31.93),...(savedOptionalPrice?{optionalUnpaidEstimateCurrency:'AUD'}:{})},
   ]},{id:'d2',day:2,items:[]}]};
@@ -70,6 +70,11 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  const review=panel.getByRole('region',{name:scenario==='Sleep more'?'Timing comparison':'Scenario comparison',exact:true});
  await review.getByRole('heading',{name:'Original',exact:true}).waitFor();
  await review.getByRole('heading',{name:'Recommended plan',exact:true}).waitFor();
+ const metrics=review.getByRole('table',{name:'Plan comparison'});
+ for(const name of ['Start','Finish','Scheduled day span','Scheduled visits','Scheduled meals & rest','Walking time (estimated)','Stops'])assert.equal(await metrics.getByRole('rowheader',{name,exact:true}).count(),1);
+ assert.equal(await review.locator('[aria-label="Goal outcome"]').count(),1);
+ if(process.env.WANDER_DECISION_PROOF){await page.evaluate(()=>{document.activeElement.blur();window.scrollTo(0,0);});await page.screenshot({path:process.env.WANDER_DECISION_PROOF+'/'+scenario.toLowerCase().replace(/ /g,'-')+'-'+w+(priceFallback?'-manual-price':'')+'.png',fullPage:true});}
+
  if(scenario==='Bad weather')assert.equal(await review.getByRole('link',{name:'Geoapify',exact:true}).getAttribute('href'),'https://www.geoapify.com/');
  assert.deepEqual(await read(),before,'preview is not a write');
  assert.equal(await panel.getByRole('region',{name:'Choose a scenario'}).count(),0,'the six chooser tiles collapse after selection');
@@ -92,7 +97,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  if(scenario==='Walk less')await review.getByText('0.78 km less walking',{exact:true}).waitFor();
  if(scenario==='Spend less'){
   await review.getByRole('heading',{name:/Save an estimated AUD 25\.00 by skipping Optional gallery/}).waitFor();
-  const amounts=await review.getByRole('table',{name:'Plan comparison'}).getByRole('row',{name:/Estimated stop cost/}).locator('td').allTextContents();
+  const amounts=await review.getByRole('table',{name:'Plan comparison'}).getByRole('row',{name:/Estimated stop cost/}).locator('[data-comparison-value]').allTextContents();
   assert.deepEqual(amounts.map(text=>text.replace(/\s+/g,' ').trim()),['AUD 25.00','AUD 0.00']);
   assert.equal(await review.getByRole('rowheader',{name:'Estimated stop cost',exact:true}).count(),1);
   await review.getByText(/Only checked optional stop costs are priced here/).waitFor();
@@ -123,6 +128,7 @@ for(const [scenario,w,setup,removed,priceFallback] of [
  await panel.getByText('Original plan restored.').waitFor();
  assert.deepEqual((await read()).trips[0].days,before.trips[0].days);
  assert.equal((await read()).trips[0].whatIfDeferred,undefined);
+ await page.reload();await panel.getByRole('heading',{name:'What would you like to change today?'}).waitFor();assert.deepEqual((await read()).trips[0].days,before.trips[0].days);assert.equal((await read()).ledger,before.ledger);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 
@@ -565,10 +571,10 @@ for(const mode of ['checked','outage','fixed-conflict'])test('Sleep more keeps t
   await review.getByText(/protected stop The Marais/).waitFor();assert.equal(await review.getByRole('button',{name:'Use this plan'}).count(),0);
  }else{
   const metrics=review.getByRole('table',{name:'Plan comparison'});
-  await metrics.waitFor();assert.deepEqual(await metrics.getByRole('row',{name:/^Start/}).locator('td').allTextContents(),['10:30','12:30']);
-  assert.deepEqual(await metrics.getByRole('row',{name:/^Finish/}).locator('td').allTextContents(),['Not set','21:05']);
-  assert.deepEqual(await metrics.getByRole('row',{name:/^Stops/}).locator('td').allTextContents(),['9','6']);
-  if(mode==='outage')assert.equal(await metrics.getByText('Walk between stops',{exact:true}).count(),0);
+  await metrics.waitFor();assert.deepEqual(await metrics.getByRole('row',{name:/^Start/}).locator('[data-comparison-value]').allTextContents(),['10:30','12:30']);
+  assert.deepEqual(await metrics.getByRole('row',{name:/^Finish/}).locator('[data-comparison-value]').allTextContents(),['Not set','21:05']);
+  assert.deepEqual(await metrics.getByRole('row',{name:/^Stops/}).locator('[data-comparison-value]').allTextContents(),['9','6']);
+  if(mode==='outage')assert.deepEqual(await metrics.getByRole('row',{name:/Walk between stops/}).locator('[data-comparison-value]').allTextContents(),['Not verified','Not verified']);
   await review.getByText(/Left out:.*The Marais/).filter({visible:true}).waitFor();
   const apply=review.getByRole('button',{name:'Use this plan'});
   if(mode==='outage'){assert.equal(await apply.count(),0);await review.getByText(/preview, not a verified itinerary/).waitFor();}

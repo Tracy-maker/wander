@@ -1,6 +1,6 @@
 import {workspaceLocalStorage,workspaceSessionStorage} from './deviceWorkspaceScope.ts';
 import {coordinate} from './mapData.mjs';
-import {canPlan,savedItem,isAccommodationFavorite} from './tripPlan.mjs';
+import {canPlan,savedItem,isAccommodationFavorite,eventListedClock} from './tripPlan.mjs';
 import type {SavedPlace,TripState} from './tripPlan.mjs';
 import {MAX_DAY_STOPS,MAX_TRIP_STOPS,scheduledEvent,tripDate} from './pipItinerary.mjs';
 import type {ConfirmedPlace,ItineraryActivity,ItineraryDraft,SavedItinerary} from './pipItinerary.mjs';
@@ -22,6 +22,7 @@ export function stopMatchesFavorite(stop:ItineraryActivity,place:SavedPlace){
 }
 export function favoriteTripDay(plan:SavedItinerary,place:SavedPlace,city=favoriteTripCity(plan)){
  const matches=place.kind==='event'?destinationSavedEvents(city,[place]):destinationSavedPlaces(city,[place]);
+ if(place.kind==='event'&&city&&(place.listedTime?.zone??place.verifiedSchedule?.zone)&&(place.listedTime?.zone??place.verifiedSchedule?.zone)!==city.zone)return null;
  if(!matches.length||plan.days.reduce((n,day)=>n+day.items.length,0)>=MAX_TRIP_STOPS)return null;
  const i=plan.days.findIndex((day,index)=>day.items.length<MAX_DAY_STOPS&&
   canPlan(place,tripDate(plan.startDate,index))&&!day.items.some(stop=>stopMatchesFavorite(stop,place)));
@@ -35,7 +36,11 @@ export function withLegacyEventDates(previous:SavedItinerary,days:SavedItinerary
   const date=tripDate(previous.startDate,index);
   const matches=favorites.filter(place=>stopMatchesFavorite(stop,place)&&canPlan(place,date));
   const event=matches.length===1?scheduledEvent(matches[0]):undefined;
-  return event?[[stop.id,event] as const]:[];
+  if(!event)return [];
+  // Historic favorites might now contain newly refreshed clock metadata.
+  // Do not retroactively assert that an old manual visit had that interval.
+  const {listedTime,...dateEvidence}=event;
+  return [[stop.id,listedTime&&eventListedClock(event)===stop.time?event:dateEvidence] as const];
  })));
  if(!recovered.size)return days;
  return days.map(day=>({...day,items:day.items.map(stop=>{

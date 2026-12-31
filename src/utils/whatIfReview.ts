@@ -13,7 +13,7 @@ import type {WalkLookup,WalkMetric,WalkPoint} from './walkLessSimulation.ts';
 import {stayRouteRows,stayIncomplete,stayStamp} from './whatIfStayEvidence.ts';
 
 type Scope=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
-export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number;setAsideOnly?:true;preparationOnly?:true}|{status:'unavailable';reason:string};
+export type ScenarioProposal={status:'ready';items:EditableActivity[];summary:string;details?:string[];previewOnly?:string;finishBy?:number;scheduleFinishBy?:number;setAsideOnly?:true;preparationOnly?:true}|{status:'unavailable';reason:string};
 type CheckedCoverage={legs:number;verified:number;metres:number;seconds:number;paths?:WalkMetric['paths'];sources:WalkMetric['sources']};
 export type ReadyReview={
  status:'ready'; proposal:Extract<ScenarioProposal,{status:'ready'}>; original:EditableActivity[]; suggested:EditableActivity[];
@@ -27,7 +27,7 @@ const scope=(life:Scope,c:SimulationContext)=>JSON.stringify([life.stage,life.vi
 const session=new WeakMap<ReadyReview,{before:string;scope:string;dayId:string;items:string;validUntil:number;allowed:boolean;hoursNeeded:boolean;latestDeparture?:number;originalDeparture?:number}>();
 const undoProof=new WeakMap<ScenarioUndo,{after:string;scope:string;original:EditableActivity[];latestDeparture?:number}>();
 const scheduled=(item:EditableActivity)=>Boolean(item.eventListing||/\b(?:events?|tickets?|reservations?|bookings?|appointments?|paid|prepaid|locked|fixed|hotel|accommodation|check.in|check.out|flight)\b/i.test(item.category));
-export const canAdjust=(item:EditableActivity,life:Scope,locked:readonly string[])=>!locked.includes(item.id)&&!life.visits.some(v=>v.id===item.id)&&!scheduled(item);
+export const canAdjust=(item:EditableActivity,life:Scope,locked:readonly string[])=>!stopChangeProtection(item,life,{dayId:'',localToday:'',movableIds:[],lockedIds:locked});
 const unavailable=(reason:string):ScenarioReview=>({status:'unavailable',reason});
 const changedOnlyInTime=(a:EditableActivity,b:EditableActivity)=>JSON.stringify({...a,time:b.time})===JSON.stringify(b);
 const exactTime=itinerarySlot;
@@ -88,6 +88,14 @@ export async function reviewScenario(plan:SavedItinerary,life:Scope,c:Simulation
  if(!whatIfTransitionOpen(plan,life,c,original,next))return unavailable('This change touches a stop that has already started.');
  let block=proposal.previewOnly??null;
  const nextTimes=next.map(exactTime);
+ // A requested schedule end includes retained visits and meal windows;
+ // it is separate from the optional return-to-accommodation deadline.
+ if(proposal.scheduleFinishBy!==undefined){
+  const finish=proposal.scheduleFinishBy;
+  if(!Number.isInteger(finish)||finish<0||finish>1439||next.some((item,i)=>
+   !whatIfStopStarted(item,date,c)&&(!nextTimes[i]||nextTimes[i]!.from===nextTimes[i]!.until||nextTimes[i]!.until>finish)))
+   block??='A retained visit or meal break is outside the requested finish time, or its time is unconfirmed.';
+ }
  const arrival=plan.arrival?.date===date?dayTimeSlot(plan.arrival.time??''):null;
  if(nextTimes.some((t,j)=>!t||(j>0&&nextTimes[j-1]&&nextTimes[j-1]!.until>t.from)||
    (t.from===t.until&&(!scheduled(next[j])||j<next.length-1)))||
