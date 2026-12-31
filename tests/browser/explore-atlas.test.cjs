@@ -21,6 +21,13 @@ for(const width of [320,390,1440])test('map-first atlas synchronizes focus, dire
  await page.getByRole('button',{name:'Search',exact:true}).click();
  const focus=page.getByRole('region',{name:'Place in focus'}),directory=page.getByRole('region',{name:'Nearby places'});
  await focus.waitFor();await directory.getByText('9 matching places').waitFor();
+ // Search is the primary action; both use the shared accessible control geometry.
+ const searchButton=page.getByRole('button',{name:'Search',exact:true}),locateButton=page.getByRole('button',{name:'Use my location',exact:true});
+ for(const control of [searchButton,locateButton])assert.ok(await control.evaluate(el=>el.getBoundingClientRect().height>=44&&getComputedStyle(el).borderRadius==='9px'));
+ assert.notEqual(await searchButton.evaluate(el=>getComputedStyle(el).backgroundColor),await locateButton.evaluate(el=>getComputedStyle(el).backgroundColor));
+ const categoryLabels=page.getByRole('group',{name:'What are you looking for?'}).locator('button>span');
+ assert.ok(await categoryLabels.evaluateAll(labels=>labels.every(label=>label.getBoundingClientRect().width<=label.parentElement.getBoundingClientRect().width+1)),'Category labels fit their touch controls');
+ if(process.env.CONSISTENCY_SCREENSHOTS)await page.screenshot({path:process.env.CONSISTENCY_SCREENSHOTS+'/explore-'+width+'.png',fullPage:true,animations:'disabled'});
  const map=page.locator('.ww-explore-map .ww-map-canvas');
  const mapBox=await map.boundingBox(),listBox=await directory.boundingBox();
  assert.ok(mapBox.width>=width-1&&listBox.y>=mapBox.y+mapBox.height-1,'Map must occupy the full-width canvas, with the directory below it');

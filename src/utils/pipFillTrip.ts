@@ -1,6 +1,7 @@
 import {distanceKm} from './discovery.mjs';
+import {attractionPriority} from './attractionGuide.mjs';
 import {coordinate} from './mapData.mjs';
-import {MAX_DAY_STOPS,MAX_TRIP_STOPS,assertArrivalChanges,tripDate} from './pipItinerary.mjs';
+import {MAX_DAY_STOPS,MAX_TRIP_STOPS,assertArrivalChanges,assertScheduledEventChanges,tripDate} from './pipItinerary.mjs';
 import {addTripStop,dayTimeSlot,slotsOverlap} from './itineraryEditor.mjs';
 import type {ItineraryActivity,SavedItinerary} from './pipItinerary.mjs';
 import type {MapPoint,MappedPlace} from './discovery.mjs';
@@ -41,7 +42,7 @@ function arrivalSlots(at:number):Slot[]{
   return minute<=1350?[{...slot,time:clock(minute),period:[minute,Math.min(1440,minute+75)] as [number,number]}]:[];
  });
 }
-type Candidate={id:string;name:string;point:MapPoint;kind:'food'|'sight';tag:string;source:string;favorite:boolean;rating?:number;admission?:string;wikidata?:string;hours?:string;cuisine?:string};
+type Candidate={id:string;name:string;point:MapPoint;kind:'food'|'sight';tag:string;source:string;favorite:boolean;rating?:number;admission?:string;wikidata?:string;hours?:string;cuisine?:string;highlight?:number};
 export type TripSlot={id:string;dayId:string;label:string;source:string;activity:ItineraryActivity;open?:true;mealPlaceholder?:true};
 export type LodgingLocalityIssue='unconfirmed-stay'|'different-locality';
 export type TripDraftDay={id:string;date:string;day:number;slots:TripSlot[];localityIssue?:LodgingLocalityIssue};
@@ -78,20 +79,20 @@ function knownOpenAt(hours:string|undefined,date:string,at:number):boolean|null{
  return open;
 }
 export function tripCandidates(city:MapPoint,favorites:SavedPlace[],sights:MappedPlace[],food:MappedPlace[]):Candidate[]{
- const candidate=(id:string,name:string,lat:unknown,lng:unknown,kind:Candidate['kind'],tag:string,source:string,favorite:boolean,wikidata?:string,rating?:number,admission?:string,hours?:string,cuisine?:string):Candidate[]=>{
+ const candidate=(id:string,name:string,lat:unknown,lng:unknown,kind:Candidate['kind'],tag:string,source:string,favorite:boolean,wikidata?:string,rating?:number,admission?:string,hours?:string,cuisine?:string,highlight?:number):Candidate[]=>{
   const point=coordinate(lat,lng);
-  return point&&name.trim()&&source.trim()&&distanceKm(city,point)<=PIP_LOCALITY_RADIUS_KM?[{id,name,point,kind,tag,source,favorite,wikidata,rating,admission,hours,cuisine}]:[];
+  return point&&name.trim()&&source.trim()&&distanceKm(city,point)<=PIP_LOCALITY_RADIUS_KM?[{id,name,point,kind,tag,source,favorite,wikidata,rating,admission,hours,cuisine,highlight}]:[];
  };
  const input=[
   ...favorites.filter(p=>p.kind!=='event'&&!isAccommodationFavorite(p)).flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,p.kind==='food'?'food':'sight',p.kind,'Your favorites',true,undefined,undefined,p.admission)),
-  ...sights.filter(p=>!p.dissolved&&!p.historical).flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,'sight',p.kind||'',p.source||'',false,p.wikidata,p.rating??undefined,p.admission,p.hours)),
+  ...sights.filter(p=>!p.historical&&attractionPriority(p)>=0).flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,'sight',p.kind||'',p.source||'',false,p.wikidata,p.rating??undefined,p.admission,p.hours,undefined,Math.max(0,attractionPriority(p)-2))),
   ...food.flatMap(p=>candidate(p.id,p.name,p.latitude,p.longitude,'food',p.kind||'',p.source||'',false,p.wikidata,p.rating??undefined,p.admission,p.hours,Array.isArray(p.cuisine)?p.cuisine.map(value=>typeof value==='string'?value:value.name).join(' '):p.cuisine)),
  ];
  const picked:Candidate[]=[];
  for(const c of input){
   const prior=picked.find(p=>p.id===c.id||(p.wikidata&&p.wikidata===c.wikidata)||(placeKey(p.name)===placeKey(c.name)&&distanceKm(p.point,c.point)<=.25));
   if(!prior)picked.push(c);
-  else {if(!prior.hours&&c.hours)prior.hours=c.hours;if(!prior.cuisine&&c.cuisine)prior.cuisine=c.cuisine;}
+  else {if(!prior.hours&&c.hours)prior.hours=c.hours;if(!prior.cuisine&&c.cuisine)prior.cuisine=c.cuisine;if(c.highlight)prior.highlight=Math.max(prior.highlight??0,c.highlight);}
  }
  return picked;
 }
@@ -131,6 +132,7 @@ export function draftBudgetPolicy(plan:SavedItinerary){
  return {freeSightsOnly,preferFree,freeEventsOnly:freeOnly||exhausted(4)};
 }
 export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string},candidates:Candidate[],pace:TripPace,nightOut:boolean,fromIndex=0,fromDate='',showOpenSightSlots=false,preferences?:TripPreferences,weather?:TripWeatherByDate,lodgingAnchor?:(date:string)=>LodgingAnchor|null):TripDraftDay[]{
+ preferences=preferences??plan.planningPreferences;
  const {freeSightsOnly,preferFree}=draftBudgetPolicy(plan);
  const localTags:Record<string,RegExp>={CN:/chinese|dalian|东北|中餐/i,AU:/australian/i,JP:/japanese|washoku/i,KR:/korean/i,IN:/indian/i,TH:/thai/i,VN:/vietnamese/i,MY:/malaysian|malay/i,SG:/singaporean|peranakan/i,NZ:/new zealand|kiwi/i,IT:/italian/i,FR:/french/i,MX:/mexican/i};
  const preferred=(p:Candidate)=>{
@@ -144,6 +146,9 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
  const keys=new Set(plan.days.flatMap(day=>day.items.flatMap(s=>[placeKey(s.title),...(s.place?[placeKey(s.place.name),s.place.id]:[])])));
  const distinct=(c:Candidate)=>!keys.has(c.id)&&!keys.has(placeKey(c.name))&&!(c.wikidata&&keys.has(c.wikidata));
  const eligibleSights=(c:Candidate)=>c.kind==='sight'&&distinct(c)&&(!freeSightsOnly||c.admission==='free');
+ // Preserve preference order but distinguish established highlights from generic nearby pins.
+ // These source flags come from the existing Explore catalogue, not model guesses.
+ const prominence=(p:Candidate)=>preferences?.visitExperience==='returning'?0:(p.highlight??0)*(preferences?.visitExperience==='first'?1.8:.65);
  const normalSlots=[breakfast,...(pace==='full'?[morningFull,morningExtra]:[morning]),lunch,...(pace==='full'?[afternoon,extra]:pace==='balanced'?[afternoon]:[]),dinner,...(nightOut?[night]:[])];
  const priorSightTags=new Set<string>();
  let room=MAX_TRIP_STOPS-plan.days.reduce((n,d)=>n+d.items.length,0);
@@ -156,7 +161,9 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
   const pins=day.items.flatMap(item=>{const p=coordinate(item.place?.latitude,item.place?.longitude);return p&&distanceKm(city,p)<=PIP_LOCALITY_RADIUS_KM?[p]:[];});
   const confirmed=lodging&&!('unresolved' in lodging)?lodging:null;
   const start=coordinate(confirmed?.lat,confirmed?.lng),end=coordinate(confirmed?.returnPoint?.lat,confirmed?.returnPoint?.lng);
-  const anchor=pins[0]??start??end??candidates.filter(eligibleSights).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||distanceKm(city,a.point)-distanceKm(city,b.point))[0]?.point??city;
+  const anchor=pins[0]??start??end??candidates.filter(eligibleSights).sort((a,b)=>
+   Number(b.favorite)-Number(a.favorite)||Number(preferred(b))-Number(preferred(a))||
+   (distanceKm(city,a.point)-prominence(a))-(distanceKm(city,b.point)-prominence(b)))[0]?.point??city;
   // Spatial ranking is only a shortlist heuristic, not a road distance or
   // travel-time estimate. Keep confirmed existing activities as the strongest
   // reference, with the morning weighted toward departure and evening toward
@@ -213,7 +220,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
    const options=nearby.filter(c=>slot.kind==='food'?c.kind==='food'&&(!preferences?.food||!['vegetarian','vegan'].includes(preferences.food)||foodMatches[preferences.food as 'vegetarian'|'vegan'].test(c.cuisine||''))&&(slot.label!==breakfast.label||/cafe|café|coffee|bakery/i.test(c.tag+' '+c.name)):
     c.kind==='sight'&&namedSights<sightAllowance&&(slot.kind!=='evening'||/viewpoint|park|promenade|square|waterfront/i.test(c.tag+' '+c.name)));
    const best=options.sort((a,b)=>{
-    const score=(p:Candidate)=>proximity(p.point,at)+(previousPoint ? .45*distanceKm(previousPoint,p.point):0)+(p.kind==='sight'&&priorSightTags.has(p.tag) ? .25 : 0)-(p.favorite?1.25:0)-
+    const score=(p:Candidate)=>proximity(p.point,at)+(previousPoint ? (start||end ? .45 : .8)*distanceKm(previousPoint,p.point):0)+(p.kind==='sight'&&priorSightTags.has(p.tag) ? .25 : 0)-(p.favorite?1.25:0)-(p.kind==='sight'?prominence(p):0)-
      (p.kind==='food'&&(p.rating??0)>=4?1.5+(p.rating??0)-4:0)-
      (slot.label===breakfast.label&&/cafe|café|coffee|bakery/i.test(p.tag+' '+p.name)?1:0);
     return Number(preferred(b))-Number(preferred(a))||((preferFree&&a.kind==='sight'&&b.kind==='sight')?Number(b.admission==='free')-Number(a.admission==='free'):0)||score(a)-score(b);
@@ -222,7 +229,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
    if(best){keys.add(best.id);keys.add(placeKey(best.name));if(best.wikidata)keys.add(best.wikidata);previousPoint=best.point;if(best.kind==='sight'){namedSights++;sightTags.add(best.tag);}}
    const mealPlaceholder=!best&&(!!risk||preferences?.food==='vegetarian'||preferences?.food==='vegan')&&slot.kind==='food'&&room>0&&day.items.length+addedPlaces<MAX_DAY_STOPS;
    if(best||mealPlaceholder){addedPlaces++;room--;}
-   suggestions.push({id:day.id+':'+slot.time,dayId:day.id,label:slot.label,source:best?(best.source+(best.rating&&best.rating>0&&best.rating<=5?' · '+best.rating+'/5':'')+(best.kind==='sight'&&best.admission==='free'&&best.favorite?' · saved as free; confirm admission':'')):mealPlaceholder?'No place chosen yet':'No place selected · add one later',
+   suggestions.push({id:day.id+':'+slot.time,dayId:day.id,label:slot.label,source:best?(best.source+(best.highlight&&best.kind==='sight'&&!best.favorite?' · destination highlight':'')+(best.rating&&best.rating>0&&best.rating<=5?' · '+best.rating+'/5':'')+(best.kind==='sight'&&best.admission==='free'&&best.favorite?' · saved as free; confirm admission':'')):mealPlaceholder?'No place chosen yet':'No place selected · add one later',
     ...(mealPlaceholder?{mealPlaceholder:true as const}:!best?{open:true as const}:{}),
     activity:{title:best?.name??(slot.kind==='food'?(mealPlaceholder?slot.label+(preferences?.food==='vegetarian'||preferences?.food==='vegan'?' · '+preferences.food+' place to choose':' · place to choose'):slot.label+' break'):slot.label+' free time'),time:slot.time,estimate:null,category:slot.kind==='food'?'Food':slot.kind==='evening'?'Evening':'Sightseeing',
      ...(best?{place:{id:best.id,name:best.name,latitude:best.point.lat,longitude:best.point.lng}}:{}),
@@ -253,6 +260,7 @@ export function applyTripFill(plan:SavedItinerary,snapshot:string,slots:TripSlot
    return next<0?day:{...day,items:[...existing.slice(0,next),item,...existing.slice(next)]};
   });
  }
+ assertScheduledEventChanges(plan,{...plan,days});
  assertArrivalChanges(plan,{...plan,days});
  return days;
 }

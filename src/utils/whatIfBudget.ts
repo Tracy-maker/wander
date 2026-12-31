@@ -11,7 +11,8 @@ type Life=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 export type ConfirmedOptionalCost=Readonly<{stopId:string;amount:number;currency:string;optionalAndUnpaid:true}>;
 type Options=Readonly<{confirmed?:ConfirmedOptionalCost;expenses:readonly Expense[];preferredIds?:readonly string[];ceiling?:number;percentage?:number}>;
 type Ready=Readonly<{status:'ready';items:EditableActivity[];summary:string;details:string[];affected:string[];
- budget:{currency:string;target:number;savings:number;original:number;suggested:number;tripBudget:number|null}}>;
+ budget:{currency:string;target:number;savings:number;original:number;suggested:number;tripBudget:number|null};
+ costEvidence:readonly {stopId:string;title:string;amount:number;currency:string;source:'saved-optional-unpaid'|'traveller-checked';removed:boolean}[]}>;
 export type SpendLessProposal=Ready|Readonly<{status:'unavailable';reason:string}>;
 
 const un=(reason:string)=>({status:'unavailable',reason} as const);
@@ -126,6 +127,8 @@ export function proposeSpendLess(plan:SavedItinerary,life:Life,c:SimulationConte
  const summary=best.total>=goal?'Save an estimated '+format(savings)+' by skipping '+labels.join(', ')+'.':
   'Skipping '+labels.join(', ')+' may save '+format(savings)+', less than your '+format(goal/scale)+' goal.';
  return {status:'ready',items:day.items.filter(item=>!picked.has(item.id)),affected:labels,summary,
+  costEvidence:known.map(row=>({stopId:row.stop.id,title:row.stop.title,amount:row.amountMinor/scale,currency,
+   source:confirmed?.stopId===row.stop.id?'traveller-checked':'saved-optional-unpaid',removed:picked.has(row.stop.id)})),
   details:[
    confirmed?'Includes the optional, unpaid price you checked.':'Based on optional, unpaid estimates saved in My Itinerary.',
    known.length===1?'Only this activity cost is compared. Other costs and transport fares are not included.':

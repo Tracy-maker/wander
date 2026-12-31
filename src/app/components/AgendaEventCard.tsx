@@ -2,7 +2,7 @@ import {useId,useState} from 'react';
 import {FiInfo,FiMapPin,FiGlobe} from 'react-icons/fi';
 import {eventSearchUrl} from '../../utils/eventCities.mjs';
 import type {EventCity,EventListing} from '../../utils/eventCities.mjs';
-import {eventDatesLabel,eventHoursForDate,eventItem} from '../../utils/tripPlan.mjs';
+import {eventDatesLabel,eventHoursForDate,eventItem,eventListedClock} from '../../utils/tripPlan.mjs';
 import {safeLink} from '../../utils/mapData.mjs';
 import {agendaEventCredits} from '../../utils/regionalEventCalendars';
 import {SavePlace} from './TripContext';
@@ -25,6 +25,7 @@ export default function EventCard({event,city,date}: {event: EventListing; city:
   <div className="ww-agenda-meta">
    <div className="ww-agenda-place">
     <p className="ww-event-location"><FiMapPin aria-hidden="true"/><span>{venue}{address?' · '+address:''}</span></p>
+    {item&&eventListedClock(item)&&<p className="ww-event-listed-dates"><strong>Listed time:</strong> {eventListedClock(item)} local {item.listedTime?.end?'':'(end not listed)'}</p>}
     {visitHours&&<p className="ww-event-listed-dates"><strong>Local visit hours:</strong> {visitHours.opens}–{visitHours.closes}</p>}
     {dates&&<p className="ww-event-listed-dates"><strong>Listed dates:</strong> {dates}</p>}
    </div>

@@ -21,6 +21,8 @@ export interface SavedPlace {
   end: string | null;
   listedDates?: string[];
   verifiedSchedule?:VerifiedSchedule;
+  listedTime?:ListedEventTime;
+  scheduleUnverified?:true;
   source?: string;
   city?: FavoriteCity;
 }
@@ -49,7 +51,7 @@ type RawExpense = Partial<Record<keyof Expense, unknown>>;
 type RawTripState = Partial<Record<keyof TripState, unknown>>;
 type Location = {latitude?: unknown; longitude?: unknown};
 type DiscoveryPlace = Location & {id: string | number; name: string; address?: string; officialWebsite?: string; web_url?: string; website?: string | null; guideUrl?: string; admission?: string};
-type DiscoveryEvent = Location & {id: string | number; title: string; venue?: string; address?: string; url?: string; cost?: string; source?: string; start?: string; end?: string; listedDates?: string[];verifiedSchedule?:VerifiedSchedule};
+type DiscoveryEvent = Location & {id: string | number; title: string; venue?: string; address?: string; url?: string; cost?: string; source?: string; start?: string; end?: string; listedDates?: string[];verifiedSchedule?:VerifiedSchedule;localStartTime?:string;localEndTime?:string;scheduleUnverified?:true};
 type WeatherPreference = 'indoor' | 'outdoor' | 'neutral';
 type WeatherInput = {current?: {code?: number | null; wind?: number | null}; days?: {rain?: number | null; high?: number | null}[]};
 type CategorySpend = {category: ExpenseCategory; currency: string; amount: number};
@@ -61,10 +63,23 @@ export const validDay=(s: unknown): s is string=>typeof s==='string'&&/^\d{4}-\d
 export const actualExpenseDateError=(value:unknown,today=localDay())=>!validDay(value)?
  'Choose a valid date.':value>today?'Actual spending can only be logged for today or an earlier date.':'';
 
-type EventDatesInput={start?: unknown;end?: unknown;listedDates?: unknown;scheduleUnverified?: unknown;verifiedSchedule?:unknown};
-export type EventDates={start:string;end:string;listedDates?:string[];verifiedSchedule?:VerifiedSchedule};
+type EventDatesInput={start?: unknown;end?: unknown;listedDates?: unknown;scheduleUnverified?: unknown;verifiedSchedule?:unknown;listedTime?:unknown};
+export type ListedEventTime={start:string;end?:string;zone:string};
+export type EventDates={start:string;end:string;listedDates?:string[];verifiedSchedule?:VerifiedSchedule;listedTime?:ListedEventTime};
+const localClock=(value:unknown):value is string=>typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+function listedEventTime(value:unknown):ListedEventTime|undefined{
+ const row=value as Partial<ListedEventTime>|null;
+ if(!row||!localClock(row.start)||typeof row.zone!=='string'||row.zone.length>80)return;
+ try{new Intl.DateTimeFormat('en',{timeZone:row.zone});}catch{return;}
+ return {start:row.start,...(localClock(row.end)&&row.end>row.start?{end:row.end}:{}),zone:row.zone};
+}
+/** A sourced one-date session only. Opening hours are not a fixed visit interval. */
+export function eventListedClock(input:EventDatesInput|undefined):string{
+ const time=input?.start===input?.end?listedEventTime(input?.listedTime):undefined;
+ return time?time.start+(time.end?'–'+time.end:''):'';
+}
 export function eventDates(value:EventDatesInput|undefined):EventDates|undefined{
- if(!validDay(value?.start))return undefined;
+ if(value?.scheduleUnverified===true||!validDay(value?.start))return undefined;
  const start=value.start,end=validDay(value.end)&&value.end>=start?value.end:start;
  const checked=verifiedSchedule(value.verifiedSchedule);
  if(value.verifiedSchedule!==undefined){
@@ -73,7 +88,8 @@ export function eventDates(value:EventDatesInput|undefined):EventDates|undefined
  }
  const listedDates=Array.isArray(value.listedDates)
   ?[...new Set(value.listedDates.slice(0,366).filter(validDay).filter(date=>date>=start&&date<=end))].sort():[];
- return {start,end,...(listedDates.length?{listedDates}:{})};
+ const time=start===end?listedEventTime(value.listedTime):undefined;
+ return {start,end,...(listedDates.length?{listedDates}:{}),...(time?{listedTime:time}:{})};
 }
 export function eventOccursOn(input:EventDatesInput|undefined,day:string){
  if(input?.scheduleUnverified===true||!validDay(input?.start)||!validDay(day)||day<input.start)return false;
@@ -111,7 +127,8 @@ export function savedItem(input: unknown): SavedPlace | null {const p=input as R
  if(p.kind==='event'&&p.verifiedSchedule!==undefined&&(!schedule||schedule.from!==p.start||schedule.to!==p.end))return null;
  const listedDates=p.kind==='event'&&Array.isArray(p.listedDates)?[...new Set(p.listedDates.slice(0,366).filter(validDay))].sort():[];
  const source=p.kind==='event'?str(p.source,160):'';
- return {...(schedule?{verifiedSchedule:schedule}:{}),...(city?{city}:{}),...(listedDates.length?{listedDates}:{}),...(source?{source}:{}),id:str(p.id,300),kind:p.kind as PlaceKind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
+ const time=source&&p.scheduleUnverified!==true&&validDay(p.start)&&p.start===p.end&&!schedule?listedEventTime(p.listedTime):undefined;
+ return {...(schedule?{verifiedSchedule:schedule}:{}),...(p.kind==='event'&&p.scheduleUnverified===true?{scheduleUnverified:true as const}:{}),...(time?{listedTime:time}:{}),...(city?{city}:{}),...(listedDates.length?{listedDates}:{}),...(source?{source}:{}),id:str(p.id,300),kind:p.kind as PlaceKind,name:str(p.name),address:str(p.address,350),url:safeLink(p.url),latitude:q?.lat??null,longitude:q?.lng??null,admission:cost(p.admission),start:validDay(p.start)?p.start:null,end:validDay(p.end)?p.end:null};}
 export const placeItem=(p: DiscoveryPlace,kind: 'food' | 'attraction',city?: FavoriteCity)=>savedItem({city,id:kind+':'+p.id,kind,name:p.name,address:p.address,latitude:p.latitude,longitude:p.longitude,url:p.officialWebsite||p.web_url||p.website||p.guideUrl,admission:p.admission});
 // Keep the v1 wire kind and all existing fields intact. New lodging favorites
 // reserve a distinct ID namespace; old attraction favorites are never guessed.
@@ -135,7 +152,7 @@ export function matchingLegacyAccommodation(saved:readonly SavedPlace[],stay:Sav
   return a&&b?distanceKm(a,b)<=0.02:!a&&!b&&!!p.address&&favoriteIdentity(p.address)===favoriteIdentity(stay.address);
  });
 }
-export const eventItem=(e: DiscoveryEvent,city: {name: string; country?: string})=>savedItem({city:favoriteCityFromLabel(city.name,city.country),id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,e.address&&!String(e.venue||'').includes(e.address)?e.address:'',city.name].filter(Boolean).join(' · '),latitude:e.latitude,longitude:e.longitude,url:e.url,source:e.source,admission:e.cost,start:e.start,end:e.end,listedDates:e.listedDates,verifiedSchedule:e.verifiedSchedule});
+export const eventItem=(e: DiscoveryEvent,city: {name: string; country?: string;zone?:string})=>savedItem({city:favoriteCityFromLabel(city.name,city.country),id:'event:'+e.id,kind:'event',name:e.title,address:[e.venue,e.address&&!String(e.venue||'').includes(e.address)?e.address:'',city.name].filter(Boolean).join(' · '),latitude:e.latitude,longitude:e.longitude,url:e.url,source:e.source,admission:e.cost,start:e.start,end:e.end,listedDates:e.listedDates,verifiedSchedule:e.verifiedSchedule,scheduleUnverified:e.scheduleUnverified,...(!e.scheduleUnverified&&e.source&&city.zone&&e.start===e.end&&!e.verifiedSchedule?{listedTime:{start:e.localStartTime,end:e.localEndTime,zone:city.zone}}:{})});
 const decimals=currencyDecimals;
 export function minorUnits(value: unknown,c='AUD'){const s=String(value??'').trim(),d=decimals(c);if(!/^\d{1,10}(\.\d{1,4})?$/.test(s)||((s.split('.')[1]||'').length>d))return null;const [w,f='']=s.split('.');const n=Number(w)*10**d+Number(f.padEnd(d,'0')||0);return validAmount(n)?n:null;}
 const validAmount=(n: unknown): n is number=>Number.isSafeInteger(n)&&(n as number)>=0&&(n as number)<=999999999999;

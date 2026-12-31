@@ -17,6 +17,8 @@ import ScrollablePanel from './ScrollablePanel';
 import TripPlanningEstimates from './TripPlanningEstimates';
 import type {CSSProperties} from 'react';
 import TripDayBar from './TripDayBar';
+import {decisionComparison} from '../../utils/whatIfDecisionMetrics';
+import {MetricTable} from './WhatIfComparison';
 const surface:CSSProperties={display:'grid',gap:'1rem',padding:'clamp(1rem,2.4vw,1.5rem)'};
 const controls:CSSProperties={display:'flex',flexWrap:'wrap',gap:'.5rem'};
 const layout:CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:'1rem'};
@@ -104,7 +106,7 @@ export function SampleWhatIf({plan,dayIndex,onDayChange,onApply}:Shared&{onApply
  }
  const changes=comparison?.status==='ready'?journeyChanges(day.items,comparison.items):null;
  const removed=comparison?.status==='ready'?day.items.filter(i=>!comparison.items.some(j=>j.id===i.id)):[];
- const cost=comparison?.status==='ready'&&'budget' in comparison?comparison.budget as {original:number;suggested:number}:null;
+ const cost=comparison?.status==='ready'&&'budget' in comparison?comparison.budget as {original:number;suggested:number;savings:number}:null;
  const goal=scenario==='sleep'?`${delay===-1?'Custom start':delay===120?'2 hours later':delay===60?'1 hour later':'30 min later'} · Requested start: ${shownTime(start)} · ${finishMode==='flexible'?'Flexible finish':'Finish by '+shownTime(latest)}`:scenario==='time'?'Finish by '+earlier:scenario==='spend'?'Savings goal: '+amountLabel(Number(saving)||0,plan.currency):scenario==='walk'?'Reduce walking by '+walking+' km':scenario==='skip'?'Skip '+(day.items.find(i=>i.id===picked)?.title??'a stop'):'Rain simulation';
  const canCompare=scenario==='sleep'?start!==undefined&&latest!==undefined&&start<latest&&start<1440:scenario==='time'?sampleMinute(earlier)!==undefined:scenario==='spend'?Number(saving)>0:scenario==='walk'?Number(walking)>0:scenario==='skip'?context.movableIds.includes(picked):true;
  return <section className="ww-panel ww-workspace-card ww-sample-workbench ww-what-if" style={surface} aria-label="What If?">
@@ -137,12 +139,7 @@ export function SampleWhatIf({plan,dayIndex,onDayChange,onApply}:Shared&{onApply
    {comparison?.status==='ready'&&<section className="ww-what-if-comparison" aria-label="Sample comparison">
     <h3>Example recommendation (not route-verified)</h3><h4 className="ww-walk-gain">{comparison.summary}</h4>
     <div className="ww-walk-metrics ww-what-if-decision"><div className="ww-what-if-stage">
-     <table className="ww-what-if-metric-table" aria-label="Sample plan comparison"><thead><tr><th scope="col">Metric</th><th scope="col">Original</th><th scope="col">Suggested</th></tr></thead><tbody>
-      <tr><th scope="row">Start</th><td>{shownTime(first)}</td><td>{shownTime(sampleFirst(comparison.items))}</td></tr>
-      <tr><th scope="row">Finish</th><td>{shownTime(end)}</td><td>{shownTime(lastEnd(comparison.items))}</td></tr>
-      <tr><th scope="row">Stops</th><td>{day.items.length}</td><td>{comparison.items.length}</td></tr>
-      {cost&&<tr><th scope="row">Example optional cost</th><td>{amountLabel(cost.original,plan.currency)}</td><td>{amountLabel(cost.suggested,plan.currency)}</td></tr>}
-     </tbody></table>
+     <MetricTable label="Sample plan comparison" rows={decisionComparison({original:day.items,suggested:comparison.items,before:null,after:null,kind:scenario,currency:plan.currency,budget:cost??undefined}).rows.map(row=>({...row,label:row.label==='Estimated stop cost'?'Example optional cost':row.label==='Saved cost estimates'?'Example saved estimates':row.label}))}/>
      <p className="ww-small">{changes?.kept} kept · {changes?.changed.size} adjusted · {changes?.skipped.size} set aside</p>
      {!!removed.length&&<p className="ww-small"><strong>Left out:</strong> {removed.map(i=>i.title).join(', ')}.</p>}
     </div><div className="ww-what-if-stage"><p className="ww-what-if-note">Example only. These times and prices are fictional; routes and opening hours are not checked. Your own trips are unchanged.</p>

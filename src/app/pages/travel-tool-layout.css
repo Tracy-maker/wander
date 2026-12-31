@@ -1,9 +1,9 @@
 .ww-weather .ww-weather-search{background:transparent;border:0;box-shadow:none;padding:0;margin:0;color:#f2f5f1}
-.ww-weather .ww-weather-search form{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:2px;padding:3px;background:#10242dcc;border:1px solid #ffffff66;border-radius:30px;backdrop-filter:blur(12px)}
+.ww-weather .ww-weather-search form{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:2px;padding:3px;background:#10242dcc;border:1px solid #ffffff66;border-radius:var(--ww-control-radius);backdrop-filter:blur(12px)}
 .ww-weather .ww-weather-search form>.ww-city-typeahead{grid-column:2;grid-row:1}
 .ww-weather .ww-weather-search .ww-city-typeahead-field>input{min-height:44px;background:transparent;border:0;border-radius:8px;color:#fff;padding:8px 4px;box-shadow:none}
 .ww-weather .ww-weather-search input::placeholder{color:#d9e2e5}
-.ww-weather .ww-weather-search form>button{display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;padding:0;border:0;border-radius:50%;background:transparent;color:#e6f0ee;font-size:20px;box-shadow:none}
+.ww-weather .ww-weather-search form>button{display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;padding:0;border:0;border-radius:var(--ww-control-radius);background:transparent;color:#e6f0ee;font-size:20px;box-shadow:none}
 .ww-weather .ww-weather-search form>button:hover{background:#ffffff22;color:white}
 .ww-weather-search-submit{grid-column:1;grid-row:1}
 .ww-weather-search-locate{grid-column:3;grid-row:1}

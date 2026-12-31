@@ -20,12 +20,16 @@ function evidenceWords(text:string){
  return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ')??'';
 }
 
-export function stopChangeProtection(item:EditableActivity,life:Scope,c:SimulationContext,plan?:SavedItinerary,date?:string,expenses:readonly Expense[]=[],options:{ignoreElapsed?:boolean}={}){
- if(plan?.budgetScope?.mustDo?.some(name=>[item.title,item.place?.name??''].some(candidate=>evidenceWords(candidate)!==''&&evidenceWords(candidate)===evidenceWords(name))))return 'This is a requested must-do activity.';
- if(isUnpinnedMealSlot(item))return 'This meal break stays in the plan.';
- if(date&&!options.ignoreElapsed&&whatIfStopStarted(item,date,c))return 'This stop has started or has no confirmed local start time.';
- if(c.lockedIds.includes(item.id)||item.eventListing||fixedCategory.test(item.category.trim())||
-  protectedLabel.test(item.category)||protectedLabel.test(item.title)||life.visits.some(visit=>visit.id===item.id))return 'This stop is fixed.';
+/** Unified priority and protection for every decision scenario. Must-visit
+ * activities are deliberately protected against automatic retiming as well
+ * as removal; travellers can edit their requested itinerary themselves. */
+export type StopPriority={kind:'fixed'|'must-visit'|'flexible';reason?:string};
+export function stopPriority(item:EditableActivity,life:Scope,c:SimulationContext,plan?:SavedItinerary,date?:string,expenses:readonly Expense[]=[],options:{ignoreElapsed?:boolean}={}):StopPriority{
+ const fixed=(reason:string):StopPriority=>({kind:'fixed',reason});
+ if(isUnpinnedMealSlot(item))return fixed('This meal break stays in the plan.');
+ if(date&&!options.ignoreElapsed&&whatIfStopStarted(item,date,c))return fixed('This stop has started or has no confirmed local start time.');
+ if(item.eventListing||fixedCategory.test(item.category.trim())||
+  protectedLabel.test(item.category)||protectedLabel.test(item.title)||life.visits.some(visit=>visit.id===item.id))return fixed('This stop is fixed.');
  if(plan&&date&&expenses.some(e=>{
   if(e.itineraryId!==plan.id&&e.itineraryId!==undefined)return false;
   if(isPlannedExpense(e)||!(e.amount>0))return false;
@@ -35,8 +39,14 @@ export function stopChangeProtection(item:EditableActivity,life:Scope,c:Simulati
   const names=[item.title,item.place?.name??''].map(evidenceWords).filter(Boolean);
   return names.some(stop=>stop===name||
    [...stop].length>=4&&((' '+name+' ').includes(' '+stop+' ')))||e.day===date&&e.category==='Tickets';
- }))return 'A recorded payment may be linked to this stop.';
- return undefined;
+ }))return fixed('A recorded payment may be linked to this stop.');
+ if(plan?.budgetScope?.mustDo?.some(name=>[item.title,item.place?.name??''].some(candidate=>evidenceWords(candidate)!==''&&evidenceWords(candidate)===evidenceWords(name))))return {kind:'must-visit',reason:'This is a requested must-do activity.'};
+ if(c.lockedIds.includes(item.id))return fixed('This stop is fixed.');
+ return {kind:'flexible'};
+}
+
+export function stopChangeProtection(item:EditableActivity,life:Scope,c:SimulationContext,plan?:SavedItinerary,date?:string,expenses:readonly Expense[]=[],options:{ignoreElapsed?:boolean}={}){
+ return stopPriority(item,life,c,plan,date,expenses,options).reason;
 }
 
 function simulationDay(plan:SavedItinerary,life:Scope,c:SimulationContext){

@@ -74,13 +74,14 @@ for(const [width,height] of [[390,844],[768,1024],[1280,900]])test('Melbourne sa
   const comparison=page.getByRole('region',{name:'Sample comparison'});
   await comparison.getByText(/Example recommendation/).waitFor();
   const metrics=comparison.getByRole('table',{name:'Sample plan comparison'});
+  assert.deepEqual(await metrics.getByRole('row',{name:/Walk between stops/}).locator('[data-comparison-value]').allTextContents(),['Not verified','Not verified']);
   await metrics.waitFor();
-  assert.equal(await metrics.getByRole('row',{name:'Stops'}).locator('td').first().innerText(),'9');
-  const times=await metrics.getByRole('row',{name:name==='Less time'?'Finish':'Start'}).locator('td').allTextContents();
+  assert.equal(await metrics.getByRole('rowheader',{name:'Stops',exact:true}).locator('..').locator('[data-comparison-value]').first().innerText(),'9');
+  const times=await metrics.getByRole('row',{name:name==='Less time'?'Finish':'Start'}).locator('[data-comparison-value]').allTextContents();
   if(name==='Sleep more'){assert.equal(times[0],'09:30');assert.ok(times[1]>='10:30');}
   if(name==='Less time')assert.ok(times[1]<='15:30');
   if(name==='Spend less'){
-   const amounts=await metrics.getByRole('row',{name:'Example optional cost'}).locator('td').allTextContents();
+   const amounts=await metrics.getByRole('row',{name:'Example optional cost'}).locator('[data-comparison-value]').allTextContents();
    assert.deepEqual(amounts.map(x=>x.replace(/\s+/g,' ')),['AUD 30.00','AUD 0.00']);
   }
   assert.equal(await comparison.getByText('Compare schedules and details',{exact:true}).evaluate(el=>el.parentElement.open),false);

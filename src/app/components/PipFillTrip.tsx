@@ -115,6 +115,7 @@ export default function PipFillTrip({plan,city,places,notBefore,explore,dayIndex
    <div className="ww-pip-fill-body">
     {freeOnly&&<p className="ww-small">Free activities only: sightseeing and events need a reliable free-admission listing. Food, accommodation and transport may cost extra.</p>}
     {preferences?.food==='vegan'&&<p className="ww-small">Vegan suggestions use listed cuisine information. Check ingredients with the venue.</p>}
+    <p className="ww-small">Pip groups nearby named places from Explore and your Favorites. Verify actual travel times, visit lengths and opening hours in your draft; map proximity is not a route estimate.</p>
     {preferences?.accessibility&&<p className="ww-small">Step-free access requested; listing accessibility and transport access have not been verified.</p>}
     <fieldset disabled={loading}><legend>How much do you want to fit in?</legend>
      <div className="ww-pip-fill-paces">{(Object.entries(paces) as Array<[TripPace,string]>).map(([value,label])=><label key={value}>

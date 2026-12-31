@@ -46,6 +46,7 @@ type ScenarioId=(typeof scenarios)[number][0];
 type WalkReview=Extract<WalkLessResult,{status:'ready'}>;
 const walkUnavailable={
  'protected-day':protectedWhatIfDay,
+ 'non-walking':'Your saved trip is not a walking itinerary. No driving distance was counted as walking.',
  'missing-pins':'A stop has no confirmed map pin, or two stops share one.',
  'uncertain-times':'Some visit times are missing or overlap. Review the schedule details here.',
  'select-stops':'Walk less needs at least four stops and two flexible activities it can swap without moving a fixed stop.',
@@ -421,9 +422,9 @@ export default function ItineraryWhatIf({plan,dayId,onDayChange,sample,visible,r
   {walking&&<p role="status">Checking walking routes…</p>}
   {visible&&!walkGoalMode&&walkResult&&<div className="ww-what-if-comparison" ref={resultRef} tabIndex={-1} role="region" aria-label="Walking comparison">
    <header className="ww-what-if-head"><h4>{pipSuggestion}</h4><span className="ww-card-title" data-state={walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}>{walkResult.status==='ready'&&!comparison?.estimated&&!Object.keys(draft).length&&!walkResult.accommodationIncomplete?'Ready':walkResult.status==='unchanged'&&walkResult.reason!=='original-time-conflict'?'No suitable alternative':'Needs review'}</span></header>
-   {walkResult.status==='ready'&&comparison&&<WalkComparison review={walkResult} items={comparison.items} city={plan.destination} currency={plan.currency} fixed={comparison.fixed}
+   {walkResult.status==='ready'&&comparison&&<WalkComparison review={walkResult} items={comparison.items} savedOriginal={day.items} city={plan.destination} currency={plan.currency} fixed={comparison.fixed}
     draftPreview={Object.keys(draft).length>0||!!comparison.estimated} stay={stay} onApply={()=>apply(walkResult)} onKeep={()=>{clear();setStatus('Original plan kept.');scenarioTitle.current?.focus();}}/>}
-   {walkResult.status==='unavailable'&&<><h3>Keep the current walk for now</h3><p>{walkResult.reason==='select-stops'||walkResult.reason==='accommodation'?walkUnavailable[walkResult.reason]:'I couldn’t verify a shorter walk without risking your plans.'} Your plan is unchanged.</p>
+   {walkResult.status==='unavailable'&&<><h3>Keep the current walk for now</h3><p>{walkResult.reason==='select-stops'||walkResult.reason==='accommodation'||walkResult.reason==='non-walking'?walkUnavailable[walkResult.reason]:'I couldn’t verify a shorter walk without risking your plans.'} Your plan is unchanged.</p>
     {walkResult.reason==='missing-pins'&&<p>{pinIssues.map(item=>item.title).join(', ')}: check the map location.</p>}
     {cached&&'geoapify' in cached&&<GeoapifyAttribution/>}
     <WalkCard title="Original Plan" metric={cached?{...cached,fits:true}:null} items={day.items} currency={plan.currency} fixed={fixed}/>

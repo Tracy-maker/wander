@@ -1,7 +1,7 @@
 import {workspaceLocalStorage} from './deviceWorkspaceScope.ts';
 import {validateTripPreferences,type TripPreferences} from './pipTripPreferences.ts';
 import {coordinate,safeLink} from './mapData.mjs';
-import {eventDates,eventDatesLabel,eventHoursForDate,eventOccursOn} from './tripPlan.mjs';
+import {eventDates,eventDatesLabel,eventHoursForDate,eventOccursOn,eventListedClock} from './tripPlan.mjs';
 import type {EventDates} from './tripPlan.mjs';
 import {assertSmallTripParty,tripTravelerCount} from './tripParty.ts';
 import {validateBudgetAllocation,type BudgetAllocation} from './budgetAllocation.ts';
@@ -159,7 +159,8 @@ export function scheduledEvent(value:unknown):ScheduledEvent|undefined{
  if(!dates||typeof row.id!=='string'||!row.id.startsWith('event:')||row.id.length>300)return undefined;
  const source=typeof row.source==='string'?row.source.trim().slice(0,160):'';
  const url=typeof row.url==='string'&&row.url.length<=750?safeLink(row.url):null;
- return {...dates,id:row.id,...(source?{source}:{}),...(url?{url}:{})};
+ const {listedTime,...dateEvidence}=dates;
+ return {...dateEvidence,...(source&&listedTime?{listedTime}:{}),id:row.id,...(source?{source}:{}),...(url?{url}:{})};
 }
 function identity(raw: unknown,fallback: string,used: Set<string>){
  let id=typeof raw==='string'&&/^[A-Za-z0-9:_-]{1,64}$/.test(raw)&&!used.has(raw)?raw:fallback;
@@ -344,6 +345,16 @@ export function assertScheduledEventChanges(previous:EditableItinerary,next:Edit
    const previousStop=previousStops.get(item.id),changedDate=previousStop?.date!==date;
    if(changedDate&&!eventOccursOn(item.eventListing,date))
     throw Error('“'+item.title+'” is not listed for '+date+'. Listed dates: '+eventDatesLabel(item.eventListing)+'. No changes were saved.');
+   const eventZone=item.eventListing.listedTime?.zone??item.eventListing.verifiedSchedule?.zone;
+   if(eventZone&&next.destinationCity?.zone&&eventZone!==next.destinationCity.zone&&
+      (changedDate||previousStop?.time!==item.time||previous.destinationCity?.zone!==next.destinationCity.zone))
+    throw Error('The listed event uses another local timezone. Confirm its location in Agenda. No changes were saved.');
+   const fixed=eventListedClock(item.eventListing);
+   if(fixed&&(changedDate||previousStop?.time!==item.time)){
+    const clock=dayTimeSlot(fixed),slot=dayTimeSlot(item.time);
+    if(!slot||!clock||slot.from!==clock.from||clock.until!==clock.from&&slot.until!==clock.until)
+     throw Error('“'+item.title+'” is listed at '+fixed+' local time. Keep the listed time or choose another event. No changes were saved.');
+   }
    const hours=eventHoursForDate(item.eventListing,date);
    if(hours&&item.time.trim()&&(changedDate||previousStop?.time!==item.time)){
     const slot=dayTimeSlot(item.time),opens=dayTimeSlot(hours.opens),closes=dayTimeSlot(hours.closes);
@@ -355,6 +366,23 @@ export function assertScheduledEventChanges(previous:EditableItinerary,next:Edit
    if(occurrences.has(item.eventListing.id)&&(changedDate||occurrences.get(item.eventListing.id)))
     throw Error('“'+item.title+'” is already planned on '+date+'. No changes were saved.');
    occurrences.set(item.eventListing.id,changedDate);
+  }
+  // Compare only actual local time labels. A fixed event may not be silently
+  // displaced by a newly added stop. Keep pre-existing historical conflicts
+  // untouched and never reschedule other bookings on the traveler's behalf.
+  for(const item of day.items){
+   const fixed=eventListedClock(item.eventListing),slot=dayTimeSlot(fixed);
+   if(!slot)continue;
+   for(const other of day.items){
+    if(other.id===item.id)continue;
+    const otherTime=dayTimeSlot(other.time);
+    if(!otherTime)continue;
+    const overlaps=slot.from===otherTime.from||(slot.from<otherTime.from?otherTime.from<slot.until:slot.from<otherTime.until);
+    if(!overlaps)continue;
+    const a=previousStops.get(item.id),b=previousStops.get(other.id);
+    if(a?.date===date&&a.time===item.time&&b?.date===date&&b.time===other.time)continue;
+    throw Error('“'+item.title+'” overlaps “'+other.title+'”. Keep booked activities and adjust only flexible stops before adding or changing this event. No changes were saved.');
+   }
   }
  }
 }

@@ -138,6 +138,7 @@ export default function PipTripQuestions({initialCity='',initialDestinationCity,
      <label>What would you like to see?<select value={preferences.sight} onChange={event=>setPreferences(p=>({...p,sight:event.target.value as TripPreferences['sight'],sightInterests:undefined}))}>
       {Object.entries(sightPreferences).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     </div>
+   <label>Visit experience <select value={preferences.visitExperience??''} onChange={event=>setPreferences(p=>({...p,visitExperience:event.target.value==='first'?'first':event.target.value==='returning'?'returning':undefined}))}><option value="">No preference</option><option value="first">First visit · highlights</option><option value="returning">Returning · explore more</option></select></label>
     <TripPartyPicker count={travelerCount} onChange={setTravelerCount} label="How many travelers?"/>
     {preferences.sightInterests&&<p className="ww-small">Interests: {preferences.sightInterests.map(i=>sightPreferences[i]).join(' · ')}</p>}
     {preferences.accessibility&&<p className="ww-small">Step-free access requested. Verify accessibility with the venue and transport operator before travel.</p>}

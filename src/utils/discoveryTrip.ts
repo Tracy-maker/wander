@@ -1,15 +1,15 @@
 import {workspaceLocalStorage,workspaceSessionStorage} from './deviceWorkspaceScope.ts';
 import {distanceKm} from './discovery.mjs';
 import {destinationCountry,exactDestinationCity,tripDestinationCity} from './itineraryDestination.mjs';
-import {addTripStop} from './itineraryEditor.mjs';
+import {addTripStop,dayTimeSlot} from './itineraryEditor.mjs';
 import {readTripLifecycleForWrite} from './tripLifecycle.mjs';
 import {formatTripCity,scheduledEvent,tripDate,updateItinerary,validDate,MAX_DAY_STOPS,MAX_TRIP_STOPS} from './pipItinerary.mjs';
 import {coordinate} from './mapData.mjs';
 import {publicDestinationLink} from './pipDestination.mjs';
 import {normalizeEventCity} from './eventCities.mjs';
 import type {EventCity} from './eventCities.mjs';
-import type {SavedItinerary} from './pipItinerary.mjs';
-import {canPlan,savedItem} from './tripPlan.mjs';
+import type {SavedItinerary,EditableDay,ItineraryActivity} from './pipItinerary.mjs';
+import {canPlan,savedItem,eventListedClock} from './tripPlan.mjs';
 import type {SavedPlace} from './tripPlan.mjs';
 
 export type DiscoveryTripLocation = Pick<EventCity,'name'|'lat'|'lng'> & {country?: string;zone?:string};
@@ -39,7 +39,7 @@ function containsItem(day:SavedItinerary['days'][number],item:SavedPlace){
    distanceKm({lat:stop.place.latitude,lng:stop.place.longitude},item)<=0.05)));
 }
 function tripDaysFor(plans:SavedItinerary[],item:SavedPlace,location:DiscoveryTripLocation,eventDate:string|undefined,alreadyAdded:boolean,store?:ReadStorage,session?:ReadStorage):DiscoveryTripDay[]{
- if(item.kind==='event'&&(!validDate(eventDate)||!canPlan(item,eventDate)))return [];
+ if(item.kind==='event'&&(!validDate(eventDate)||!canPlan(item,eventDate)||item.listedTime&&location.zone&&item.listedTime.zone!==location.zone||item.verifiedSchedule&&location.zone&&item.verifiedSchedule.zone!==location.zone))return [];
  return plans.flatMap(plan=>matchesLocation(plan,item,location,store,session)&&(alreadyAdded||plan.days.reduce((sum,day)=>sum+day.items.length,0)<MAX_TRIP_STOPS)?plan.days.flatMap((day,index)=>{
   const date=tripDate(plan.startDate,index);
   return (item.kind!=='event'||date===eventDate)&&(alreadyAdded||day.items.length<MAX_DAY_STOPS)&&containsItem(day,item)===alreadyAdded?
@@ -54,8 +54,21 @@ export function existingDiscoveryTripDay(plans:SavedItinerary[],item:SavedPlace,
 }
 export function discoveryTripActivity(item:SavedPlace){
  const spot=coordinate(item.latitude,item.longitude),eventListing=item.kind==='event'?scheduledEvent(item):undefined;
- return {title:item.name,time:'',category:item.kind==='event'?'Event':item.kind==='food'?'Food':'Sightseeing',
+ return {title:item.name,time:eventListing?eventListedClock(eventListing):'',category:item.kind==='event'?'Event':item.kind==='food'?'Food':'Sightseeing',
   estimate:null,...(eventListing?{eventListing}:{}),...(spot?{place:{id:item.id,name:item.name,latitude:spot.lat,longitude:spot.lng}}:{})};
+}
+
+// Chronologically insert only a newly added sourced session. Do not reorder
+// the traveler's existing stops (including untimed stops).
+export function addDiscoveryActivity(days:EditableDay[],dayId:string,activity:ItineraryActivity){
+ const next=addTripStop(days,dayId,activity),time=activity.eventListing&&dayTimeSlot(activity.time);
+ if(!time)return next;
+ return next.map(day=>{
+  if(day.id!==dayId)return day;
+  const items=day.items.slice(0,-1),last=day.items.at(-1)!;
+  const later=items.findIndex(item=>(dayTimeSlot(item.time)?.from??-1)>time.from);
+  return later<0?day:{...day,items:[...items.slice(0,later),last,...items.slice(later)]};
+ });
 }
 
 export type DiscoveryTripStarter={item:SavedPlace;destination:string;location:DiscoveryTripLocation;city:EventCity|null;eventDate?:string;returnTo:string};
@@ -83,7 +96,7 @@ export function addDiscoveryTripStop(storage:Pick<Storage,'getItem'|'setItem'>,s
  return updateItinerary(storage,selection.tripId,current=>{
   const fresh=discoveryTripDays([current],item,location,eventDate,storage).some(row=>row.dayId===selection.dayId&&row.date===selection.date);
   if(!fresh)throw Error('This trip day is no longer available for that place. Close this window and try again.');
-  return {days:addTripStop(current.days,selection.dayId,discoveryTripActivity(item))};
+  return {days:addDiscoveryActivity(current.days,selection.dayId,discoveryTripActivity(item))};
  });
 }
 

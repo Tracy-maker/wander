@@ -32,6 +32,11 @@ for(const width of [320,390,1440])test('Editorial Agenda keeps calendar, event a
  const calendar=page.getByRole('region',{name:'Travel city monthly events calendar'});
  const agenda=calendar.getByRole('region',{name:'Selected day events'}),list=agenda.locator('.ww-month-agenda-list');
  await list.getByRole('heading',{name:'Gallery exhibition fixture'}).waitFor();
+ // Calendar dates carry meaning, but event rows need no decorative ranking.
+ assert.equal(await list.locator(':scope > li').first().evaluate(el=>getComputedStyle(el,'::before').content),'none');
+ for(const control of [page.getByRole('button',{name:'Find city',exact:true}),page.getByRole('button',{name:'Current location',exact:true})])assert.ok(await control.evaluate(el=>el.getBoundingClientRect().height>=44&&getComputedStyle(el).borderRadius==='9px'));
+ if(process.env.CONSISTENCY_SCREENSHOTS)await page.screenshot({path:process.env.CONSISTENCY_SCREENSHOTS+'/agenda-'+width+'.png',fullPage:true,animations:'disabled'});
+
  assert.equal(await agenda.locator('.ww-agenda-day-number').textContent(),'23');
  assert.equal(await calendar.getByRole('heading',{name:'Melbourne, Australia · December 2026'}).count(),1);
  assert.equal(await agenda.getByRole('heading',{name:'Today',exact:true}).count(),1);
