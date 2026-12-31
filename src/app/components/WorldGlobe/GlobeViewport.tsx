@@ -67,7 +67,7 @@ export default function GlobeViewport({fallback,...props}:Props){
  },[start]);
  return <div className="ww-globe-shell" style={{minWidth:0}}><div ref={viewport} className="ww-globe-viewport" style={{position:'relative',width:'100%',display:'grid',placeItems:'center',aspectRatio:enabled?'1/1':'2/1',maxHeight:enabled?'68svh':undefined}} data-globe={enabled&&ready?'3d':'2d'} data-globe-status={enabled?(ready?'ready':'loading'):failed??'map'}>
   {(!enabled||!ready)&&fallback}
-  {enabled&&<div className="ww-globe-stage" style={{visibility:ready?'visible':'hidden',position:'absolute',inset:0,borderRadius:'.75rem',overflow:'hidden',background:'var(--clock-panel)',transition:'background-color .35s',touchAction:'none'}}>
+  {enabled&&<div className="ww-globe-stage" style={{visibility:ready?'visible':'hidden',position:'absolute',inset:0,borderRadius:'.75rem',overflow:'hidden',background:'var(--clock-panel)',transition:reducedMotion?'none':'background-color .35s',touchAction:'none'}}>
    <GlobeBoundary onFailure={failure}><Suspense fallback={null}><Globe {...props} textureRevision={textureRevision} active={active} reducedMotion={reducedMotion} onReady={loaded} onFailure={failure} onRestoreFocus={restoreFocus}/></Suspense></GlobeBoundary>
   </div>}
   </div>

@@ -224,7 +224,7 @@ function WorldGlobe(props:GlobeProps){
   }
   props.onRestoreFocus();
  };
- const card:React.CSSProperties={position:'absolute',top:'.6rem',left:'.6rem',maxWidth:'min(145px,44%)',borderRadius:'.7rem',padding:'.45rem .6rem',backgroundColor:'var(--clock-panel)',background:'color-mix(in srgb,var(--clock-panel),var(--ww-ink) 9%)',color:'var(--ww-ink)',border:'1px solid var(--ww-line)',boxShadow:'0 2px 12px #23444118',transition:'background-color .35s,color .35s',fontSize:'.72rem',lineHeight:1.4,zIndex:4};
+ const card:React.CSSProperties={position:'absolute',top:'.6rem',left:'.6rem',maxWidth:'min(145px,44%)',borderRadius:'.7rem',padding:'.45rem .6rem',backgroundColor:'var(--clock-panel)',background:'color-mix(in srgb,var(--clock-panel),var(--ww-ink) 9%)',color:'var(--ww-ink)',border:'1px solid var(--ww-line)',boxShadow:'0 2px 12px #23444118',transition:props.reducedMotion?'none':'background-color .35s,color .35s',fontSize:'.72rem',lineHeight:1.4,zIndex:4};
  if(!textures)return null;
  return <><Canvas frameloop={props.active?'demand':'never'} camera={{position:[2.9,0,0],fov:43,near:.1,far:20}} dpr={dpr}
   gl={{alpha:true,antialias:true,powerPreference:'low-power'}} aria-label="Interactive three-dimensional Earth">
