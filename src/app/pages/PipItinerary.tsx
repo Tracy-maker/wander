@@ -182,7 +182,11 @@ function ItineraryWorkspace({id}: {id: string}){
   });}catch{/* Preserve the old trip and retry only on a subsequent visit. */}
  },[id,destination,persistedCity,cachedCity,preview,archived]);
  const resolvingDestination=Boolean(destination&&!mapCity&&lookupFinished!==destination);
- const weather=useTripForecast((workspace!=='plan'&&workspace!=='what-if')||preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
+ // Keep an already-open trip's forecast subscription alive while crossing peer
+ // workspaces, without starting a request on an Overview-only visit.
+ const weatherRequested=useRef<string|undefined>(undefined);
+ if(workspace==='plan'||workspace==='what-if')weatherRequested.current=id;
+ const weather=useTripForecast(weatherRequested.current!==id||preview||archived?null:mapCity,plan?.startDate??'',plan?tripDate(plan.startDate,plan.days.length-1):'');
  if(!plan)return <Navigate to="/trip" replace/>;
  const dateOverlaps=preview?[]:tripDateOverlaps(plan,plans,true);
  function startWithoutDoubleTravel(reopening=false){

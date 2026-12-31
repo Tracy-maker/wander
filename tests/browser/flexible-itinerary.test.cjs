@@ -328,7 +328,7 @@ test('Explore is visible before the stop form and returns Tokyo favorites to the
  await p.getByLabel('Transport (optional)',{exact:true}).fill('');
  await p.getByRole('button',{name:'Save stay & transport',exact:true}).click();
  assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].transport,itineraryKey),'');
- await button(p,'Close').click();
+ await button(p,'Close').click();await openPlanPage(p,'Day');
  await heading(p,'Day 2 · 2027-06-21').waitFor();
  assert.equal(await p.getByRole('textbox',{name:'Stop name',exact:true}).count(),0);
  await openPlanPage(p,'Find places');

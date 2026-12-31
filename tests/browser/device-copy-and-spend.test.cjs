@@ -78,11 +78,13 @@ for(const width of [390,1280])test('future-dated legacy receipt stays editable b
  await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  const report=page.getByRole('region',{name:'Trip summary',exact:true});
  await report.getByText('Planned budget: Free activities only',{exact:true}).waitFor();
- const [summary]=await Promise.all([page.waitForEvent('download'),report.getByRole('button',{name:'Download trip summary',exact:true}).click()]);
+ await report.getByRole('link',{name:'Export from Overview',exact:true}).click();
+ const [summary]=await Promise.all([page.waitForEvent('download'),page.getByRole('region',{name:'Trip status',exact:true}).getByRole('button',{name:'Download trip summary',exact:true}).click()]);
  const reportText=await readDownload(summary);
  assert.match(reportText,/Planned budget: Free activities only/);
  assert.match(reportText,/200 JPY/);
  assert.doesNotMatch(reportText,/8,800|1,300|LEGACY NOTE FIXTURE|2026-12-15/);
+ await page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Memories',exact:true}).click();
  await report.getByRole('link',{name:'See linked trip spending',exact:true}).click();
  const compare=page.getByRole('region',{name:'Budget compared with linked expenses'});
  await compare.getByText(/One future-dated entry is excluded/).waitFor();

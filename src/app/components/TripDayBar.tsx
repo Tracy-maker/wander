@@ -14,7 +14,7 @@ export default function TripDayBar({dates,dayIds,active,onSelect,preview=false,o
  return <div className="ww-trip-day-bar" role="group" aria-label={label}>
   <ActionButton variant="secondary" className="ww-date-step" aria-label="Previous day" disabled={active===0} onClick={()=>choose(active-1)}><FiChevronLeft aria-hidden="true"/></ActionButton>
   <div className="ww-trip-date-strip" ref={strip} aria-label="Trip dates">
-   {dates.map((date,i)=>{const d=new Date(date+'T12:00:00Z');return <button key={dayIds[i]||date} type="button" className="ww-trip-date-tab" aria-current={i===active?'date':undefined} aria-label={'Day '+(i+1)+' · '+date} onClick={()=>choose(i)}><small>{weekday.format(d)} · Day {i+1}</small><strong>{shortDate.format(d)}</strong></button>})}
+   {dates.map((date,i)=>{const d=new Date(date+'T12:00:00Z');return <ActionButton key={dayIds[i]||date} variant={i===active?"primary":"tab"} className="ww-trip-date-tab" aria-current={i===active?'date':undefined} aria-label={'Day '+(i+1)+' · '+date} onClick={()=>choose(i)}><small>{weekday.format(d)} · Day {i+1}</small><strong>{shortDate.format(d)}</strong></ActionButton>})}
   </div>
   <ActionButton variant="secondary" className="ww-date-step" aria-label="Next day" disabled={active===dates.length-1} onClick={()=>choose(active+1)}><FiChevronRight aria-hidden="true"/></ActionButton>
   <ItineraryCalendar surface="calendar" dayIds={dayIds} dates={dates} active={active} onSelect={onSelect} accommodation="" transport="" preview={preview} calendarActions={calendarActions} onDayPicked={()=>onDayPicked?.()}/>
