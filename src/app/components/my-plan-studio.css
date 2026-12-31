@@ -1,8 +1,8 @@
 /* My Plan's workspace structure. Shared controls/data remain unchanged. */
 .ww-plan-sr{position:absolute!important;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#trip-workspace-plan{display:flex;flex-direction:column;gap:12px;margin:4px 0;padding:0 0 12px;border:0;background:transparent}
+#trip-workspace-plan{display:flex;flex-direction:column;gap:12px;margin:4px 0;padding:0 0 12px;border:0;box-shadow:none;background:transparent;min-width:0}
 #trip-workspace-plan[hidden]{display:none!important}
-#trip-workspace-plan>*{margin-inline:0;min-width:0}
+#trip-workspace-plan>*{margin-inline:0;min-width:0;max-width:100%}
 .ww-studio-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;position:relative;z-index:500}
 .ww-studio-date,.ww-studio-actions{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
 .ww-route-controls-host{flex:1 1 310px;min-width:0}.ww-route-controls-host[hidden]{display:none}

@@ -6,7 +6,6 @@
 .ww-trip-associated-guides svg{flex:none;width:1rem;height:1rem}
 .ww-trip-detail-page .ww-trip-associated-guides>:is(a,button):is(:hover,:focus-visible){border-color:var(--ww-teal)}
 .ww-trip-associated-guides>:is(a,button):focus-visible{outline:2px solid var(--ww-teal);outline-offset:2px}
-.ww-trip-calendar-dates{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--ww-muted)}
 .ww-trip-detail-page summary{cursor:pointer}
 .ww-trip-detail-page :is(.ww-trip-section-heading,.ww-trip-inline) button,
 .ww-trip-detail-page .ww-trip-overflow summary{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px}
@@ -255,8 +254,6 @@ dialog.ww-trip-notes-dialog::backdrop{background:#142d2b65}
 
 /* The day controls share a row, and the opened calendar gets its own width.
    Explicit tracks prevent a long calendar label from widening the itinerary at text zoom. */
-.ww-trip-detail-page .ww-trip-day-panel {min-width:0;grid-template-columns:minmax(0,1fr);row-gap:8px;border:0;box-shadow:none;background:transparent;padding:10px 0}
-.ww-trip-detail-page .ww-trip-day-panel > * {min-width:0;max-width:100%}
 .ww-trip-detail-page .ww-trip-date-picker .ww-pip-calendar :is(button,small){min-width:0;overflow-wrap:anywhere}
 .ww-trip-detail-page .ww-trip-date-picker .ww-pip-calendar button{padding-inline:0;line-height:1.15}
 .ww-trip-detail-page .ww-pip-fill-title strong{white-space:normal;overflow-wrap:anywhere}
