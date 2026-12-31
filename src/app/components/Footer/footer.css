@@ -1,20 +1,19 @@
 .ww-footer.ww-site-footer{
- padding:32px clamp(16px,4vw,48px) 24px;
+ padding:32px var(--ww-page-gutter) 24px;
  color:#e1eeeb;
  font-size:14px;
  line-height:1.5;
 }
 .ww-site-footer-main{
  display:grid;
- grid-template-columns:minmax(345px,1.65fr) minmax(0,1fr) minmax(0,1fr);
- gap:20px 24px;
+ grid-template-columns:minmax(0,1fr) minmax(0,13rem) max-content;
+ gap:20px clamp(24px,4vw,56px);
 }
 .ww-footer.ww-site-footer :is(p,strong,a,.ww-site-footer-about){font-size:inherit}
 .ww-footer.ww-site-footer strong{color:#fff;font-weight:700}
 .ww-footer.ww-site-footer p{margin:0;color:#bed2cd}
 .ww-footer.ww-site-footer .ww-footer-tagline{margin-top:6px}
 .ww-footer-tagline-short{display:none}
-@media(min-width:761px){.ww-footer-tagline-long{white-space:nowrap}}
 .ww-footer.ww-site-footer nav{display:grid;align-content:start;gap:2px}
 .ww-footer.ww-site-footer nav strong{margin-bottom:3px}
 .ww-footer.ww-site-footer :is(a,.ww-site-footer-about){
@@ -28,10 +27,15 @@
  display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;
  margin-top:20px;padding-top:12px;border-top:1px solid #ffffff30;
 }
+.ww-site-footer-meta>p{flex:1 1 auto}
 .ww-site-footer-credits{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px}
 .ww-site-footer-version{
  padding:2px 9px;border:1px solid #ffffff45;border-radius:999px;
  color:#e1eeeb;font-size:.875rem;white-space:nowrap;
+}
+@media(761px <= width <= 1420px){
+ /* The shared content boundary can intersect the floating assistant on laptops. */
+ .ww-footer.ww-site-footer{padding-bottom:88px}
 }
 @media(max-width:760px){
  /* Keep taps clear of the default floating Pip at the end of the page. */

@@ -9,7 +9,8 @@ const cases=[
  ['Chromium narrow phone',chromium,320,700,true,'/maintenance'],
  ['Chromium phone',chromium,390,844,true,'/help'],
  ['Chromium landscape phone',chromium,700,390,true,'/help'],
- ['Chromium desktop',chromium,1280,900,false,'/maintenance'],
+ ['Chromium laptop',chromium,1280,900,false,'/maintenance'],
+ ['Chromium wide desktop',chromium,1440,900,false,'/maintenance'],
 ];
 if(process.env.CI||process.env.TEST_FOOTER_WEBKIT==='true'){
  cases.push(['WebKit phone',webkit,390,844,true,'/help'],
@@ -62,6 +63,17 @@ for(const [label,engine,width,height,mobile,path] of cases){
   assert.deepEqual(fit.clipped,[]);
   assert.equal(fit.edges,true);
   if(mobile)assert.ok(fit.minHeight>=44,JSON.stringify(fit));
+  const balance=await footer.evaluate(el=>{
+   const rect=selector=>el.querySelector(selector).getBoundingClientRect();
+   const shell=rect('.ww-shell'),brand=rect('.ww-site-footer-brand'),help=rect('nav[aria-label="Help and information"]'),trust=rect('nav[aria-label="Trust and policies"]'),version=rect('.ww-site-footer-version'),meta=rect('.ww-site-footer-meta'),copyright=rect('.ww-site-footer-meta p');
+   return {left:brand.left-shell.left,right:shell.right-trust.right,help:help.left-shell.left,trust:trust.left-shell.left,brandBottom:brand.bottom,navTop:help.top,trustTop:trust.top,helpRight:help.right,trustLeft:trust.left,versionRight:meta.right-version.right,copyrightLeft:copyright.left-meta.left,shellWidth:shell.width};
+  });
+  assert.ok(Math.abs(balance.left)<=1&&Math.abs(balance.right)<=1&&Math.abs(balance.copyrightLeft)<=1,JSON.stringify(balance));
+  assert.ok(Math.abs(balance.navTop-balance.trustTop)<=1&&balance.helpRight<=balance.trustLeft+1,JSON.stringify(balance));
+  if(width>760){
+   assert.ok(balance.help>balance.shellWidth*.5&&Math.abs(balance.versionRight)<=1,JSON.stringify(balance));
+  }else assert.ok(balance.navTop>=balance.brandBottom-1,JSON.stringify(balance));
+  if(process.env.FOOTER_SCREENSHOTS)await page.screenshot({path:process.env.FOOTER_SCREENSHOTS+'/footer-'+width+'.png',animations:'disabled'});
 
   const about=footer.getByRole('button',{name:'About WanderWhiz'});
   await about.focus();
