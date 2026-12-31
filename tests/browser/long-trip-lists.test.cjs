@@ -22,7 +22,7 @@ test('large trip lists keep primary actions ahead and long receipts reachable ev
  await page.goto(base.origin+'/trip/pip/large-trip?view=spending');
  const receipts=page.getByRole('region',{name:'Scrollable trip payments'});
  const last=receipts.getByRole('button',{name:'Edit payment Purchase 24',exact:true});
- const link=page.getByRole('link',{name:'Log an expense for this trip'});
+ const link=page.getByRole('button',{name:'Add expense',exact:true});
  await page.waitForFunction(()=>document.querySelector('[aria-label="Scrollable trip payments"]')?.scrollHeight>500&&document.querySelector('[aria-label="Scrollable trip payments"]')?.clientHeight<500);
  assert.equal(await receipts.locator('li').count(),24);
  assert.ok((await link.boundingBox()).y<(await receipts.boundingBox()).y);

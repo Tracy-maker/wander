@@ -309,10 +309,11 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await openPlanPage(page,'Settings');
  assert.equal(await page.getByLabel('Planned budget (JPY)',{exact:true}).count(),0);
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
+ await page.getByText(/^(Edit|Set) planned budget$/).first().click();
  await page.getByLabel('Planned budget (JPY)',{exact:true}).fill('25000');
  await page.getByRole('button',{name:'Save planned budget',exact:true}).click();
  await page.getByText('Budget saved: JPY 25,000.',{exact:true}).waitFor();
- await page.getByRole('region',{name:'Trip budgets',exact:true}).getByRole('link',{name:'Open plan',exact:true}).click();
+ await openPlanPage(page,'Day');
   assert.equal(await page.locator('select[aria-label=\"Itinerary day\"]').locator('option').count(),11);
   await page.getByRole('heading',{name:'Day 1 · 2027-04-10'}).waitFor();
   await addStop(page);

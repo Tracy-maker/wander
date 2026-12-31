@@ -68,7 +68,8 @@ for(const width of [390,1280])test('time conflict options preview, cancel and sa
  assert.equal(aiCalls(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  await page.reload();
- await page.getByText(/10:30–11:30/).first().waitFor();
+ await require('./my-plan-navigation.cjs').openPlanPage(page,'Day');
+ await page.getByRole('region',{name:'Schedule',exact:true}).getByText(/10:30–11:30/).first().waitFor();
 });
 
 test('confirming a stale time preview preserves the newer browser record',async t=>{

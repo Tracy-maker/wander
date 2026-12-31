@@ -23,27 +23,27 @@ type StopEditor='confirmLocation'|'swapPlace'|'edit'|'moveStop'|'removeStop';
 type StopRowProps={
  stop:EditableActivity;showOnMap:()=>void;visits:TripLifecycle['visits']|undefined;date:string;
  days:readonly EditableDay[];dayId:string;mapCity:EventCity|null;archived:boolean;preview:boolean;
- fixedEvent:boolean;canMove:boolean;onEdit:(kind:StopEditor,trigger?:HTMLElement)=>void;
+ fixedEvent:boolean;canMove:boolean;editing:boolean;onEdit:(kind:StopEditor,trigger?:HTMLElement)=>void;
 };
 
 /** Row presentation only: the itinerary workspace still owns every edit and map action. */
-export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,mapCity,archived,preview,fixedEvent,canMove,onEdit}:StopRowProps){
+export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,mapCity,archived,preview,fixedEvent,canMove,editing,onEdit}:StopRowProps){
  const display=itineraryDisplayTitle(stop.title);
  const pinned=!!stop.place&&!isPinOutsideTripCity(mapCity,stop.place);
  const canSwap=!preview&&!archived&&mapCity&&!fixedEvent&&!visits?.some(visit=>visit.id===stop.id);
  return <>
   <div className="ww-trip-stop-copy">
-   <p className="ww-studio-stop-time"><strong>{stop.time||(!archived?<button className="ww-studio-stop-title" type="button" aria-label={'Set time for '+display.title} onClick={event=>onEdit('edit',event.currentTarget)}>Time not set</button>:"Time not set")}</strong><small>{stop.category}</small></p>
+   <p className="ww-studio-stop-time"><strong>{stop.time||(editing&&!archived?<button className="ww-studio-stop-title" type="button" aria-label={'Set time for '+display.title} onClick={event=>onEdit('edit',event.currentTarget)}>Time not set</button>:"Time not set")}</strong><small>{stop.category}</small></p>
    <h3 aria-label={display.title}>{pinned?<button className="ww-studio-stop-title" type="button" aria-label={'Show on map: '+display.title} onClick={showOnMap}>{display.title}</button>:display.title}</h3>
    {display.needsReview&&<p className="ww-small">Place name needs review.</p>}
     {stop.eventListing&&<p className="ww-small">Listed dates: {eventDatesLabel(stop.eventListing)}{stop.eventListing.url&&<> · <a href={stop.eventListing.url} target="_blank" rel="noopener noreferrer">{stop.eventListing.source||'Original listing'}</a></>}{!stop.eventListing.url&&stop.eventListing.source&&<> · {stop.eventListing.source}</>}</p>}
    {visits?.some(visit=>visit.id===stop.id)&&<p className="ww-small">Visited</p>}
    {visits?.some(visit=>visit.id!==stop.id&&visit.placeId&&visit.placeId===stop.place?.id&&visit.date<date)&&<p className="ww-small">Previously visited · revisit allowed</p>}
    {!archived&&stop.place&&days.some(day=>day.id!==dayId&&day.items.some(item=>item.place?.id===stop.place?.id))&&<p className="ww-small">Also planned on another day</p>}
-   {(!stop.place||isPinOutsideTripCity(mapCity,stop.place))&&<p className="ww-itinerary-no-location">{!archived&&!preview?<button type="button" className="ww-studio-stop-title" aria-label={'Confirm location for '+display.title} onClick={event=>onEdit('confirmLocation',event.currentTarget)}>Confirm map location</button>:"No confirmed map location"}</p>}
+   {(!stop.place||isPinOutsideTripCity(mapCity,stop.place))&&<p className="ww-itinerary-no-location">{editing&&!archived&&!preview?<button type="button" className="ww-studio-stop-title" aria-label={'Confirm location for '+display.title} onClick={event=>onEdit('confirmLocation',event.currentTarget)}>Confirm map location</button>:"No confirmed map location"}</p>}
 
   </div>
-  {!archived&&<details className="ww-trip-overflow ww-stop-options" onKeyDown={closeStopMenuOnEscape}>
+  {editing&&!archived&&<details className="ww-trip-overflow ww-stop-options" onKeyDown={closeStopMenuOnEscape}>
    <summary aria-label={'Options for '+display.title} title="Stop options"><FiMoreHorizontal aria-hidden="true"/></summary>
    <div>
     {pinned&&<button type="button" onClick={event=>{closeItineraryMenu(event);showOnMap();}}><FiMapPin aria-hidden="true"/> Show on map</button>}

@@ -23,6 +23,7 @@ test('sample navigation and stop cancellation preserve keyboard focus; map pins 
  const pin=page.getByRole('button',{name:/^Stop 1: Federation Square/});
  await pin.waitFor();
  await openPlanPage(page,'Day');
+ await require('./my-plan-navigation.cjs').enterEditMode(page);
  const add=page.getByRole('button',{name:'Add stop',exact:true});
  await add.focus();await page.keyboard.press('Enter');
  const entry=page.getByRole('button',{name:'Enter a place manually'});await entry.focus();await page.keyboard.press('Enter');
@@ -51,6 +52,7 @@ async function openSwitchedTrip(t,width,height){
 }
 for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip action remains easy to reach on the Find places bookmark at '+width,async t=>{
  const page=await openSwitchedTrip(t,width,height);
+ await require('./my-plan-navigation.cjs').enterEditMode(page);
  const addStop=page.getByRole('button',{name:'Add stop',exact:true});
  await addStop.waitFor();
  await openPlanPage(page,'Find places');
@@ -70,38 +72,16 @@ for(const [width,height] of [[320,568],[390,844]])test('the saved-trip Pip actio
  await dialog.getByText('MY TRIP · Tokyo, Japan',{exact:true}).waitFor();
  await dialog.getByRole('button',{name:'Close Pip draft'}).tap();
 });
-for(const [width,height] of [[320,568],[390,844]])test('mobile Pip stays square, floating and draggable when switching trips at '+width,async t=>{
+for(const [width,height] of [[320,568],[390,844]])test('mobile trip has one unobstructed contextual Pip entry after switching and reload at '+width,async t=>{
  const page=await openSwitchedTrip(t,width,height);
- const launch=page.getByRole('button',{name:'Ask Pip',exact:true});
- await launch.waitFor();
- assert.equal(await launch.evaluate(el=>getComputedStyle(el).position),'fixed');
- const start=await launch.boundingBox();
- assert.ok(start&&Math.abs(start.width-start.height)<1&&start.width>=44);
- const menu=await page.getByRole('button',{name:'Open navigation'}).boundingBox();
- assert.ok(start.y<75&&menu&&start.x+start.width<=menu.x,'default mobile Pip fits the header slot without covering navigation');
- const client=await page.context().newCDPSession(page);
- const x=Math.round(start.x+start.width/2),y=Math.round(start.y+start.height/2);
- const endX=44,endY=160;
- await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
- for(let i=1;i<=5;i++)await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(x+(endX-x)*i/5),y:Math.round(y+(endY-y)*i/5)}]});
- await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- await page.waitForFunction(()=>document.querySelector('.pip-launch-float')!==null);
- const dragged=await launch.boundingBox();
- assert.ok(dragged.x<start.x-60&&dragged.y>start.y+60,'drag follows the chosen point from the header');
- assert.equal(await page.getByRole('complementary',{name:'Pip travel assistant'}).count(),0,'dragging must not open the panel');
- const next=page.getByRole('button',{name:'Next day',exact:true});
- await next.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
- assert.equal(Math.round((await launch.boundingBox()).y),Math.round(dragged.y),'launcher stays at the chosen viewport position while the page scrolls');
- const directlyHittable=await next.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
- assert.equal(directlyHittable,true);
- await client.detach();
- await page.reload();
- const restored=await launch.boundingBox();
- assert.equal(Math.round(restored.x),Math.round(dragged.x),'drag position survives reload');
- await next.click();
- await page.getByRole('heading',{name:'Day 2 · 2027-05-03'}).waitFor();
- await launch.tap();
- await page.getByRole('complementary',{name:'Pip travel assistant'}).getByRole('textbox',{name:'Ask Pip'}).waitFor();
+ const launch=page.getByRole('navigation',{name:'Plan navigation'}).getByRole('button',{name:'Ask Pip',exact:true});
+ await launch.waitFor();assert.equal(await page.getByRole('button',{name:'Ask Pip',exact:true}).count(),1);
+ const start=await launch.boundingBox();assert.ok(start&&start.height>=44&&start.x>=0&&start.x+start.width<=width);
+ assert.notEqual(await launch.evaluate(el=>getComputedStyle(el).position),'fixed');
+ const next=page.getByRole('button',{name:'Next day',exact:true});await next.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ assert.ok(await next.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));
+ await page.reload();await launch.waitFor();await next.click();await page.getByRole('heading',{name:'Day 2 · 2027-05-03'}).waitFor();
+ await launch.tap();await page.getByRole('complementary',{name:'Pip travel assistant'}).getByRole('textbox',{name:'Ask Pip'}).waitFor();
 });
 test('a floating Pip tap opens chat without clicking the page underneath',async t=>{
  const page=await setup(t,390,844,true);

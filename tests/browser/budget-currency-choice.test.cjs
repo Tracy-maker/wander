@@ -139,7 +139,7 @@ test('guided same origin/destination currency does not call FX or render a dupli
  await next.click();await p.waitForURL('**/trip/draft/*');
  await p.getByText('Budget: EUR 1000',{exact:true}).waitFor();
  assert.equal(await p.getByLabel('Destination currency budget').count(),0);
- assert.equal(await p.getByRole('region',{name:'Suggested daily spending range'}).getByText('Local currency',{exact:true}).count(),0);
+ assert.equal(await p.getByRole('region',{name:'Daily spendable target'}).getByText('Local currency',{exact:true}).count(),0);
  assert.equal(calls.fx,0);assert.equal(calls.ai,0);
 });
 test('manual unknown origin requires currency before entering amount; same-currency plan makes zero FX requests and original receipt survives',async t=>{

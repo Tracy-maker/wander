@@ -60,7 +60,7 @@ test('no favorites: discover pinned and attributed attractions only, then save o
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
  await preview.getByRole('button',{name:'Save to My Trip',exact:true}).click();
  await page.waitForURL('**/trip/pip/*');
- await page.getByRole('region',{name:'Itinerary',exact:true}).getByRole('button',{name:'Add stop',exact:true}).waitFor();
+ await page.getByRole('region',{name:'Itinerary',exact:true}).getByRole('button',{name:'Edit itinerary',exact:true}).waitFor();
  const persisted=await page.evaluate(k=>JSON.parse(localStorage.getItem(k))[0],key);
  assert.equal(persisted.destination,'Kyoto, Japan');
  assert.deepEqual(persisted.days.map(day=>day.items.map(item=>item.place)),[[],[

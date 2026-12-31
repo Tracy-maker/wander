@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {chromium}=require('playwright');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -15,17 +16,17 @@ for(const width of [320,390,768,1280,1440])test('My Trip: five modules, itinerar
  const itinerary=nav.getByRole('link',{name:'My Itinerary',exact:true}),routes=nav.getByRole('link',{name:'My Routes',exact:true});
  const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
  await page.goto(base+'/trip/pip/split-test',{waitUntil:'domcontentloaded',timeout:45000});await schedule.waitFor();
- assert.deepEqual(await nav.locator('[data-workspace-view]').allTextContents(),['My Itinerary','My Routes','What If','My Spending','My Memories']);assert.equal(await itinerary.getAttribute('aria-current'),'page');assert.equal(await map.isVisible(),false);assert.ok(await overflow());assert.equal(await schedule.locator('#ww-trip-stop-list>li').count(),9);
+ assert.deepEqual(await nav.locator('[data-workspace-view]').allTextContents(),['My Itinerary','My Routes','What If','My Spending','My Memories']);assert.equal(await itinerary.getAttribute('aria-current'),'page');assert.equal(await map.isVisible(),false);assert.ok(await overflow());assert.equal(await schedule.locator('#ww-trip-stop-list>li').count(),9);assert.equal(await schedule.locator('.ww-stop-options:visible').count(),0);assert.equal(await page.getByText('Day at a glance',{exact:true}).count(),0);
  assert.equal(await page.getByRole('link',{name:/Agenda for this day/}).count(),0);
  const titleButton=schedule.getByRole('button',{name:'Show on map: National Gallery Singapore',exact:true});const style=await titleButton.evaluate(e=>{const s=getComputedStyle(e);return {background:s.backgroundColor,color:s.color}});assert.equal(style.background,'rgba(0, 0, 0, 0)');assert.notEqual(style.color,'rgb(255, 255, 255)');
  if(process.env.SPLIT_SCREENSHOTS)await page.screenshot({path:process.env.SPLIT_SCREENSHOTS+'/itinerary-'+width+'.png'});
  await page.getByRole('button',{name:'Next day'}).click();await schedule.getByText('No stops planned.',{exact:false}).waitFor();
- await page.locator('summary[aria-label="Add stop"]').click();await page.getByRole('button',{name:'Enter a place manually'}).click();
+ await enterTripEdit(page);await page.locator('summary[aria-label="Add stop"]').click();await page.getByRole('button',{name:'Enter a place manually'}).click();
  const dialog=page.getByRole('dialog',{name:'Edit itinerary'});await dialog.waitFor();await dialog.getByRole('textbox',{name:'Stop name'}).fill('Evening walk');await dialog.getByRole('button',{name:'Save stop'}).click();await schedule.getByText('Evening walk',{exact:true}).waitFor();
- await page.getByRole('link',{name:'View day’s route'}).click();await map.waitFor();assert.match(page.url(),/view=routes/);assert.match(page.url(),/date=2027-03-25/);
+ await page.getByRole('button',{name:'Done editing'}).click();await page.getByRole('link',{name:'View day’s route'}).click();await map.waitFor();assert.match(page.url(),/view=routes/);assert.match(page.url(),/date=2027-03-25/);
  if(await page.getByRole('button',{name:/Show stops/}).isVisible())await page.getByRole('button',{name:/Show stops/}).click();await page.locator('#ww-route-stop-list').getByText('Evening walk',{exact:true}).waitFor();
  assert.ok(!await schedule.isVisible());await itinerary.click();await schedule.getByText('Evening walk',{exact:true}).waitFor();
- await page.locator('summary[aria-label="Options for Evening walk"]').click();await page.getByRole('button',{name:'Edit stop'}).click();await dialog.getByRole('textbox',{name:'Stop name'}).fill('Evening stroll');await dialog.getByRole('button',{name:'Save stop'}).click();await schedule.getByText('Evening stroll',{exact:true}).waitFor();
+ await enterTripEdit(page);await page.locator('summary[aria-label="Options for Evening walk"]').click();await page.getByRole('button',{name:'Edit stop'}).click();await dialog.getByRole('textbox',{name:'Stop name'}).fill('Evening stroll');await dialog.getByRole('button',{name:'Save stop'}).click();await schedule.getByText('Evening stroll',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Previous day'}).click();await schedule.getByRole('button',{name:'Show on map: National Gallery Singapore'}).click();await map.waitFor();assert.equal(await routes.getAttribute('aria-current'),'page');
  const modes=map.getByRole('group',{name:'Travel mode'});await modes.waitFor();assert.deepEqual(await modes.getByRole('button').allTextContents(),['Walk','Drive']);
  const surface=map.locator('.ww-myplan-map-surface');await surface.waitFor();await page.evaluate(()=>window.scrollTo(0,0));await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const box=await surface.boundingBox();console.log('map',width,box);if(process.env.SPLIT_SCREENSHOTS)await page.screenshot({path:process.env.SPLIT_SCREENSHOTS+'/map-initial-'+width+'.png'});assert.ok(box.height>=350&&box.y<450);assert.ok(await overflow());assert.equal(routeComputations,0);

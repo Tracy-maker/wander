@@ -36,15 +36,15 @@ for(const width of [320,390,768,1280])test('saved trip controls and their labels
   const [a,b]=await Promise.all([download.locator(child).boundingBox(),budget.locator(child).boundingBox()]);
   assert.ok(a&&b&&Math.abs(a.y-b.y)<1,'wrapping the budget must not move either label');
  }
- const amount=budget.getByText('JPY 50,000',{exact:true});
+ const amount=budget.getByText('Open My Spending',{exact:true});
  assert.ok(await amount.evaluate(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1));
  await openPlanPage(p,'Day');
  const weather=action('button','Weather for this day'),agenda=action('link','Agenda for this day');
- assert.ok(await weather.isVisible()&&!await agenda.isVisible());await openMenu(p,'Manage dates');assert.equal(await agenda.count(),0);await p.getByLabel('Manage dates',{exact:true}).click();
+ assert.ok(!await weather.isVisible()&&!await agenda.isVisible());await openMenu(p,'Manage dates');assert.equal(await agenda.count(),0);await p.getByRole('button',{name:'Calendar',exact:true}).click();
  const day=action('button','Calendar');
  await require('./my-plan-navigation.cjs').chooseDay(p,{index:10});
  assert.match(await day.innerText(),/Day 11/);
- await weather.click();
+ await p.getByRole('button',{name:'Calendar',exact:true}).click();await weather.click();
  const forecast=action('dialog','Weather for this day');
  await forecast.getByText(/2031-02-24/).waitFor();
  await forecast.getByRole('button',{name:'Close weather forecast'}).click();
@@ -79,6 +79,7 @@ for(const width of [320,390])test('an opened stop menu leaves text, map and acti
  });
  await page.goto(base.origin+'/trip/pip/menu-layout');
  const heading=page.getByRole('heading',{name:'State Library Victoria with a long title',exact:true});
+ await require('./my-plan-navigation.cjs').enterEditMode(page);
  const menu=page.locator('summary[aria-label="Options for State Library Victoria with a long title"]');
  await menu.scrollIntoViewIfNeeded();
  const [label,toggle]=await Promise.all([heading.boundingBox(),menu.boundingBox()]);

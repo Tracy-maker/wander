@@ -25,7 +25,7 @@ for(const width of [390,1280])test('budget targets persist and automatic AUD/JPY
  const section=page.getByRole('region',{name:'Structured trip budget'});
  await section.getByText(/JPY\s*200,000/).waitFor();
  assert.equal(fetches,1);
- await section.getByText(/over budget/).waitFor();
+ const spending=page.getByRole('region',{name:'My Spending',exact:true});await spending.getByRole('heading',{name:'Over budget in AUD',exact:true}).waitFor();await spending.locator('.ww-trip-balance-metric').getByText(/100\.00 AUD/).waitFor();
  await section.getByLabel('Budget mode').selectOption('money-saver');
  await section.getByRole('button',{name:'Save budget priorities'}).click();
  await section.getByText('Budget priorities saved. Activities and payments unchanged.').waitFor();

@@ -1,6 +1,19 @@
 // Use the real five peer modules, including compatibility routes.
 const role=(p,r,n)=>p.getByRole(r,{name:n,exact:true});
+async function enterEditMode(page){
+ const edit=role(page,'button','Edit itinerary'),done=role(page,'button','Done editing');
+ await edit.or(done).waitFor();
+ if(await edit.isVisible())await edit.click();
+ await done.waitFor();
+}
 async function openMenu(page,name){
+ const tab=page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'My Itinerary',exact:true});if(await tab.isVisible()&&await tab.getAttribute('aria-current')!=='page')await openPlanPage(page,'Day');
+ await enterEditMode(page);
+ if(name==='Manage dates'||name==='More options'){
+  const calendar=role(page,'button','Calendar');
+  if(!await calendar.evaluate(e=>e.parentElement.open))await calendar.click();
+  await page.getByRole('region',{name:'Manage trip days'}).waitFor();return;
+ }
  const summary=page.locator('summary[aria-label="'+(name==='More options'?'Manage dates':name)+'"]');
  await summary.waitFor();
  if(!await summary.evaluate(e=>e.parentElement.open))await summary.click();
@@ -15,7 +28,7 @@ async function openPlanPage(page,name){
  if(name==='Settings'){
   if(await role(page,'heading','Plan settings').isVisible())return;
   await role(page,'link','Overview').click();
-  await role(page,'link','Trip settings').click();return;
+  const settings=role(page,'button','Trip settings');await settings.waitFor();if(!await settings.evaluate(e=>e.parentElement.open))await settings.click();return;
  }
  const main=nav.getByRole('link',{name:'My Itinerary',exact:true});
  if(await main.getAttribute('aria-current')!=='page')await main.click();
@@ -29,8 +42,8 @@ async function openPlanPage(page,name){
 }
 async function addStop(page){await openMenu(page,'Add stop');await role(page,'button','Enter a place manually').click();}
 async function openStay(page,name){if(!await role(page,'button',name).isVisible())await openMenu(page,'Add stop');await role(page,'button',name).click();}
-async function openReview(page){const menu=page.locator('summary[aria-label="Manage dates"]');if(await menu.isVisible()&&await menu.evaluate(e=>e.parentElement.open))await menu.click();await role(page,'button','Check & replan').click();}
-async function closeReview(page){const d=role(page,'dialog','Review or replan this day');if(await d.isVisible())await d.getByRole('button',{name:'Close',exact:true}).click();}
-async function stopAction(page,title,action){const opt=page.getByLabel('Options for '+title,{exact:true});await opt.click();await page.getByRole('button',{name:action,exact:true}).click();}
+async function openReview(page){const tab=page.getByRole('navigation',{name:'Trip workspace'}).getByRole('link',{name:'What If',exact:true});if(await tab.getAttribute('aria-current')!=='page')await tab.click();await role(page,'button','Check & replan').click();}
+async function closeReview(page){const d=role(page,'dialog','Review or replan this day');if(await d.isVisible())await d.getByRole('button',{name:'Close',exact:true}).click();await openPlanPage(page,'Day');}
+async function stopAction(page,title,action){await enterEditMode(page);const opt=page.getByLabel('Options for '+title,{exact:true});await opt.click();await page.getByRole('button',{name:action,exact:true}).click();}
 async function chooseDay(page,value){const calendar=page.getByRole('button',{name:'Calendar',exact:true});if(!await calendar.evaluate(el=>el.parentElement.open))await calendar.click();await page.getByRole('combobox',{name:'Itinerary day'}).selectOption(value);}
-module.exports={chooseDay,openMenu,openPlanPage,addStop,openStay,openReview,closeReview,stopAction};
+module.exports={enterEditMode,chooseDay,openMenu,openPlanPage,addStop,openStay,openReview,closeReview,stopAction};

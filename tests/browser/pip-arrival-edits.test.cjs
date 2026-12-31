@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {openPlanPage,addStop}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -64,7 +65,7 @@ test('saved date edits confirm local arrival; the actual editor blocks earlier s
  assert.deepEqual((await stored()).days[0].items.map(s=>s.time),['19:00','18:30']);
 
  await require('./my-plan-navigation.cjs').chooseDay(p,'next');
- await p.getByLabel('Options for Morning park',{exact:true}).click();
+ await enterTripEdit(p);await p.getByLabel('Options for Morning park',{exact:true}).click();
  await button('Move to another day').click();
  await p.getByLabel('Move to',{exact:true}).selectOption('arrival');
  await button('Confirm move').click();

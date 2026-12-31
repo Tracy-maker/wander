@@ -95,6 +95,7 @@ for(const width of [390,1280])test('an explicit free trip keeps free-only sugges
  await page.goto(savedURL);
  await openPlanPage(page,'Settings');
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
+ await page.getByText(/^(Edit|Set) planned budget$/).first().click();
  const budget=page.getByRole('form',{name:'Edit planned budget'});
  await budget.getByLabel('Planned budget (CNY)').fill('100');
  await budget.getByRole('button',{name:'Save planned budget'}).click();

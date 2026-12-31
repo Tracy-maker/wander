@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import {FiCalendar,FiFileText} from 'react-icons/fi';
 import {StayTransportForm} from './ItineraryControls';
 
-export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all',stayEditor,openStayEditor,onStayClose,calendarLabel,dayIds}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics';stayEditor?:ReactNode;openStayEditor?:boolean;onStayClose?:()=>void;calendarLabel?:string;dayIds?:readonly string[]}){
+export default function ItineraryCalendar({dates,active,onSelect,accommodation,transport,onSaveLogistics,onDayPicked,preview,surface='all',stayEditor,openStayEditor,onStayClose,calendarLabel,dayIds,calendarActions}: {dates: string[]; active: number; onSelect: (index: number)=>void; accommodation:string; transport:string; onSaveLogistics?:(details:{accommodation:string;transport:string})=>void; onDayPicked:()=>void; preview:boolean;surface?:'all'|'calendar'|'logistics';stayEditor?:ReactNode;openStayEditor?:boolean;onStayClose?:()=>void;calendarLabel?:string;dayIds?:readonly string[];calendarActions?:ReactNode}){
  const logisticsDialog=useRef<HTMLDialogElement>(null);
  const calendarDisclosure=useRef<HTMLDetailsElement>(null);
  const [browsingMonth,setBrowsingMonth]=useState<string|null>(null);
@@ -36,6 +36,7 @@ export default function ItineraryCalendar({dates,active,onSelect,accommodation,t
     const d=displayMonth+'-'+String(i+1).padStart(2,'0'),index=dates.indexOf(d);
     return <button type="button" key={d} disabled={index<0} aria-pressed={d===date} onClick={()=>{onSelect(index);if(calendarDisclosure.current)calendarDisclosure.current.open=false;onDayPicked();}}>{i+1}{index>=0&&<small>Day {index+1}</small>}</button>;
    })}</div>
+   {calendarActions}
    </section></details>}
   {surface!=='calendar'&&(hasLogistics||onSaveLogistics||stayEditor)&&<div className="ww-trip-notes-indicator">
    <button type="button" className="ww-secondary" onClick={()=>{setEditingLogistics(!hasLogistics&&Boolean(onSaveLogistics));setLogisticsOpen(true);logisticsDialog.current?.showModal();}} aria-haspopup="dialog">

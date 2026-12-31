@@ -70,7 +70,7 @@ for(const [i,budget] of ['later','amount','free','zero'].entries())test('P0 remo
  await p.getByRole('button',{name:'Spend less',exact:true}).waitFor();
  await p.goto(url);await openPlanPage(p,'Settings');
  await p.getByRole('link',{name:'View trip budget',exact:true}).click();
- const region=p.getByRole('region',{name:'Trip budgets',exact:true});await region.getByRole('form',{name:'Edit planned budget'}).waitFor();
+ const region=p.getByRole('region',{name:'My Spending',exact:true});await region.getByText(/^(Edit|Set) planned budget$/).first().click();await region.getByRole('form',{name:'Edit planned budget'}).waitFor();
  const input=region.getByLabel('Planned budget ('+plan.currency+')');await input.fill('');await region.getByRole('button',{name:'Save planned budget'}).click();
  await region.getByText(/Planned budget cleared|Free activities only saved/).waitFor();
  await p.goto(url);await p.reload();await p.getByRole('heading',{name:'Day 1 · '+start,exact:true}).waitFor();

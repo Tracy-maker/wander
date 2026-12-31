@@ -170,7 +170,8 @@ export function buildBudgetAllocation(plan:EditableItinerary,expenses:readonly E
  // or unreadable lodging must also never be silently treated as zero unpaid cost.
  const linkedPaymentIds=new Set(stays.flatMap(stay=>stay.paymentIds??[]));
  const unlinkedLodging=Boolean(tripId&&stays.length&&expenses.some(e=>e.itineraryId===tripId&&e.category==='Accommodation'&&isActualExpense(e,today)&&!linkedPaymentIds.has(e.id)));
- const remainingDailyTargetReason=!futureDays||accommodationExcluded?null:stayRead===null?'lodging-unavailable':
+ const foreignInScope=Boolean(tripId&&expenses.some(e=>e.itineraryId===tripId&&isActualExpense(e,today)&&e.currency!==plan.currency&&Number.isSafeInteger(e.amount)&&e.amount>0&&inScope(plannedCategory(e.category),e.name,scope)));
+ const remainingDailyTargetReason=!futureDays?null:foreignInScope?'mixed-payments':accommodationExcluded?null:stayRead===null?'lodging-unavailable':
   hasLegacyLodging?'legacy-lodging':pendingAccommodation===null?'lodging-uncertain':
   unlinkedLodging&&pendingAccommodation>0?'unlinked-payment':null;
  const scopeWarning=scope?.accommodation==='prepaid'||scope?.airfare==='prepaid';

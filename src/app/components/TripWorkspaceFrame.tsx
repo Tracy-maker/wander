@@ -13,7 +13,7 @@ export default function TripWorkspaceFrame({workspace,page,title,sample,metadata
     <nav className="ww-itinerary-backbar ww-trip-quick-nav" aria-label="Plan navigation">
      <Link to="/trip#trip-plans" aria-label="All trips">← All trips</Link>
      <TripOverviewLink active={workspace}/>
-     {workspace==='routes'&&<button className="ww-control" data-variant="text" type="button" aria-label="Ask Pip" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><FiMessageCircle aria-hidden="true"/> Ask Pip</button>}
+     {<button className="ww-control" data-variant="text" type="button" aria-label="Ask Pip" onClick={event=>window.dispatchEvent(new CustomEvent('pip-open',{detail:{trigger:event.currentTarget}}))}><FiMessageCircle aria-hidden="true"/> Ask Pip</button>}
     </nav>
     <header className="ww-heading ww-trip-detail-head"><div>
      {sample&&<span className="ww-kicker">SAMPLE PLAN</span>}

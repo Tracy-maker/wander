@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {openRouteDetails}=require('./route-results-ui.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
@@ -575,7 +576,7 @@ test('Sydney without confirmed consecutive pins prompts to confirm locations wit
  await page.goto(base+'/trip/pip/unlocated-sydney');
  await openPlanPage(page,'Map');
  await page.getByText('Confirm map locations for two consecutive stops in My Itinerary to plan a route.').waitFor();
- await page.getByRole('button',{name:/Show stops/}).click();await page.getByRole('button',{name:'Confirm in itinerary'}).click();await page.getByRole('region',{name:'Schedule'}).waitFor();await page.getByLabel('Options for Unconfirmed stop',{exact:true}).click();await page.getByRole('button',{name:'Confirm map location for Unconfirmed stop'}).waitFor();
+ await page.getByRole('button',{name:/Show stops/}).click();await page.getByRole('button',{name:'Confirm in itinerary'}).click();await page.getByRole('region',{name:'Schedule'}).waitFor();await enterTripEdit(page);await page.getByLabel('Options for Unconfirmed stop',{exact:true}).click();await page.getByRole('button',{name:'Confirm map location for Unconfirmed stop'}).waitFor();
  assert.equal(await page.getByRole('link',{name:/Official transport information/}).count(),0);
  assert.equal(await page.locator('.leaflet-overlay-pane path').count(),0);
  assert.equal(calls,0);

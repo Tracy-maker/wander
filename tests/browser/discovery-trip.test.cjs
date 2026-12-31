@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {openPlanPage}=require('./my-plan-navigation.cjs');
 const {revealReceiptDetails}=require('./receipt-details.cjs');
 const {test}=require('node:test');
@@ -162,7 +163,7 @@ test('Events only saves favorites, which My Trip can add on the correct date and
  assert.equal(await addOnDay.isEnabled(),true,'another listed date is eligible');
  await page.getByLabel('Add places to',{exact:true}).selectOption('tokyo-1');
  await openPlanPage(page,'Day');
- await page.getByLabel('Options for Tokyo Trip Exhibition',{exact:true}).click();
+ await enterTripEdit(page);await page.getByLabel('Options for Tokyo Trip Exhibition',{exact:true}).click();
  await page.getByRole('button',{name:'Move to another day',exact:true}).click();
  const move=page.getByRole('form',{name:'Move stop'});
  assert.equal(await move.getByRole('option',{name:/2026-12-18/}).count(),0);
@@ -262,7 +263,7 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await warning.waitFor({state:'hidden'});
  assert.equal(await weatherButton.evaluate(el=>el===document.activeElement),true);
  await require('./my-plan-navigation.cjs').chooseDay(page,'tokyo-2');
- await weatherButton.click();
+ await page.getByRole('button',{name:'Calendar',exact:true}).click();await weatherButton.click();
  const forecast=page.getByRole('dialog',{name:'Weather for this day',exact:true});
  await forecast.getByText(/No forecast/).waitFor();
  assert.equal(await forecast.getByText('80%',{exact:true}).count(),0,'another day must not inherit the previous forecast');
@@ -273,12 +274,11 @@ for (const mobile of [false,true]) test('Melbourne to Japan: itinerary date, for
  await page.clock.setFixedTime(new Date('2026-12-20T08:00:00Z'));
  await openPlanPage(page,'Settings');
  await page.getByRole('link',{name:'View trip budget',exact:true}).click();
- await page.getByRole('navigation',{name:'Daily Spending views'}).getByRole('link',{name:'Record Spending'}).click();
+ await page.getByRole('link',{name:'Log an expense for this trip'}).click();
  const logDate=page.getByLabel('Log date',{exact:true});
  await logDate.waitFor();
  assert.equal(await logDate.inputValue(),'2026-12-18');
  const expense=page.getByRole('form',{name:'Log an expense',exact:true});
- await page.getByRole('link',{name:'Log an expense',exact:true}).click();
  const currencyPrompt=page.getByRole('dialog',{name:'Travel-day currency reminder',exact:true});
  await currencyPrompt.getByRole('button',{name:/^JPY ·/}).click();
  assert.equal(await expense.getByLabel('Expense currency',{exact:true}).inputValue(),'JPY');

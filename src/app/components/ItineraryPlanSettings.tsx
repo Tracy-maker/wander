@@ -4,7 +4,6 @@ import type {NavigateFunction} from 'react-router-dom';
 import {fullDeviceTripStorage,pipTripLimitMessage} from '../../utils/pipItinerary.mjs';
 import type {ItineraryPatch,SavedItinerary,TripArrival} from '../../utils/pipItinerary.mjs';
 import type {tripDateOverlaps} from '../../utils/tripArrival';
-import {currencyDecimals} from '../../utils/tripCurrency.mjs';
 import TripPartyPicker from './TripPartyPicker';
 import PipTripQuestions from './TravelBuddy/PipTripQuestions';
 
@@ -38,7 +37,7 @@ export default function ItineraryPlanSettings({visible,trip,editor,actions,feedb
     <strong>Download trip plan</strong><small id="trip-download-help">Open it offline</small>
    </button>
    <Link className="ww-link-button ww-trip-utility-control" to={budgetLink} aria-label="View trip budget" aria-describedby="trip-budget-glance-amount">
-    <strong>View trip budget</strong><small id="trip-budget-glance-amount">{showBudget?<><span>{travelerCount>1?'Group budget':'Planned budget'}</span>: <span>{plan.currency} {plan.budget.toLocaleString(undefined,{maximumFractionDigits:currencyDecimals(plan.currency)})}</span></>:'See or edit your budget'}</small>
+    <strong>View trip budget</strong><small id="trip-budget-glance-amount">Open My Spending</small>
    </Link>
    {downloadNote&&<p role="status" className="ww-small">{downloadNote}</p>}
   </div>}

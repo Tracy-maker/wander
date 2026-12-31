@@ -1,3 +1,4 @@
+const {enterEditMode:enterTripEdit}=require('./my-plan-navigation.cjs');
 const {openReview}=require('./my-plan-navigation.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -34,7 +35,7 @@ for(const width of [390,1280])test('Pip replans only the chosen day after consen
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);
  await page.goto(base+'/trip/pip/replan-osaka');
  const original=await read();
- await page.getByLabel('Options for Science Museum',{exact:true}).click();
+ await enterTripEdit(page);await page.getByLabel('Options for Science Museum',{exact:true}).click();
  await page.getByRole('button',{name:'Edit stop',exact:true}).click();
  await page.getByRole('form',{name:'Edit stop',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
  assert.equal(sent.length,0);

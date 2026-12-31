@@ -32,36 +32,71 @@ for(const [width,height] of [[390,844],[768,1024],[1280,900]])test('Melbourne sa
  await page.getByRole('heading',{name:'National Gallery of Victoria',exact:true}).waitFor();
  await page.getByRole("heading",{name:"Lunch in central Melbourne",exact:true}).waitFor();
  assert.equal(await page.getByRole('list',{name:'Stops for this day'}).locator(':scope > li').count(),9);
+ assert.equal(await page.locator('.ww-stop-options:visible').count(),0);
+ await page.getByRole('button',{name:'Edit itinerary'}).click();
+ assert.equal(await page.locator('.ww-stop-options:visible').count(),9);
+ await page.getByRole('button',{name:'Done editing'}).click();
+ assert.equal(await page.locator('.ww-stop-options:visible').count(),0);
  await proof('itinerary');
  await openPlanPage(page,'Map');
+ const showStops=async()=>{const show=page.getByRole('button',{name:/Show stops/});if(await show.isVisible())await show.click();};
+ await showStops();
  for(const name of ['Federation Square','National Gallery of Victoria'])await page.getByRole('button',{name:new RegExp('^Stop [12]: '+name+'$')}).waitFor();
  const next=page.getByRole('button',{name:'Next day',exact:true});
  await next.click();
- await page.getByRole('heading',{name:/^Day 2 ·/}).waitFor();
+ await page.getByRole('heading',{name:/^Day 2 ·/}).waitFor();await showStops();
 
  for(const name of ['Royal Botanic Gardens Melbourne','St Kilda Pier'])await page.getByRole('button',{name:new RegExp('^Stop [12]: '+name+'$')}).waitFor();
  await next.click();
- await page.getByRole('heading',{name:/^Day 3 ·/}).waitFor();
+ await page.getByRole('heading',{name:/^Day 3 ·/}).waitFor();await showStops();
 
  await page.getByRole('button',{name:'Stop 1: Melbourne Museum',exact:true}).waitFor();
  await page.getByRole('button',{name:'Stop 2: Melbourne Zoo',exact:true}).waitFor();
  assert.equal(await saved(),null);
  await page.getByRole('button',{name:'Previous day',exact:true}).click();
  await page.getByRole('button',{name:'Previous day',exact:true}).click();
- await page.getByRole('button',{name:'Drive',exact:true}).click();
+ await page.getByRole('button',{name:'Drive',exact:true}).click();await showStops();
  await page.getByText(/Drive: this example shows the planned order/).waitFor();
  await proof('routes');
  const nav=page.getByRole('navigation',{name:'Trip workspace'});
  await nav.getByRole('link',{name:'What If',exact:true}).click();
  for(const name of ['Bad weather','Sleep more','Spend less','Less time']){
   await page.getByRole('button',{name,exact:true}).click();
+  assert.equal(await page.getByRole('region',{name:'Choose a sample scenario'}).count(),0,'sample selection focuses one scenario');
+  if(name==='Sleep more'){
+   await page.getByRole('button',{name:'1 hour',exact:true}).click();
+   assert.equal(await page.getByRole('button',{name:'1 hour',exact:true}).getAttribute('aria-pressed'),'true');
+   await page.getByLabel('When should the day end?').selectOption('original');
+  }
+  if(name==='Spend less')await page.getByLabel('Savings goal (AUD)').fill('20');
+  if(name==='Less time')await page.getByLabel('Finish by (local time)').fill('15:30');
   await page.getByRole('button',{name:'Compare sample day'}).click();
-  await page.getByText(/Example recommendation/).waitFor();
-  await page.getByRole('button',{name:'Keep original'}).click();
+  const comparison=page.getByRole('region',{name:'Sample comparison'});
+  await comparison.getByText(/Example recommendation/).waitFor();
+  const metrics=comparison.getByRole('table',{name:'Sample plan comparison'});
+  await metrics.waitFor();
+  assert.equal(await metrics.getByRole('row',{name:'Stops'}).locator('td').first().innerText(),'9');
+  const times=await metrics.getByRole('row',{name:name==='Less time'?'Finish':'Start'}).locator('td').allTextContents();
+  if(name==='Sleep more'){assert.equal(times[0],'09:30');assert.ok(times[1]>='10:30');}
+  if(name==='Less time')assert.ok(times[1]<='15:30');
+  if(name==='Spend less'){
+   const amounts=await metrics.getByRole('row',{name:'Example optional cost'}).locator('td').allTextContents();
+   assert.deepEqual(amounts.map(x=>x.replace(/\s+/g,' ')),['AUD 30.00','AUD 0.00']);
+  }
+  assert.equal(await comparison.getByText('Compare schedules and details',{exact:true}).evaluate(el=>el.parentElement.open),false);
+  if(name==='Sleep more'){
+   await comparison.getByRole('button',{name:'Apply to sample'}).click();
+   await page.getByText('Sample plan changed in this page only.').waitFor();
+   await page.getByRole('button',{name:'Undo sample change'}).click();
+   await page.getByText('Original sample restored.').waitFor();
+  }else await comparison.getByRole('button',{name:'Keep original'}).click();
+  await page.getByRole('region',{name:'Choose a sample scenario'}).waitFor();
  }
  await page.getByRole('button',{name:'Walk less',exact:true}).click();
  await page.getByRole('button',{name:'Compare sample day'}).click();
  await page.getByText(/real walking comparison needs verified walking routes/).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Apply to sample'}).count(),0);
+ await page.getByRole('button',{name:'Back to scenarios'}).click();
 
  await page.getByRole('button',{name:'Skip a stop',exact:true}).click();
  await page.getByLabel('Choose a stop').selectOption('sample-visit-fed');
