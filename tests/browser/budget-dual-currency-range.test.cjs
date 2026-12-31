@@ -39,7 +39,7 @@ for(const width of [320,390,1280])test('dual-currency daily planning target pers
  await page.getByRole('button',{name:'Save to My Trip',exact:true}).click();await page.waitForURL('**/trip/pip/*');
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0]);assert.equal(saved.currency,'JPY');assert.equal(saved.budget,100000);
  assert.equal(await page.getByRole('region',{name:'Daily spendable target'}).count(),0,'Saved itinerary is not a budget dashboard');
- await page.getByRole('button',{name:'Next day',exact:true}).click();await page.getByRole('heading',{name:/Day 2/}).waitFor();assert.equal(await page.getByRole('region',{name:'Daily spendable target'}).count(),0);
+ await require('./my-plan-navigation.cjs').stepDay(page,1);await page.getByRole('heading',{name:/Day 2/}).waitFor();assert.equal(await page.getByRole('region',{name:'Daily spendable target'}).count(),0);
  await page.goto(base.origin+'/trip/pip/'+saved.id+'?view=spending');
  await page.getByText('Budget guidance and targets',{exact:true}).click();
  const budget=page.getByRole('region',{name:'Structured trip budget'});await budget.getByText('Daily spending targets',{exact:true}).click();

@@ -323,7 +323,7 @@ test('My Trip creates, edits and reopens a plan even without Pip',async()=>{
   await page.getByRole('heading',{name:'Visit a museum of your choice'}).waitFor();
   await page.reload();
   await page.getByRole('heading',{name:'Visit a museum of your choice'}).waitFor();
-  await page.getByRole('button',{name:'Next day',exact:true}).click();
+  await require('./my-plan-navigation.cjs').stepDay(page,1);
   await page.getByRole('heading',{name:'Day 2 · 2027-04-11'}).waitFor();
   assert.equal(agentRequests,0);
  }finally{await browser.close();}

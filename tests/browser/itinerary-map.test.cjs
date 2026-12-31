@@ -49,7 +49,7 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
    assert.ok(map&&dock&&pane&&map.width>=pane.width*.74&&map.width<=pane.width*.85
     &&dock.x>=pane.x-2&&dock.x+dock.width<=pane.x+pane.width+2&&dock.y+dock.height<=map.y+2,'map occupies its 75–85% workspace beside stops; route toolbar never obstructs it');
    const routeStops=page.getByRole('complementary',{name:'Map stops'});await routeStops.getByRole('list').waitFor();assert.equal(await routeStops.getByRole('button',{name:/Go for a walk/}).getAttribute('aria-pressed'),'true');await page.getByRole('button',{name:/Hide stops/}).click();assert.equal(await routeStops.getByRole('list').isVisible(),false);await page.getByRole('button',{name:/Show stops/}).click();await routeStops.getByRole('list').waitFor();
-   await page.getByRole('button',{name:'Next day',exact:true}).click();
+   await require('./my-plan-navigation.cjs').stepDay(page,1);
    await page.getByRole('heading',{name:'No stops pinned yet'}).waitFor();
    assert.equal(await pins.count(),0);
    const mapPane=page.getByRole('region',{name:"Map of this day's confirmed stops",exact:true});
@@ -60,7 +60,7 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+'/trip/pip/manual');
   await page.getByRole('heading',{name:'Day 2 · 2027-04-11',exact:true}).waitFor();
-  await page.getByRole('button',{name:'Previous day',exact:true}).click();
+  await require('./my-plan-navigation.cjs').stepDay(page,-1);
   await openPlanPage(page,'Map');
   const pin=page.locator('.ww-itinerary-pin').first();
   await pin.waitFor();
@@ -69,7 +69,7 @@ test('trip map is a detail view shared by manual and Pip, with verified stops on
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await openPlanPage(page,'Day');
   await page.getByRole('list',{name:'Stops for this day'}).waitFor();
-  await page.getByRole('button',{name:'Next day',exact:true}).click();
+  await require('./my-plan-navigation.cjs').stepDay(page,1);
   await openPlanPage(page,'Map');
   await page.locator('.leaflet-tile-loaded').first().waitFor();
   await page.getByText(/Showing the Melbourne city map/).waitFor();

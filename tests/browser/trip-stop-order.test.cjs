@@ -65,9 +65,9 @@ test('desktop handle drags stop 3 to position 1 and updates numbered pins withou
  await page.reload();
  await schedule(page).getByRole('heading',{name:names[2]}).waitFor();
  assert.deepEqual(await order(page),laterOrder);
- await button(page,'Next day').click();
+ await require('./my-plan-navigation.cjs').stepDay(page,1);
  assert.deepEqual(await order(page),['Keep tomorrow intact']);
- await button(page,'Previous day').click();
+ await require('./my-plan-navigation.cjs').stepDay(page,-1);
  await enterTripEdit(page);await page.getByLabel('Options for '+names[0],{exact:true}).click();
  await button(page,'Remove stop').click();
  await button(page,'Confirm removal').click();

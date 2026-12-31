@@ -95,7 +95,7 @@ function ItineraryWorkspace({id}: {id: string}){
  const planPage=workspace==='routes'?'map':workspace==='overview'&&requestedBookmark==='settings'?'settings':workspace==='plan'&&requestedBookmark==='places'&&!archived&&!preview?'places':'day';
  const showDay=workspace==='plan'&&planPage==='day',showMap=workspace==='routes'&&!preview;
  const {trip,setTrip,storageReadError}=useTrip();
- const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[makeMelbourneSample()]:readItineraries());
+ const [plans,setPlans]=useState<SavedItinerary[]>(()=>preview?[makeMelbourneSample(requestedParams.get('example')==='week')]:readItineraries());
  const exploreDayKey='wander.trip.explore-day.v1.'+id;
  const requestedDate=new URLSearchParams(location.search).get('date');
  const requestedPlan=plans.find(p=>p.id===id);

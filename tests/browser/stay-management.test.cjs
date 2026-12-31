@@ -35,8 +35,8 @@ for(const width of [320,1280])test('accommodation remains optional and survives 
  await dialog.getByRole('button',{name:'Cancel edit'}).click();
  await dialog.getByRole('button',{name:'Close',exact:true}).click();
  await openPlanPage(p,'Day');
- await p.getByRole('button',{name:'Next day',exact:true}).click();
- await p.getByRole('button',{name:'Next day',exact:true}).click();
+ await require('./my-plan-navigation.cjs').stepDay(p,1);
+ await require('./my-plan-navigation.cjs').stepDay(p,1);
  await p.getByText('First hotel · Checkout / Next hotel · Check-in',{exact:true}).waitFor();
  await p.reload();
  const stays=await p.evaluate(()=>JSON.parse(Object.entries(localStorage).find(([key])=>key.startsWith('wander.trip.stays.v1.'))[1]).stays);
