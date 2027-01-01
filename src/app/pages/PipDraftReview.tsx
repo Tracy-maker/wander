@@ -264,11 +264,7 @@ function Review({id}:{id:string}){
   {!dateConflict&&!adjustDates&&city&&<PipFillTrip plan={{...plan,id,destination:destination||plan.destination,destinationCity:city}} city={city} places={places} notBefore={localDate()} explore={null} dayIndex={0} draftOnly requireNamedStop autoOpen={startAutomatic&&kind==='guided'&&needsManualSave} autoGenerateOnOpen={startAutomatic} onClose={()=>setStartAutomatic(false)} autoDraftOnOpen={kind==='guided'&&needsManualSave} preferences={preferences}
    onApply={(snapshot,slots)=>{try{return update({...plan,days:applyTripFill({...plan,id,destination:destination||plan.destination,destinationCity:city},snapshot,slots)},'Stops added to the draft. Nothing is saved until you choose Save to My Trip.');}
     catch(e){setError(e instanceof Error?e.message:'The draft changed. Try again.');return false;}}}/>}
-  <section className="ww-panel ww-trip-panel" aria-label="Draft itinerary">
-   <h2>Draft itinerary</h2>
-   <p className="ww-small" role="status">{plan.days.length-openDays.length} of {plan.days.length} days have confirmed map stops.{openDays.length?' Still to review: Day '+openDays.join(', ')+'. You can add more places to this same draft or after saving.':' Review times, prices and routes before travelling.'}</p>
-   {kind==='chat'&&!draft.timingReview?.reviewed&&!timing&&<p className="ww-small" role="status">Timing feasibility could not be checked because the destination, time zone or draft data is unavailable. Review the proposed times manually before saving.</p>}
-   {kind==='chat'&&timing?.changed&&<section className="ww-trip-inline" aria-label="Review draft timing">
+   {kind==='chat'&&timing?.changed&&<section className="ww-panel ww-trip-panel" aria-label="Review draft timing">
     <h3>Check suggested visit times</h3>
     <p>{timing.needsReview?'Some generated visit times may not fit the day. Choose a reviewed timing option before saving.':'Pip can offer a more practical draft with estimated visit durations and travel buffers.'}</p>
     <p className="ww-small">These are planning suggestions, not verified opening hours or travel times. Bookings, events and edited stops stay unchanged. Every visit stays in your draft.</p>
@@ -293,6 +289,10 @@ function Review({id}:{id:string}){
      <div className="ww-trip-actions"><button type="button" onClick={()=>confirmTiming(true)}>Use suggested visit times</button><button type="button" className="ww-secondary" onClick={()=>confirmTiming(false)}>Keep original times</button><button type="button" className="ww-secondary" onClick={()=>setReviewedTiming(null)}>Close comparison</button></div>
     </>}
    </section>}
+  <section className="ww-panel ww-trip-panel" aria-label="Draft itinerary">
+   <h2>Draft itinerary</h2>
+   <p className="ww-small" role="status">{plan.days.length-openDays.length} of {plan.days.length} days have confirmed map stops.{openDays.length?' Still to review: Day '+openDays.join(', ')+'. You can add more places to this same draft or after saving.':' Review times, prices and routes before travelling.'}</p>
+   {kind==='chat'&&!draft.timingReview?.reviewed&&!timing&&<p className="ww-small" role="status">Timing feasibility could not be checked because the destination, time zone or draft data is unavailable. Review the proposed times manually before saving.</p>}
    <PipDraftStops draft={matched} quote={budgetQuote} unverifiedModelSuggestions={kind==='chat'} destinationCity={city} onChange={changeDraftStop} onConfirm={(day,stop,changed)=>update({...plan,days:plan.days.map((value,i)=>i===day?{...value,items:value.items.map((item,j)=>j===stop?{...item,place:changed.place}:item)}:value)})}/>
    {city&&plan.days.some(day=>day.items.length>1)&&<details className="ww-pip-route-review" onToggle={event=>{if(!event.currentTarget.open)setRouteDay(null);}}>
     <summary>Check travel between draft stops</summary>
