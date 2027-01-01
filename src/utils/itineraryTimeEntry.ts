@@ -1,12 +1,10 @@
 import {dayTimeSlot} from './tripClockTime.ts';
 import {editTripStop,slotsOverlap} from './itineraryEditor.ts';
-import {tripDate,type EditableDay,type EditableActivity,type SavedItinerary} from './pipItinerary.ts';
+import {tripDate,type EditableDay,type EditableActivity,type EditableItinerary,type SavedItinerary} from './pipItinerary.ts';
 import {stopChangeProtection} from './whatIfStops.ts';
-import {visitMinutes,localClock} from './whatIfTimeDraft.ts';
-import {coordinate} from './mapData.mjs';
-import {distanceKm,recentAttractionPlaces} from './discovery.ts';
-import {recentMappedRainHours} from './rainVisitEvidence.ts';
-import {cachedWalkingDay} from './walkingNetworkEvidence.ts';
+import {localClock} from './whatIfTimeDraft.ts';
+import {recentAttractionPlaces} from './discovery.ts';
+import {cachedVisitHours,cachedVisitTransfer,isThemeParkVisit as themePark,visitDurationMinutes as length,visitWindow,visitTransfer,type VisitHours as Hours} from './itineraryVisitFeasibility.ts';
 import type {EventCity} from './eventCities.mjs';
 import {whatIfStopStarted} from './whatIfDay.ts';
 import type {SimulationContext} from './whatIfSimulation.ts';
@@ -15,7 +13,7 @@ import type {Expense} from './tripPlan.mjs';
 
 type Life=Pick<TripLifecycle,'stage'|'visits'|'reviewedDates'>;
 export type StopTimeEntry={stop:EditableActivity;time:string};
-type Scope={life:Life;context:SimulationContext;expenses:readonly Expense[]};
+type Scope={life:Life;context:SimulationContext;expenses:readonly Expense[];initialDraft?:true};
 type Undo={tripId:string;startDate:string;before:EditableDay;after:EditableDay;ids:string[]};
 const stable=(value:unknown):string=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v);
 const selected=(plan:SavedItinerary,scope:Scope)=>{
@@ -43,22 +41,8 @@ function checkedReplanIds(plan:SavedItinerary,scope:Scope,ids:readonly string[])
  if(new Set(ids).size!==ids.length||ids.some(id=>!eligible.has(id)))throw Error('A selected saved time is protected, changed or not on a future day. Review the selection again.');
  return new Set(ids);
 }
-type Hours={opens:string;closes:string;url:string};
 export type TimeDraftEvidence={hours?:Readonly<Record<string,Hours>>;routeMinutes?:(from:EditableActivity,to:EditableActivity)=>number|undefined};
 export type ItineraryTimeDraft={times:Record<string,string>;unplaced:{id:string;title:string;reason:string}[];order:string[];notes:string[];hours:Record<string,Hours>;travelBefore:Record<string,{kind:'checked'|'buffer';minutes:number}>;clearIds:string[]};
-const point=(item:EditableActivity|undefined)=>coordinate(item?.place?.latitude,item?.place?.longitude);
-const placeKey=(id:string)=>id.replace(/^attraction:/,'').replace(/^photon:([NWR]):(\d+)$/,(_,kind:string,n:string)=>({N:'node',W:'way',R:'relation'} as Record<string,string>)[kind]+'/'+n);
-const nameKey=(name:string)=>name.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu,' ');
-const themePark=(item:EditableActivity)=>/\b(?:theme park|amusement park|disneyland|disneysea|disney adventure world|universal studios)\b/i.test(item.category+' '+item.title);
-const length=(item:EditableActivity)=>themePark(item)?360:visitMinutes(item.category);
-const clockMinute=(value:string)=>value==='24:00'?1440:dayTimeSlot(value)?.from;
-const planningWindow=(item:EditableActivity)=>{
- const category=item.category+' '+item.title;
- // These are intentionally conservative *planning* windows, not claimed
- // venue hours. Never schedule a generic museum/landmark in late evening.
- if(/\b(?:restaurant|food|dinner|lunch|breakfast|meal)\b/i.test(category))return {opens:7*60,closes:21*60};
- return {opens:9*60,closes:18*60};
-};
 
 /** Reuse only already cached exact place and route evidence. Ordinary saved
  * stops do not persist opening hours; no API call or inferred opening hour
@@ -68,25 +52,11 @@ export function timeDraftEvidence(plan:SavedItinerary,scope:Scope,city:EventCity
  if(found&&city){
   const cached=recentAttractionPlaces(city,city.name);
   for(const item of found.day.items){
-   const p=point(item);if(!p||!item.place)continue;
-   const matches=cached.filter(row=>!row.historical&&!row.dissolved&&placeKey(row.id)===placeKey(item.place!.id)&&
-    nameKey(row.name)===nameKey(item.place!.name)&&distanceKm(p,row)<=.08);
-   const evidence=matches.flatMap(row=>{
-    const mapped=row.deferredVisit??row.rainVisit;
-    if(!mapped||placeKey(row.id)!==mapped.entity||distanceKm(p,mapped)>.08)return [];
-    const checked=recentMappedRainHours(mapped,city,scope.context.localToday,found.date);
-    return checked?[{...checked.hours,url:checked.url}]:[];
-   });
-   if(evidence.length&&evidence.every(value=>stable(value)===stable(evidence[0])))hours[item.id]=evidence[0];
+   const value=cachedVisitHours(item,city,scope.context.localToday,found.date,cached);
+   if(value)hours[item.id]=value;
   }
  }
- return {hours,routeMinutes:(from,to)=>{
-  if(!found||!city||plan.transport.trim()&&!/^(?:walk(?:ing)?|on foot)$/i.test(plan.transport.trim()))return;
-  const a=point(from),b=point(to);if(!a||!b)return;
-  if(a.lat===b.lat&&a.lng===b.lng)return 0;
-  const leg=cachedWalkingDay([[a.lat,a.lng],[b.lat,b.lng]],found.date);
-  if(leg&&Number.isFinite(leg.seconds)&&leg.seconds>0)return Math.ceil(leg.seconds/60);
- }};
+ return {hours,routeMinutes:(from,to)=>found?cachedVisitTransfer(from,to,city,found.date,plan.transport):undefined};
 }
 
 export function suggestItineraryTimeDraft(plan:SavedItinerary,scope:Scope,start:number,manual:Readonly<Record<string,string>>={},evidence:TimeDraftEvidence={},selectedReplanIds:readonly string[]=[]):ItineraryTimeDraft{
@@ -105,24 +75,15 @@ export function suggestItineraryTimeDraft(plan:SavedItinerary,scope:Scope,start:
  const {day,date}=found;
  const eligible=new Set(missingTimeEntryIds(plan,scope));
  const draft=(item:EditableActivity)=>dayTimeSlot(manual[item.id]??item.time);
- const flexible=(item:EditableActivity)=>eligible.has(item.id)&&!Object.hasOwn(manual,item.id)&&!whatIfStopStarted(item,date,scope.context);
+ const flexible=(item:EditableActivity)=>eligible.has(item.id)&&!Object.hasOwn(manual,item.id)&&(scope.initialDraft||!whatIfStopStarted(item,date,scope.context));
  const arrival=plan.arrival?.date===date&&plan.arrival.planThatDay?dayTimeSlot(plan.arrival.time??''):undefined;
  const hoursFor=(item:EditableActivity)=>{
-  const hours=evidence.hours?.[item.id],opens=hours&&clockMinute(hours.opens),closes=hours&&clockMinute(hours.closes);
-  if(hours&&opens!==undefined&&closes!==undefined&&opens<closes&&hours.url.startsWith('https://')){
-   result.hours[item.id]=hours;return {opens,closes,checked:true};
-  }
-  return {...planningWindow(item),checked:false};
+  const hours=evidence.hours?.[item.id],window=visitWindow(item,hours);
+  if(window.checked&&hours)result.hours[item.id]=hours;
+  return window;
  };
- const leg=(from:EditableActivity|undefined,to:EditableActivity|undefined)=>{
-  if(!from||!to)return {minutes:0,unknown:false,far:false};
-  const minutes=evidence.routeMinutes?.(from,to);
-  if(typeof minutes==='number'&&Number.isFinite(minutes)&&minutes>=0)return {minutes:Math.ceil(minutes),unknown:false,far:false};
-  const a=point(from),b=point(to);
-  // A straight-line separation is only a reason to check travel. It is
-  // never converted into route minutes or a claim about actual distance.
-  return {minutes:20,unknown:true,far:!!a&&!!b&&distanceKm(a,b)>5};
- };
+ const leg=(from:EditableActivity|undefined,to:EditableActivity|undefined)=>
+  visitTransfer(from,to,from&&to?evidence.routeMinutes?.(from,to):undefined);
  const addUnplaced=(item:EditableActivity,reason:string)=>result.unplaced.push({id:item.id,title:item.title,reason});
  const known=day.items.flatMap(item=>{const slot=draft(item);return slot?[slot]:[];});
  let cursor=Math.max(start,arrival?.until??0,date===scope.context.localToday?(scope.context.localMinute??1439)+1:0);
@@ -251,6 +212,27 @@ export function suggestItineraryTimeDraft(plan:SavedItinerary,scope:Scope,start:
  if(unknownTransfers)result.notes.push('Unchecked connections reserve a 20-minute planning buffer for review, not an actual travel estimate. Check travel time, map pins and opening hours before saving.');
  if(estimatedNeighbor)result.notes.push('Start-only neighboring visits use typical lengths for planning only; their saved clocks stay unchanged.');
  return result;
+}
+/** Initial, unsaved AI itinerary review. Machine-generated clocks may be
+ * reconsidered only when explicitly identified by their caller. Do not
+ * reuse this entry point to edit a saved itinerary or existing lifecycle. */
+export function suggestInitialItineraryDay(plan:EditableItinerary,dayId:string,machineTimeIds:readonly string[],options:{
+ start:number;localToday:string;localMinute?:number;city:EventCity|null;evidence?:TimeDraftEvidence
+}):ItineraryTimeDraft{
+ const draft:SavedItinerary={...plan,id:'initial-time-draft'};
+ const scope:Scope={life:{stage:'planning',visits:[],reviewedDates:[]},expenses:[],initialDraft:true,
+  context:{dayId,localToday:options.localToday,localMinute:options.localMinute,movableIds:[],lockedIds:[]}};
+ const found=selected(draft,scope);
+ const candidates=new Set(machineTimeIds);
+ // The caller records machine-vs-user provenance. Even a deliberately blank
+ // manual row stays out of automatic scheduling unless explicitly flagged.
+ scope.context.lockedIds=found?.day.items.filter(item=>!candidates.has(item.id)).map(item=>item.id)??[];
+ const ids=found?.day.items.filter(item=>candidates.has(item.id)&&!protection(draft,item,found.date,scope)).map(item=>item.id)??[];
+ const allowed=new Set(ids);
+ const virtual={...draft,days:draft.days.map(day=>day.id!==dayId?day:{...day,items:day.items.map(item=>allowed.has(item.id)?{...item,time:''}:item)})};
+ const evidence=options.evidence??timeDraftEvidence(virtual,scope,options.city);
+ const proposal=suggestItineraryTimeDraft(virtual,scope,options.start,{},evidence);
+ return {...proposal,clearIds:ids.filter(id=>!proposal.times[id]),notes:[...proposal.notes,'Initial planning estimates do not verify venue opening hours or actual transport. Confirm the schedule before saving.']};
 }
 export function proposeItineraryTimes(plan:SavedItinerary,scope:Scope,start:number,manual:Readonly<Record<string,string>>={}){
  return suggestItineraryTimeDraft(plan,scope,start,manual).times;

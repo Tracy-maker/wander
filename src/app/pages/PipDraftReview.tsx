@@ -6,7 +6,7 @@ import BudgetCurrencyProjection,{useBudgetCurrencyQuote} from '../components/Bud
 import {budgetModeLabels} from '../../utils/budgetAllocation';
 import {assertActiveJourneySpace} from '../../utils/journeyCapacity';
 import {CitySearchInput,citySuggestionLabel} from '../components/CitySearchInput';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Link,useLocation,useNavigate,useParams} from 'react-router-dom';
 import ServiceNotice from '../components/ServiceNotice';
 import PipFillTrip from '../components/PipFillTrip';
@@ -26,7 +26,10 @@ import {applyTripFill} from '../../utils/pipFillTrip';
 import {DeviceTripLimitError,localDate,pipTripLimitMessage,saveItinerary,tripDate} from '../../utils/pipItinerary.mjs';
 import type {EditableItinerary} from '../../utils/pipItinerary.mjs';
 import {editPipDraftStop,type DraftStopAction} from '../../utils/pipDraftEdits';
-import {keepPipDraft,pipDraftsChanged,readPipDraft,removePipDraft} from '../../utils/pipDraftReview';
+import {keepPipDraft,pipDraftsChanged,readPipDraft,removePipDraft,type PipDraftTimingReview} from '../../utils/pipDraftReview';
+import {initialDraftTiming,initialDraftTimingBasis,type InitialDraftTiming} from '../../utils/pipInitialDraftTiming';
+import {destinationClock} from '../components/TripAdjustment';
+import {itineraryDisplayTitle} from '../../utils/itineraryDisplayTitle';
 import {reviewedTripOverlapKey,savedTripDateOverlaps} from '../../utils/tripArrival';
 import {perPersonBudget,tripTravelerCount} from '../../utils/tripParty';
 import './pip-draft-review.css';
@@ -47,6 +50,7 @@ function Review({id}:{id:string}){
  const [startAutomatic,setStartAutomatic]=useState(Boolean(location.state?.autoGenerateGuided));
  useEffect(()=>{if(location.state?.autoGenerateGuided)navigate(location.pathname+location.search+location.hash,{replace:true,state:null,preventScrollReset:true});},[]);
  const [routeDay,setRouteDay]=useState<number|null>(null);
+ const [reviewedTiming,setReviewedTiming]=useState<InitialDraftTiming|null>(null);
  const [draft,setDraft]=useState(()=>readPipDraft(id,localStorage)),[country,setCountry]=useState('');
  // Keep this field mounted after it saves on blur. Otherwise it shifts the Save
  // button between pointer-down and click, and the first click can be lost.
@@ -80,6 +84,13 @@ function Review({id}:{id:string}){
   return()=>{window.removeEventListener(pipDraftsChanged,refresh);window.removeEventListener('storage',refresh);};
  },[id]);
  useEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
+ const timing=useMemo(()=>{
+  if(draft?.kind!=='chat'||!weatherCity?.zone||draft.timingReview?.reviewed)return null;
+  try{
+   const {date:localToday,minute:localMinute}=destinationClock(weatherCity.zone);
+   return initialDraftTiming(draft,{city:weatherCity,localToday,localMinute});
+  }catch{return null;}
+ },[draft,weatherCity]);
  if(!draft)return <main className="ww-page"><div className="ww-shell"><h1 ref={heading} tabIndex={-1}>Trip draft unavailable</h1><p>This draft may have been saved or discarded, or stored in another browser. Your saved trips are separate.</p><Link to="/trip#trip-plans">Back to My Trip</Link></div></main>;
  const plan=draft.plan,kind=draft.kind,preferences=draft.preferences;
  // Chat results can propose places, not the traveler's departure. Existing
@@ -112,12 +123,23 @@ function Review({id}:{id:string}){
   // must be reviewed again rather than overwritten by a stale full draft.
   return JSON.stringify(latest)===JSON.stringify(plan)||Boolean(destination&&latest.destination===destination&&JSON.stringify({...latest,destination:plan.destination})===JSON.stringify(plan));
  }
- function update(next:EditableItinerary,message=''){
+ function update(next:EditableItinerary,message='',timingReview?:PipDraftTimingReview){
   try{
    const latest=readPipDraft(id,localStorage);
    if(!latest||!sameReviewedPlan(latest.plan))throw Error('This draft changed. Review the latest version before editing.');
-   setDraft(keepPipDraft({...next,destination:destination||next.destination,destinationCity:city&&isSavedTripCity(destination||next.destination,city)?city:next.destinationCity},kind,preferences,id,true,localStorage));setError('');setStatus(message);return true;}
+   setDraft(keepPipDraft({...next,destination:destination||next.destination,destinationCity:city&&isSavedTripCity(destination||next.destination,city)?city:next.destinationCity},kind,preferences,id,true,localStorage,undefined,timingReview));setError('');setStatus(message);return true;}
   catch(e){setError(e instanceof Error?e.message:'Could not update this draft.');return false;}
+ }
+ function confirmTiming(useSuggested:boolean){
+  const chosen=reviewedTiming?.basis===timing?.basis?reviewedTiming:timing;
+  if(!chosen||!chosen.changed)return;
+  const latest=readPipDraft(id,localStorage);
+  if(!latest||initialDraftTimingBasis(latest)!==chosen.basis){setError('This draft changed. Review the latest timing before applying.');return;}
+  const next=useSuggested?chosen.plan:plan;
+  const ids=next.days.flatMap(day=>day.items.map(stop=>stop.id));
+  if(update(next,useSuggested?'Suggested visit times applied to this draft. Your saved trips have not changed.':'Original visit times kept. Check travel and venue hours before you leave.',{protectedIds:ids,reviewed:true})){
+   setReviewedTiming(null);setRouteDay(null);
+  }
  }
  function changeDraftStop(action:DraftStopAction){
   try{
@@ -157,7 +179,7 @@ function Review({id}:{id:string}){
   }
  }
  function save(manual=false){
-  if(saving.current||!destination||!departureCity||needsManualSave&&!manual)return;
+  if(saving.current||!destination||!departureCity||needsManualSave&&!manual||timing?.needsReview)return;
   try{
    if(reviewedTripOverlapKey(localStorage,itinerary)!==reviewContext.current?.signature){
     setNeedsTravelReview(true);setError('Other saved trips changed on these dates. Check the updated dates before saving.');return;
@@ -242,9 +264,35 @@ function Review({id}:{id:string}){
   {!dateConflict&&!adjustDates&&city&&<PipFillTrip plan={{...plan,id,destination:destination||plan.destination,destinationCity:city}} city={city} places={places} notBefore={localDate()} explore={null} dayIndex={0} draftOnly requireNamedStop autoOpen={startAutomatic&&kind==='guided'&&needsManualSave} autoGenerateOnOpen={startAutomatic} onClose={()=>setStartAutomatic(false)} autoDraftOnOpen={kind==='guided'&&needsManualSave} preferences={preferences}
    onApply={(snapshot,slots)=>{try{return update({...plan,days:applyTripFill({...plan,id,destination:destination||plan.destination,destinationCity:city},snapshot,slots)},'Stops added to the draft. Nothing is saved until you choose Save to My Trip.');}
     catch(e){setError(e instanceof Error?e.message:'The draft changed. Try again.');return false;}}}/>}
+   {kind==='chat'&&timing?.changed&&<section className="ww-panel ww-trip-panel" aria-label="Review draft timing">
+    <h3>Check suggested visit times</h3>
+    <p>{timing.needsReview?'Some generated visit times may not fit the day. Choose a reviewed timing option before saving.':'Pip can offer a more practical draft with estimated visit durations and travel buffers.'}</p>
+    <p className="ww-small">These are planning suggestions, not verified opening hours or travel times. Bookings, events and edited stops stay unchanged. Every visit stays in your draft.</p>
+    {!reviewedTiming||reviewedTiming.basis!==timing.basis?<div className="ww-trip-actions"><button type="button" onClick={()=>setReviewedTiming(timing)}>Review suggested timing</button><button type="button" className="ww-secondary" onClick={()=>confirmTiming(false)}>Keep original times</button></div>:<>
+     {reviewedTiming.days.filter(row=>JSON.stringify(plan.days.find(d=>d.id===row.dayId)?.items)!==JSON.stringify(reviewedTiming.plan.days.find(d=>d.id===row.dayId)?.items)).map(row=>{
+      const before=plan.days.find(d=>d.id===row.dayId)!,after=reviewedTiming.plan.days.find(d=>d.id===row.dayId)!;
+      return <details key={row.dayId} open><summary>Day {plan.days.indexOf(before)+1} · {row.date}</summary>
+       <ol>{after.items.map(stop=>{
+        const old=before.items.find(item=>item.id===stop.id)!;
+        const unplaced=row.draft.unplaced.find(item=>item.id===stop.id);
+        const transfer=row.draft.travelBefore[stop.id],hours=row.draft.hours[stop.id];
+        return <li key={stop.id}><strong>{itineraryDisplayTitle(stop.title).title}</strong> <span>{old.time||'No time'} → {stop.time||'No suitable time yet'}</span>
+         {row.draft.times[stop.id]&&<small> · Estimated visit time{!hours?' · Opening hours unknown':''}</small>}
+         {transfer&&<small> · {transfer.minutes} min {transfer.kind==='checked'?'checked walking connection':'planning buffer, travel unverified'}</small>}
+         {hours&&<small> · <a href={hours.url} target="_blank" rel="noreferrer">Listed hours {hours.opens}–{hours.closes}</a></small>}
+         {unplaced&&!stop.time&&<p className="ww-small">{unplaced.reason} Keep for another day or set a time yourself.</p>}
+        </li>;
+       })}</ol>
+      </details>;
+     })}
+     <p className="ww-small">Check the proposed order, listed venue hours and travel connections. Visits without suitable times are retained rather than removed.</p>
+     <div className="ww-trip-actions"><button type="button" onClick={()=>confirmTiming(true)}>Use suggested visit times</button><button type="button" className="ww-secondary" onClick={()=>confirmTiming(false)}>Keep original times</button><button type="button" className="ww-secondary" onClick={()=>setReviewedTiming(null)}>Close comparison</button></div>
+    </>}
+   </section>}
   <section className="ww-panel ww-trip-panel" aria-label="Draft itinerary">
    <h2>Draft itinerary</h2>
    <p className="ww-small" role="status">{plan.days.length-openDays.length} of {plan.days.length} days have confirmed map stops.{openDays.length?' Still to review: Day '+openDays.join(', ')+'. You can add more places to this same draft or after saving.':' Review times, prices and routes before travelling.'}</p>
+   {kind==='chat'&&!draft.timingReview?.reviewed&&!timing&&<p className="ww-small" role="status">Timing feasibility could not be checked because the destination, time zone or draft data is unavailable. Review the proposed times manually before saving.</p>}
    <PipDraftStops draft={matched} quote={budgetQuote} unverifiedModelSuggestions={kind==='chat'} destinationCity={city} onChange={changeDraftStop} onConfirm={(day,stop,changed)=>update({...plan,days:plan.days.map((value,i)=>i===day?{...value,items:value.items.map((item,j)=>j===stop?{...item,place:changed.place}:item)}:value)})}/>
    {city&&plan.days.some(day=>day.items.length>1)&&<details className="ww-pip-route-review" onToggle={event=>{if(!event.currentTarget.open)setRouteDay(null);}}>
     <summary>Check travel between draft stops</summary>
@@ -279,7 +327,7 @@ function Review({id}:{id:string}){
    </section>:<>
     <div className="ww-pip-review-primary-row">
      {needsManualSave&&<p role="status">No named activities have been added yet. Ask Pip for suggestions, keep this draft, or save the dates explicitly for manual planning.</p>}
-     <button type="button" className="ww-pip-review-save" disabled={!destination||!departureCity||dateConflict||adjustDates||needsTravelReview} onClick={()=>save(needsManualSave)}>{needsManualSave?'Save dates for manual planning':'Save to My Trip'}</button>
+     <button type="button" className="ww-pip-review-save" disabled={!destination||!departureCity||dateConflict||adjustDates||needsTravelReview||!!timing?.needsReview} onClick={()=>save(needsManualSave)}>{needsManualSave?'Save dates for manual planning':'Save to My Trip'}</button>
      <Link className="ww-pip-review-secondary" to="/trip#trip-plans">Back to My Trip</Link>
     </div>
     <p className="ww-small">Saving only adds the plan. Nothing is booked or charged.</p>

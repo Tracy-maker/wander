@@ -121,8 +121,8 @@ test('mobile: fill five Dalian days with no favorites, decline one suggestion, r
  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
  assert.equal(await dialog.getByRole('region',{name:/Draft for Day/}).count(),5);
  assert.equal(await dialog.getByText(/Wrong city/).count(),0);
- assert.equal(await dialog.getByRole('region',{name:'Draft for Day 1'}).getByText(/10:30 · Morning|12:30 · Lunch|14:30 · Afternoon/).count(),0);
- assert.equal(await dialog.getByRole('region',{name:'Draft for Day 2'}).getByText(/12:30 · Lunch/).count(),1);
+ assert.equal(await dialog.getByRole('region',{name:'Draft for Day 1'}).getByText(/^\d{2}:\d{2}(?:–\d{2}:\d{2})? · (Morning|Lunch|Afternoon)$/).count(),0);
+ assert.equal(await dialog.getByRole('region',{name:'Draft for Day 2'}).getByText(/^12:30(?:–\d{2}:\d{2})? · Lunch$/).count(),1);
  assert.equal((await plans(page))[0].days.flatMap(d=>d.items).length,1);
  assert.ok(await page.evaluate(()=>{const d=document.querySelector('dialog[open]');return d.getBoundingClientRect().width<=innerWidth&&d.scrollWidth<=d.clientWidth;}));
  const excluded=dialog.getByRole('region',{name:'Draft for Day 2'}).getByRole('checkbox').first();
@@ -159,6 +159,10 @@ test('desktop: draft ten days in Make a trip before saving, with optional budget
  await form.getByRole('button',{name:'Draft with Pip'}).click();
  const dialog=page.getByRole('dialog',{name:'Plan the open time'});
  await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
+ const settings=dialog.getByText('Change draft settings',{exact:true});
+ // Automatic draft generation may already have finished. Its setup controls
+ // remain available through the compact review settings disclosure.
+ await settings.click();
  await dialog.getByRole('radio',{name:'Full day'}).check();
  await dialog.getByRole('checkbox',{name:'Include an optional evening idea'}).check();
  await dialog.getByRole('button',{name:'Make a draft'}).click();

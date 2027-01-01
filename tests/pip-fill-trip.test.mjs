@@ -38,11 +38,11 @@ test('a booked time range is not open time in either draft or save',()=>{
  const catalog=tripCandidates(city,[],[sight('Garden'),sight('Tower')],[sight('Bistro',{kind:'restaurant',rating:4.6,hours:'Mo-Su 11:30-14:30'})]);
  const [first,second]=fillTripDraft(current,city,catalog,'full',true);
  for(const time of ['10:00','11:30','12:30','14:30']){
-  assert.equal(first.slots.some(slot=>slot.activity.time===time),false);
+  assert.equal(first.slots.some(slot=>slot.activity.time.split('–')[0]===time),false);
  }
  assert.ok(first.slots.some(slot=>slot.activity.time==='18:30'));
- assert.ok(second.slots.some(slot=>slot.activity.time==='12:30'));
- const forged={...second.slots.find(slot=>slot.activity.time==='12:30'),dayId:'a'};
+ assert.ok(second.slots.some(slot=>slot.activity.time.split('–')[0]==='12:30'));
+ const forged={...second.slots.find(slot=>slot.activity.time.split('–')[0]==='12:30'),dayId:'a'};
  assert.ok(!forged.open&&forged.activity.place);
  assert.throws(()=>applyTripFill(current,fillSnapshot(current),[forged]),/overlaps/);
  assert.deepEqual(applyTripFill(current,fillSnapshot(current),first.slots)[0].items.find(item=>item.id===booking.id),booking);
@@ -64,7 +64,7 @@ test('a balanced new trip alternates three meals and three sights, respecting kn
  const [day]=fillTripDraft(trip,city,rows,'balanced',true,0,'',true);
  assert.deepEqual(day.slots.map(slot=>slot.label),['Breakfast','Morning','Lunch','Afternoon','Dinner','Evening']);
  assert.deepEqual(day.slots.map(slot=>slot.activity.title),['Breakfast bakery','Morning gallery','Lunch cafe','Afternoon museum','Dinner restaurant','Evening waterfront']);
- assert.deepEqual(day.slots.map(slot=>slot.activity.time),['09:00','10:30','12:30','14:30','18:30','20:30']);
+ assert.deepEqual(day.slots.map(slot=>slot.activity.time),['09:00–09:45','10:30–12:00','12:30–13:30','14:30–16:00','18:30–19:30','20:30–21:15']);
 });
 
 test('unverified evening hours and missing meals remain review-only open time even on a long trip',()=>{
@@ -88,8 +88,8 @@ test('confirmed different return accommodation biases late open slots without in
  ],[]);
  const [day]=fillTripDraft(trip,city,rows,'balanced',false,0,'',false,undefined,undefined,()=>({...depart,returnPoint}));
  const named=day.slots.filter(s=>s.activity.place);
- assert.deepEqual(named.map(s=>s.activity.title),['West garden','East garden']);
- assert.deepEqual(named.map(s=>[s.activity.time,s.activity.estimate]),[['10:30',null],['14:30',null]]);
+ assert.deepEqual(named.map(s=>s.activity.title),['West garden'],'unchecked >5 km garden connection is not feasible');
+ assert.deepEqual(named.map(s=>[s.activity.time,s.activity.estimate]),[['10:30–11:30',null]]);
  const [onlyHotel]=fillTripDraft(trip,city,rows,'balanced',false,0,'',false,undefined,undefined,()=>returnPoint);
  assert.equal(onlyHotel.slots.find(s=>s.activity.place)?.activity.title,'East garden');
  assert.equal(trip.days[0].items.length,0);
@@ -110,4 +110,45 @@ test('cross-city and unresolved stay endpoints restrict only the affected days',
  assert.equal(pipLodgingLocalityIssue(city,anchors('2031-04-04')),null);
  assert.equal(pipLodgingLocalityIssue(city,lodgingAnchorForPip([far],'2031-04-02',{start:null,return:null})),null);
  assert.equal(pipLodgingLocalityIssue(city,lodgingAnchorForPip([{...far,point:null}],'2031-04-02')),'unconfirmed-stay');
+});
+
+test('Paris fixture: full listed visits fit weekday closures, split hours, fixed appointments and transfer buffers',()=>{
+ const city={lat:48.8566,lng:2.3522};
+ const place=(name,kind,hours,latitude=48.8566,longitude=2.3522)=>({id:name,name,kind,hours,latitude,longitude,source:'Controlled weekly listing'});
+ const trip={...plan,destination:'Paris',startDate:'2031-04-01',days:[{id:'a',items:[{id:'fixed',title:'Booked appointment',category:'Booking',time:'13:00–14:00',estimate:null}]}]};
+ const rows=tripCandidates(city,[],[
+  place('Closed museum','museum','Mo-Su 09:00-17:00; Tu off'),
+  place('Short gallery','museum','Mo-Su 10:30-11:00'),
+  place('Split museum','museum','Mo-Su 09:00-11:00,14:00-17:00'),
+  place('Daytime garden','park',''),
+ ],[place('Breakfast café','cafe','Mo-Su 08:00-11:00')]);
+ const [draft]=fillTripDraft(trip,city,rows,'balanced',true,0,'',true);
+ const named=draft.slots.filter(slot=>!slot.open);
+ assert.ok(named.some(s=>s.activity.title==='Breakfast café'));
+ assert.ok(!named.some(s=>['Closed museum','Short gallery'].includes(s.activity.title)));
+ assert.ok(named.every(s=>s.activity.time.includes('–')&&s.feasibility?.durationMinutes>0));
+ assert.ok(named.some(s=>s.feasibility.hours==='unverified'||s.feasibility.hours==='weekly-listed'));
+ assert.deepEqual(applyTripFill(trip,fillSnapshot(trip),named)[0].items.find(s=>s.id==='fixed'),trip.days[0].items[0]);
+});
+test('Tokyo fixture: saved distant theme park is a clear unplaced choice, not a late short visit; fixed untimed event stays untouched',()=>{
+ const city={lat:35.6762,lng:139.6503};
+ const favorite={id:'park',kind:'attraction',name:'Tokyo Disneyland',latitude:35.6329,longitude:139.8804,admission:'unknown'};
+ const rows=tripCandidates(city,[favorite],[{id:'gallery',name:'Nearby cultural gallery',kind:'museum',latitude:35.6763,longitude:139.6504,source:'Controlled listing',hours:'09:00-17:00'}],[]);
+ const trip={...plan,destination:'Tokyo',days:[plan.days[0]]};
+ const [draft]=fillTripDraft(trip,city,rows,'full',true,0,'',true);
+ assert.ok(draft.unplaced?.some(s=>s.title==='Tokyo Disneyland'&&/dedicated day/i.test(s.reason)));
+ assert.ok(!draft.slots.some(s=>s.activity.title==='Tokyo Disneyland'));
+ const uncertain={...trip,days:[{...trip.days[0],items:[{id:'fixed',title:'Confirmed event',category:'Event',time:'',eventListing:{id:'event:x',start:'2031-04-01',end:'2031-04-01'},estimate:null}]}]};
+ const [blocked]=fillTripDraft(uncertain,city,rows,'full',true,0,'',true);
+ assert.equal(blocked.slots.length,0);assert.match(blocked.notes[0],/complete time/);
+ assert.deepEqual(applyTripFill(uncertain,fillSnapshot(uncertain),[]),uncertain.days);
+});
+test('omitting an intermediate draft stop cannot create an unchecked long connection at apply',()=>{
+ const city={lat:48.8566,lng:2.3522};
+ const make=(id,time,longitude)=>({id,dayId:'a',label:'Visit',source:'Controlled listing',activity:{title:id,time,category:'Sightseeing',estimate:null,place:{id,name:id,latitude:city.lat,longitude}}});
+ const trip={...plan,destination:'Paris',days:[plan.days[0]]};
+ const first=make('West','10:00–11:00',2.30),middle=make('Central','12:00–13:00',2.355),east=make('East','14:00–15:00',2.41);
+ assert.equal(applyTripFill(trip,fillSnapshot(trip),[first,middle,east])[0].items.length,3);
+ assert.throws(()=>applyTripFill(trip,fillSnapshot(trip),[first,east]),/more than 5 km/);
+ assert.equal(trip.days[0].items.length,0);
 });

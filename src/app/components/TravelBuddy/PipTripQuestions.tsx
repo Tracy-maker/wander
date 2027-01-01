@@ -95,7 +95,7 @@ export default function PipTripQuestions({initialCity='',initialDestinationCity,
    // Keep the old reviewed activities available if new dates or arrival
    // constraints exclude any of them. Never silently delete a reviewed plan.
    if((updated.omitted||updated.clearedEstimates)&&existing){
-    const backup=keepPipDraft(existing.plan,existing.kind,existing.preferences,undefined,true,localStorage);
+    const backup=keepPipDraft(existing.plan,existing.kind,existing.preferences,undefined,true,localStorage,existing.confirmedOrigin,existing.timingReview);
     if(existing.persistent&&!backup.persistent)throw Error('Could not retain the previous draft on this device. Dates and budget have not changed; free storage and try again.');
    }
    const kept=keepPipDraft(updated.plan,'guided',preferences,replaceDraftId,true,localStorage);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyMissingTimes,missingTimeEntryIds,replannableTimeEntryIds,proposeItineraryTimes,suggestItineraryTimeDraft,undoMissingTimes} from '../src/utils/itineraryTimeEntry.ts';
+import {applyMissingTimes,missingTimeEntryIds,replannableTimeEntryIds,proposeItineraryTimes,suggestItineraryTimeDraft,suggestInitialItineraryDay,undoMissingTimes} from '../src/utils/itineraryTimeEntry.ts';
 import {dayTimeSlot} from '../src/utils/tripClockTime.ts';
 import type {SavedItinerary,EditableActivity} from '../src/utils/pipItinerary.ts';
 const item=(id:string,time='',category='Sightseeing'):EditableActivity=>({id,title:id,time,category,estimate:null});
@@ -186,4 +186,33 @@ test('a sourced opening window too short for a full museum visit stays unplaced 
  assert.equal(draft.hours.Museum.closes,'10:30');
  assert.match(draft.unplaced.find(i=>i.id==='Museum')?.reason??'',/No full visit fits the sourced opening window/);
  assert.deepEqual(draft.order,p.days[0].items.map(i=>i.id));
+});
+
+test('initial machine-time review shares conservative scheduling without changing manual, protected or intentionally blank rows',()=>{
+ const p:SavedItinerary={...plan,days:[{id:'d',day:1,items:[
+  item('manual breakfast','09:00–10:00','Food'),
+  item('machine museum','22:30–23:15','Museum'),
+  item('manual intentionally blank'),
+  item('Protected event','18:30–19:30','Reservation'),
+  item('Disney Adventure World','23:15–23:45')
+ ]}]};
+ const before=structuredClone(p);
+ const d=suggestInitialItineraryDay(p,'d',['machine museum','Disney Adventure World','Protected event'],{
+  start:540,localToday:'2027-03-30',city:null
+ });
+ assert.ok(d.times['machine museum']);
+ assert.ok(dayTimeSlot(d.times['machine museum'])!.until<=18*60);
+ assert.equal(d.times['manual intentionally blank'],undefined);
+ assert.equal(d.times['manual breakfast'],undefined);
+ assert.equal(d.times['Protected event'],undefined);
+ assert.deepEqual(d.clearIds,['Disney Adventure World']);
+ assert.deepEqual(p,before);
+});
+test('unsaved same-day draft can fill future machine blanks, but saved current-day unknown clocks remain protected',()=>{
+ const p:SavedItinerary={...plan,days:[{id:'d',day:1,items:[item('Machine museum','','Museum'),item('Manual blank')]}]};
+ const d=suggestInitialItineraryDay(p,'d',['Machine museum'],{start:540,localToday:p.startDate,localMinute:600,city:null});
+ assert.ok(dayTimeSlot(d.times['Machine museum'])!.from>=601);
+ assert.equal(d.times['Manual blank'],undefined);
+ const saved=suggestItineraryTimeDraft(p,{...scope,context:{...scope.context,localToday:p.startDate,localMinute:600}},540);
+ assert.deepEqual(saved.times,{});
 });

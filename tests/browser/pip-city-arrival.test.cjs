@@ -4,6 +4,16 @@ const {chromium}=require('playwright');
 const base=process.env.TEST_APP_URL||'http://127.0.0.1:8787';
 assert.ok(['localhost','127.0.0.1'].includes(new URL(base).hostname));
 const storage='wander.pip.itineraries.v1';
+const minute=value=>{const [h,m]=value.split(':').map(Number);return h*60+m};
+async function arrivalRange(day,expected){
+ const [earliest,label]=expected.split(' · ');
+ const row=day.getByText(new RegExp('^\\d{2}:\\d{2}–\\d{2}:\\d{2} · '+label+'$'));
+ await row.waitFor();const [from,until]=(await row.textContent()).split(' · ')[0].split('–');
+ assert.ok(minute(from)>=minute(earliest)&&minute(from)<=minute(earliest)+60,'respect arrival block and only shift for feasibility');
+ assert.ok(minute(until)>minute(from)&&minute(until)<1440,'display the full estimated visit within the local day');
+ return [minute(from),minute(until)];
+}
+
 const osaka={id:'osaka',name:'Osaka trip',destination:'Osaka, Japan',currency:'JPY',budget:5000,startDate:'2031-02-14',days:[{items:[]},{items:[]}]};
 for(const width of [390,1280])test('Dalian city choices and overlapping Osaka arrival at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
@@ -59,8 +69,8 @@ for(const width of [390,1280])test('Dalian city choices and overlapping Osaka ar
  await day2.getByText(/Waterfront Park|Harbour Viewpoint/).first().waitFor();
  if(width===390)await day1.getByText('Arrival day kept open.').waitFor();
  else{
-  await day1.getByText('21:15 · Evening',{exact:true}).waitFor();
-  await day1.getByText('20:00 · Dinner',{exact:true}).waitFor();
+  const meal=await arrivalRange(day1,'20:00 · Dinner'),sight=await arrivalRange(day1,'21:15 · Evening');
+  assert.ok(meal[1]<=sight[0],'full dinner and evening visit must not overlap');
   assert.doesNotMatch(await day1.innerText(),/Breakfast|Lunch|Afternoon/);
  }
  await dialog.getByRole('button',{name:/Add \d+ selected to draft/}).click();
@@ -126,8 +136,8 @@ for(const [width,arrival,meal,sight] of [[390,'07:30','09:00 · Breakfast','10:3
   const dialog=p.getByRole('dialog',{name:'Plan the open time'});
   await dialog.getByRole('heading',{name:'Review your draft'}).waitFor();
   const day=dialog.getByRole('region',{name:'Draft for Day 1'});
-  await day.getByText(meal,{exact:true}).waitFor();
-  await day.getByText(sight,{exact:true}).waitFor();
+  const mealRange=await arrivalRange(day,meal),sightRange=await arrivalRange(day,sight);
+  assert.ok(mealRange[1]<=sightRange[0],'arrival meal and full visit must not overlap');
   assert.equal(await day.getByRole('checkbox').count(),2);
   await dialog.getByRole('button',{name:/Add \d+ selected to draft/}).click();
   await p.getByRole('button',{name:'Save to My Trip'}).click();

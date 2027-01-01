@@ -72,7 +72,7 @@ test('Pip classifies meals by when the traveler can eat and rejects early entrie
  const storage=memory();
  const saved=saveItinerary(storage,makeTrip({time:'11:50'}));
  const [first]=fillTripDraft(saved,city,catalog,'balanced',true,0,'',true);
- assert.deepEqual(first.slots.map(s=>[s.label,s.activity.time]),[['Lunch','12:50'],['Afternoon','14:30']]);
+ assert.deepEqual(first.slots.map(s=>[s.label,s.activity.time]),[['Lunch','12:50–13:50'],['Afternoon','14:30–15:30']]);
  assert.equal(first.slots[0].activity.title,'Restaurant');
  const forged={...first.slots[0],activity:{...first.slots[0].activity,time:'11:20'}};
  assert.throws(()=>applyTripFill(saved,fillSnapshot(saved),[forged]),/before arrival at 11:50/);
