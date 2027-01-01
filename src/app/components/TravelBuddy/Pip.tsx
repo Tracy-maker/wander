@@ -311,7 +311,7 @@ export default function Pip({children}: {children: ReactNode}){
      if(choices.days!==undefined&&checked.days.length!==choices.days||!matchesRequestedDestination(travel.destination,checked.destination))throw Error('Draft differs from the requested destination or dates.');
      const created=applyDietaryConstraint(applyExplicitPipChoices({...checked,departureCity:travel.departureCity},choices),travel.preferences);
      const selected=selectedForPlan();
-     const kept=keepPipDraft({...created,destination:tripCityLabel(created.destination,selected?.country)||created.destination,...(selected&&isSavedTripCity(created.destination,selected)?{destinationCity:selected}:{})},'chat',travel.preferences,undefined,true,localStorage,travel.departureCity);
+     const kept=keepPipDraft({...created,destination:tripCityLabel(created.destination,selected?.country)||created.destination,...(selected&&isSavedTripCity(created.destination,selected)?{destinationCity:selected}:{})},'chat',travel.preferences,undefined,true,localStorage,travel.departureCity,{protectedIds:[]});
      const to=pipDraftUrl(kept.id);
      countUsage('pip_plan_ready');
      setMessages(m=>[...m,{role:'Pip',text:'Your draft is ready in My Trip.',to,action:'Review your trip'}]);

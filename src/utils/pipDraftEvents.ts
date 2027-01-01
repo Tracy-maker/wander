@@ -4,9 +4,11 @@ import {scheduledEvent,MAX_DAY_STOPS,MAX_TRIP_STOPS} from './pipItinerary.mjs';
 import {eventItem,eventHoursForDate,eventOccursOn,eventListedClock} from './tripPlan.mjs';
 import {coordinate} from './mapData.mjs';
 import {distanceKm} from './discovery.mjs';
-import {dayTimeSlot,slotsOverlap} from './itineraryEditor.mjs';
-import {draftBudgetPolicy,type TripDraftDay,type TripSlot} from './pipFillTrip.ts';
+import {dayTimeSlot} from './itineraryEditor.mjs';
+import {draftBudgetPolicy,pipVisitSpan,pipVisitFit,type TripDraftDay,type TripSlot,type TripSlotFeasibility} from './pipFillTrip.ts';
 import type {TripWeatherByDate} from './tripWeather';
+import {visitDurationMinutes} from './itineraryVisitFeasibility.ts';
+const clockLabel=(minute:number)=>Math.floor(minute/60).toString().padStart(2,'0')+':'+(minute%60).toString().padStart(2,'0');
 
 // Only a fresh, dated listing with a source, venue pin and admissible local
 // time can occupy a sightseeing slot. No extra routes or paid-price guesses.
@@ -34,30 +36,39 @@ export function withListedDraftEvents(days:TripDraftDay[],plan:SavedItinerary,ci
    if(slot.open&&(room<=0||original.items.length+day.slots.filter(s=>!s.open).length>=MAX_DAY_STOPS))continue;
    const at=dayTimeSlot(slot.activity.time);
    if(!at)continue;
-   const match=listings.find(({e,item,listing})=>{
-    if(taken.has(item.id)||!eventOccursOn(listing,day.date)||preferFree&&slot.activity.priceEvidence?.kind==='listed-free-admission'&&e.cost!=='free')return false;
-    // A new fixed interval must fit around all other retained visits and
-    // existing bookings. Unknown duration or route remains unverified.
-    const clock=eventListedClock(listing);
-    const time=dayTimeSlot(clock||slot.activity.time);
-    if(!time)return false;
-    const retained=[...original.items,...day.slots.filter(s=>s.id!==slot.id).map(s=>s.activity)];
-    if(retained.some(other=>{const otherSlot=dayTimeSlot(other.time);return otherSlot&&slotsOverlap(time,otherSlot);}))return false;
-    const nearest=retained.flatMap(other=>{
-     const point=coordinate(other.place?.latitude,other.place?.longitude),otherSlot=dayTimeSlot(other.time);return point&&otherSlot?[{point,gap:Math.abs(otherSlot.from-time.from)}]:[];
-    }).sort((a,b)=>a.gap-b.gap)[0];
-    // This is locality screening, not a road distance/time estimate.
-    if(nearest&&distanceKm(nearest.point,item)>4)return false;
-    const hours=eventHoursForDate(listing,day.date);
-    if(hours){const opens=dayTimeSlot(hours.opens),closes=dayTimeSlot(hours.closes);return !!opens&&!!closes&&at.from>=opens.from&&at.until<=closes.from&&at.from<closes.from;}
-    // For an ordinary single-date listing only use the actual published
-    // start, when it exactly matches the existing slot. No guessed hours.
-    return listing.start===listing.end&&time.from===at.from&&!!clock;
-   });
+   const match=listings.flatMap<(typeof listings)[number]&{time:string;feasibility?:TripSlotFeasibility}>(({e,item,listing,pin})=>{
+    if(taken.has(item.id)||!eventOccursOn(listing,day.date)||preferFree&&slot.activity.priceEvidence?.kind==='listed-free-admission'&&e.cost!=='free')return [];
+    const listed=eventListedClock(listing),published=dayTimeSlot(listed),hours=eventHoursForDate(listing,day.date);
+    const place={id:item.id,name:item.name,latitude:pin.lat,longitude:pin.lng};
+    const activity={title:item.name,time:'',category:'Event',estimate:null,eventListing:listing,place};
+    const retained=[...original.items,...day.slots.filter(s=>s.id!==slot.id&&!s.open).map(s=>s.activity)];
+    // Do not guess the time of retained untimed commitments or duration of
+    // an existing start-only event. These require separate confirmation.
+    if(retained.some(other=>!dayTimeSlot(other.time)||other.eventListing&&dayTimeSlot(other.time)?.from===dayTimeSlot(other.time)?.until))return [];
+    if(published){
+     if(listing.start!==listing.end||published.from!==at.from)return [];
+     if(published.from===published.until){
+      // A published start with no duration can be listed alone, but cannot
+      // be treated as a full known interval around other visits.
+      return retained.length?[]:[{e,item,listing,pin,time:listed,feasibility:undefined}];
+     }
+    }else if(!hours)return [];
+    const duration=published?published.until-published.from:slot.feasibility?.durationMinutes??visitDurationMinutes(activity);
+    const span={from:at.from,until:at.from+duration};
+    if(hours){
+     const opens=dayTimeSlot(hours.opens),closes=hours.closes==='24:00'?1440:dayTimeSlot(hours.closes)?.from;
+     if(!opens||closes===undefined||span.from<opens.from||span.until>closes)return [];
+    }
+    if(span.until>1439)return [];
+    const fit=pipVisitFit(activity,span,retained.flatMap(other=>{const time=pipVisitSpan(other);return time?[{activity:other,...time}]:[];}),city,day.date,plan.transport??'');
+    if(!fit.fits)return [];
+    const feasibility:TripSlotFeasibility={durationMinutes:duration,duration:published?'listed':'estimate',hours:'event-listed',travelBefore:fit.travelBefore,warnings:fit.uncheckedTravel?['Neighboring transfer still needs a route check.']:[]};
+    return [{e,item,listing,pin,time:listed||clockLabel(span.from)+'–'+clockLabel(span.until),feasibility}];
+   })[0];
    if(!match)continue;
    taken.add(match.item.id);if(slot.open)room--;
    const replacement:TripSlot={id:slot.id,dayId:slot.dayId,label:slot.label,source:match.e.source!+' · listed event; confirm admission, duration and travel before visiting',
-    activity:{title:match.item.name,time:eventListedClock(match.listing)||slot.activity.time,category:'Event',estimate:null,eventListing:match.listing,
+    ...(match.feasibility?{feasibility:match.feasibility}:{}),activity:{title:match.item.name,time:match.time,category:'Event',estimate:null,eventListing:match.listing,
       place:{id:match.item.id,name:match.item.name,latitude:match.pin.lat,longitude:match.pin.lng}}};
    return {...day,slots:day.slots.map(s=>s.id===slot.id?replacement:s)};
   }

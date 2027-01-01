@@ -99,3 +99,19 @@ test('Pip does not crowd existing or proposed bookings, replace a favored sight,
  assert.equal(unknownEnd[0].slots[0].activity.time,'10:30');
  assert.equal(unknownEnd[0].slots[0].activity.eventListing?.listedTime?.end,undefined);
 });
+
+test('dated event replacement respects full neighbor spans and does not claim unknown event duration',()=>{
+ const {trip}=setup(),day=trip.days[0];
+ const slot={id:'event-opportunity',dayId:day.id,label:'Morning',source:'Open draft',open:true as const,activity:{title:'Open time',time:'10:30',category:'Sightseeing',estimate:null}};
+ const draft:TripDraftDay[]=[{id:day.id,date:startDate,day:1,slots:[slot]}];
+ const priorMeal={id:'meal',title:'Saved breakfast',time:'09:45',category:'Food',estimate:null};
+ const priorTrip={...trip,days:[{...day,items:[priorMeal]}]};
+ assert.deepEqual(withListedDraftEvents(draft,priorTrip,city,{events:[sourceEvent]},new Map()),draft,'estimated full adjacent meal overlaps the listed event');
+ const later={id:'next',dayId:day.id,label:'After',source:'Controlled listing',activity:{title:'Next gallery',time:'12:10–13:40',category:'Sightseeing',estimate:null}};
+ const together:TripDraftDay[]=[{...draft[0],slots:[slot,later]}];
+ assert.deepEqual(withListedDraftEvents(together,trip,city,{events:[sourceEvent]},new Map()),together,'10-minute gap cannot support unchecked travel');
+ const noEnd={events:[{...sourceEvent,localEndTime:undefined}]};
+ assert.deepEqual(withListedDraftEvents(together,trip,city,noEnd,new Map()),together,'unknown duration cannot be fit around another active stop');
+ const replacement=withListedDraftEvents(draft,trip,city,{events:[sourceEvent]},new Map())[0].slots[0];
+ assert.equal(replacement.feasibility?.duration,'listed');assert.equal(replacement.feasibility?.durationMinutes,90);
+});
