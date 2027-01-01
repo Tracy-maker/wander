@@ -65,7 +65,7 @@ export default function ItineraryUntimedForm({items,allItems,editableIds,replann
    <ActionButton disabled={!dayTimeSlot(start)} onClick={generate}>Suggest visit times</ActionButton>
    {selectionDirty&&<p role="status" className="ww-small">Selection changed. Generate a new draft before saving.</p>}
    {notice&&<p role="status" className="ww-small">{notice}</p>}
-   {schedule?.notes?.map((note,i)=><p className="ww-small" key={i}>{note}</p>)}
+   {!!schedule?.notes.length&&<details className="ww-trip-inline"><summary>Timing evidence &amp; assumptions</summary>{schedule.notes.map((note,i)=><p className="ww-small" key={i}>{note}</p>)}</details>}
    {orderChanged&&<div className="ww-trip-inline"><strong>Suggested stop order</strong><p className="ww-small">{schedule!.order.map((id,i)=>(i+1)+'. '+itineraryDisplayTitle(allItems.find(item=>item.id===id)?.title??'').title).join(' · ')}</p><label><input type="checkbox" checked={acceptOrder} onChange={event=>{setAcceptOrder(event.target.checked);setReviewed(false);}}/> Use this order with the suggested times.</label><p className="ww-small">Cancel to keep the original order and times.</p></div>}
   </div>}
   <div className="ww-itinerary-plan-detail"><div className="ww-trip-settings-fields ww-time-entry-rows">{shownItems.map(stop=>{
