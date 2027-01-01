@@ -82,6 +82,10 @@ test('an old Tokyo stop pinned in Australia stays in the plan but never plots or
  const page=await browser.newPage({viewport:{width:1230,height:900}});page.setDefaultTimeout(7000);
  const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
  await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:tile}));
+ // This case explicitly exercises Photon; prevent the concurrent city-guide
+ // fallback winning with a valid differently-spelled result or a live request.
+ // The separate Ueno test below verifies the city-guide fallback.
+ await page.route('**/api/city-guide?*',route=>route.fulfill({json:{places:[]}}));
  await page.route('https://photon.komoot.io/**',route=>{
   const query=new URL(route.request().url()).searchParams.get('q');
   assert.match(query,/Sensō-ji Temple Tokyo/);
