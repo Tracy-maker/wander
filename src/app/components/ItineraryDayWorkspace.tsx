@@ -14,7 +14,11 @@ import type {SavedPlace,TripState} from '../../utils/tripPlan.mjs';
 import type {StayDayAnchors,StayDayChoice} from '../../utils/stayRouting';
 import {coordinate} from '../../utils/mapData.mjs';
 import {distanceKm} from '../../utils/discovery.mjs';
-import {saveConfirmedStopFavorites,withLegacyEventDates} from '../../utils/itineraryFavorites';
+import {saveConfirmedStopFavorites,withLegacyEventDates,favoriteTripCity} from '../../utils/itineraryFavorites';
+import {destinationSavedEvents} from '../../utils/itineraryDestination';
+import {parseStoredTrip,STORAGE} from '../../utils/tripPlan.mjs';
+import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
+import {missingTimeEntryIds,proposeItineraryTimes,applyMissingTimes,undoMissingTimes,type ItineraryTimeUndo} from '../../utils/itineraryTimeEntry';
 import {readTripLifecycle,readTripLifecycleForWrite} from '../../utils/tripLifecycle.mjs';
 import {applyTripTimeRepair} from '../../utils/tripTimeRepair';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
@@ -23,6 +27,7 @@ import ItineraryCalendar from './ItineraryCalendar';
 import TripDayBar from './TripDayBar';
 import ItineraryDayMap from './ItineraryDayMap';
 import ItineraryStopRow,{closeItineraryMenu} from './ItineraryStopRow';
+import {useItineraryPlacePhotos} from './useItineraryPlacePhotos';
 import ItineraryUntimedForm from './ItineraryUntimedForm';
 import {MoveStopsForm,StopForm,type StopFormDraft} from './ItineraryControls';
 import {TripDayReview,type useTripLifecycle} from './TripLifecycle';
@@ -65,6 +70,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const {id,plan,preview,archived,mapCity,resolvingDestination,places,events,emptyTrip}=trip;
  const {active,datedActive,dates,date,dayIndex,today,evening,hasVisitedStops,isArrivalDay}=day;
  const {showDay,showMap,showOverview,reviewToolsHost,planPage,location,navigate,planPageTo,requestedDate,actionHead,selectDay,openDay}=navigation;
+ const stopPhotos=useItineraryPlacePhotos(active.items,mapCity,showDay&&!preview&&!archived);
  const {stayScope,usableStayScope,stayScopeKey,stayResult,saveStays,hasGuestStayCopy,copyGuestStays,incomingStay,clearStayHandoff,downloadStayBackup,
   stayAnchors,stayChoice,stayChoiceKey,unconfirmedStayEndpoint,chooseStay}=accommodation;
  const {editor,stopDraft,moveDraft,placePicker,fixedEventStops,selectOptions,eligibleMoveOptions,removalFavorite,unfavorite,setUnfavorite}=form;
@@ -77,6 +83,16 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  useEffect(()=>{if(!showDay||archived)setEditingDay(false);else if(incomingStay||new URLSearchParams(location.search).get("edit")==="1")setEditingDay(true);},[showDay,archived,incomingStay,location.key,location.search]);
  const editing=showDay&&!archived&&editingDay;
  const untimed=active.items.filter(stop=>!stop.time.trim());
+ const [timeUndo,setTimeUndo]=useState<ItineraryTimeUndo|null>(null);
+ function timeEntryScope(current:SavedItinerary,dayId:string,fresh=false){
+  const life=preview?{stage:'planning' as const,visits:[],reviewedDates:[]}:fresh?readTripLifecycleForWrite(current.id):lifecycle.life??{stage:'planning' as const,visits:[],reviewedDates:[]};
+  const city=fresh&&!preview?favoriteTripCity(current):mapCity;
+  const clock=city?.zone?destinationClock(city.zone):{date:today,minute:undefined};
+  const ledger=fresh&&!preview?parseStoredTrip(workspaceLocalStorage().getItem(STORAGE)).trip:null;
+  const protectedEvents=ledger?withLegacyEventDates(current,current.days,destinationSavedEvents(city,ledger.saved)).find(d=>d.id===dayId)?.items.filter(stop=>stop.eventListing).map(stop=>stop.id)??[]:[...fixedEventStops];
+  return {life,context:{dayId,localToday:clock.date,localMinute:clock.minute,movableIds:current.days.find(d=>d.id===dayId)?.items.map(stop=>stop.id)??[],lockedIds:protectedEvents},expenses:ledger?.expenses??expenses??[]};
+ }
+
  const planToolsDialog=useRef<HTMLDialogElement>(null);
  const [routeToggleHost,setRouteToggleHost]=useState<HTMLDivElement|null>(null);
  const [routeControlsHost,setRouteControlsHost]=useState<HTMLDivElement|null>(null);
@@ -178,7 +194,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    }}>
     {(stop,showOnMap)=><ItineraryStopRow stop={stop} showOnMap={showOnMap} visits={lifecycle.life?.visits}
      date={date} days={plan.days} dayId={active.id} mapCity={mapCity} archived={archived} preview={preview}
-     fixedEvent={fixedEventStops.has(stop.id)} canMove={selectOptions.length>0} editing={showDay}
+     fixedEvent={fixedEventStops.has(stop.id)} canMove={selectOptions.length>0} editing={showDay} photo={stopPhotos.get(stop.id)}
      onEdit={(kind,trigger)=>showEditor({kind,stop},trigger)}/>}
    </ItineraryDayMap>
    </div>
@@ -198,6 +214,12 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    </div>
    {error&&!hasDayEditor&&(showDay||showMap)&&<p role="alert" className="ww-trip-feedback ww-trip-error">{error}</p>}
    {message&&(showDay||showMap)&&<p role="status" className="ww-trip-feedback">{message}</p>}
+   {showDay&&!archived&&timeUndo?.tripId===id&&timeUndo.before.id===active.id&&<div className="ww-trip-actions"><ActionButton onClick={()=>{
+    const undo=timeUndo;
+    const ok=changeDays((_,current)=>undoMissingTimes(current,timeEntryScope(current,undo.before.id,true),undo),'Previous stop times restored.');
+    if(ok)setTimeUndo(null);
+   }}>Undo time changes</ActionButton></div>}
+
    {showMap&&stayAnchors&&(unconfirmedStayEndpoint||stayAnchors.needsChoice||stayAnchors.options.start.length>0||stayAnchors.options.return.length>0)&&<details className="ww-trip-inline" key={stayChoiceKey} open={stayAnchors.needsChoice||unconfirmedStayEndpoint||undefined}>
     <summary>Accommodation route endpoints</summary><p className="ww-small">Your choices are saved for this day.</p>
     {stayAnchors.needsChoice&&<p className="ww-small">More than one stay may match, or the chosen location has changed. Choose a hotel or turn off the endpoint.</p>}
@@ -224,10 +246,16 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
   </section>
    <dialog ref={editorDialog} className="ww-studio-editor" aria-label="Edit itinerary" onCancel={event=>{event.preventDefault();cancelEditor();}}>
    {editor?.kind==='setTimes'&&<ItineraryUntimedForm key={editor.day.id} items={editor.day.items.filter(stop=>!stop.time.trim())} onCancel={cancelEditor}
-    onSave={rows=>{changeDays((days,current)=>{
-     if(current.startDate!==editor.startDate||!days.some(day=>day.id===editor.day.id)||!preview&&readTripLifecycleForWrite(current.id).stage==='finished')throw Error('This day changed. Reopen the time editor before saving.');
-     return rows.reduce((next,row)=>editTripStop(next,editor.day.id,row.stop.id,{time:row.time},row.stop),days);
-    },rows.length===1?'Stop time saved.':rows.length+' stop times saved.');}}/>}
+    editableIds={missingTimeEntryIds(plan,timeEntryScope(plan,editor.day.id))}
+    suggest={(start,manual)=>proposeItineraryTimes(plan,timeEntryScope(plan,editor.day.id),start,manual)}
+    onSave={rows=>{let undo:ItineraryTimeUndo|undefined;
+     const ok=changeDays((_,current)=>{
+      if(current.destination!==plan.destination)throw Error('The destination changed. Reopen the time editor before saving.');
+      const result=applyMissingTimes(current,timeEntryScope(current,editor.day.id,true),editor.day,editor.startDate,rows);
+      undo=result.undo;return result.days;
+     },rows.length===1?'Stop time saved.':rows.length+' stop times saved.');
+     if(ok&&undo)setTimeUndo(undo);
+    }}/>}
    {editor?.kind==='add'&&<StopForm draft={stopDraft} key={editor.kind} {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
    {(editor?.kind==='edit'||editor?.kind==='confirmLocation'||editor?.kind==='swapPlace')&&<StopForm draft={stopDraft} key={editor.kind+editor.stop.id} stop={editor.stop} {...placePicker}

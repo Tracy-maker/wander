@@ -1,4 +1,4 @@
-import type {KeyboardEvent,MouseEvent} from 'react';
+import {useState,type KeyboardEvent,type MouseEvent} from 'react';
 import {FiArrowRight,FiEdit2,FiMapPin,FiMoreHorizontal,FiRepeat,FiTrash2} from 'react-icons/fi';
 import type {EditableActivity,EditableDay} from '../../utils/pipItinerary.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
@@ -6,6 +6,7 @@ import type {TripLifecycle} from '../../utils/tripLifecycle.mjs';
 import {eventDatesLabel} from '../../utils/tripPlan.mjs';
 import {itineraryDisplayTitle} from '../../utils/itineraryDisplayTitle';
 import {isPinOutsideTripCity} from '../../utils/itineraryDestination';
+import type {ItineraryPlacePhoto} from '../../utils/itineraryPlacePhotos';
 
 export function closeItineraryMenu(event: MouseEvent<HTMLButtonElement>){
  const menu=event.currentTarget.closest('details');
@@ -23,12 +24,14 @@ type StopEditor='confirmLocation'|'swapPlace'|'edit'|'moveStop'|'removeStop';
 type StopRowProps={
  stop:EditableActivity;showOnMap:()=>void;visits:TripLifecycle['visits']|undefined;date:string;
  days:readonly EditableDay[];dayId:string;mapCity:EventCity|null;archived:boolean;preview:boolean;
- fixedEvent:boolean;canMove:boolean;editing:boolean;onEdit:(kind:StopEditor,trigger?:HTMLElement)=>void;
+ fixedEvent:boolean;canMove:boolean;editing:boolean;photo?:ItineraryPlacePhoto;onEdit:(kind:StopEditor,trigger?:HTMLElement)=>void;
 };
 
 /** Row presentation only: the itinerary workspace still owns every edit and map action. */
-export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,mapCity,archived,preview,fixedEvent,canMove,editing,onEdit}:StopRowProps){
+export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,mapCity,archived,preview,fixedEvent,canMove,editing,photo,onEdit}:StopRowProps){
  const display=itineraryDisplayTitle(stop.title);
+ const [failedPhoto,setFailedPhoto]=useState('');
+ const visiblePhoto=photo&&photo.url!==failedPhoto?photo:undefined;
  const pinned=!!stop.place&&!isPinOutsideTripCity(mapCity,stop.place);
  const canSwap=!preview&&!archived&&mapCity&&!fixedEvent&&!visits?.some(visit=>visit.id===stop.id);
  return <>
@@ -44,6 +47,11 @@ export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,
    {(!stop.place||isPinOutsideTripCity(mapCity,stop.place))&&<p className="ww-itinerary-no-location">{editing&&!archived&&!preview?<button type="button" className="ww-studio-stop-title" aria-label={'Confirm location for '+display.title} onClick={event=>onEdit('confirmLocation',event.currentTarget)}>Confirm map location</button>:"No confirmed map location"}</p>}
 
   </div>
+  {(visiblePhoto||editing&&!archived)&&<div className="ww-stop-media">
+  {visiblePhoto&&<figure className="ww-itinerary-photo">
+   <img src={visiblePhoto.url} alt={stop.place?.name??display.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" width={112} height={72} onError={()=>setFailedPhoto(visiblePhoto.url)}/>
+   <figcaption><a href={visiblePhoto.source} target="_blank" rel="noreferrer" title={visiblePhoto.author+' · '+visiblePhoto.license} aria-label={'Photo credit: '+visiblePhoto.author+' · '+visiblePhoto.license}>Credit</a></figcaption>
+  </figure>}
   {editing&&!archived&&<details className="ww-trip-overflow ww-stop-options" onKeyDown={closeStopMenuOnEscape}>
    <summary aria-label={'Options for '+display.title} title="Stop options"><FiMoreHorizontal aria-hidden="true"/></summary>
    <div>
@@ -55,5 +63,6 @@ export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,
     <button className="ww-stop-remove" type="button" onClick={event=>{closeItineraryMenu(event);onEdit('removeStop');}}><FiTrash2 aria-hidden="true"/> Remove stop</button>
    </div>
   </details>}
+  </div>}
  </>;
 }
