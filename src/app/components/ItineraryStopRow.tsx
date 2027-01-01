@@ -1,5 +1,5 @@
 import {useState,type KeyboardEvent,type MouseEvent} from 'react';
-import {FiArrowRight,FiEdit2,FiMapPin,FiMoreHorizontal,FiRepeat,FiTrash2} from 'react-icons/fi';
+import {FiArrowRight,FiEdit2,FiInfo,FiMapPin,FiMoreHorizontal,FiRepeat,FiTrash2} from 'react-icons/fi';
 import type {EditableActivity,EditableDay} from '../../utils/pipItinerary.mjs';
 import type {EventCity} from '../../utils/eventCities.mjs';
 import type {TripLifecycle} from '../../utils/tripLifecycle.mjs';
@@ -48,10 +48,17 @@ export default function ItineraryStopRow({stop,showOnMap,visits,date,days,dayId,
 
   </div>
   {(visiblePhoto||editing&&!archived)&&<div className="ww-stop-media">
-  {visiblePhoto&&<figure className="ww-itinerary-photo">
-   <img src={visiblePhoto.url} alt={stop.place?.name??display.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" width={112} height={72} onError={()=>setFailedPhoto(visiblePhoto.url)}/>
-   <figcaption><a href={visiblePhoto.source} target="_blank" rel="noreferrer" title={visiblePhoto.author+' · '+visiblePhoto.license} aria-label={'Photo credit: '+visiblePhoto.author+' · '+visiblePhoto.license}>Credit</a></figcaption>
-  </figure>}
+  {visiblePhoto&&<details className="ww-trip-overflow ww-itinerary-photo" onKeyDown={closeStopMenuOnEscape}>
+   <summary aria-label={'Photo information for '+display.title} title={visiblePhoto.author+' · '+visiblePhoto.license}>
+    <img src={visiblePhoto.url} alt={stop.place?.name??display.title} loading="lazy" decoding="async" referrerPolicy="no-referrer" width={112} height={72} onError={()=>setFailedPhoto(visiblePhoto.url)}/>
+    <FiInfo aria-hidden="true"/>
+   </summary>
+   <div role="group" aria-label="Photo attribution" className="ww-small">
+    <strong>{visiblePhoto.author}</strong>
+    {visiblePhoto.licenseUrl?<a href={visiblePhoto.licenseUrl} target="_blank" rel="noreferrer">{visiblePhoto.license}</a>:<span>{visiblePhoto.license}</span>}
+    <a href={visiblePhoto.source} target="_blank" rel="noreferrer">Original photo and attribution</a>
+   </div>
+  </details>}
   {editing&&!archived&&<details className="ww-trip-overflow ww-stop-options" onKeyDown={closeStopMenuOnEscape}>
    <summary aria-label={'Options for '+display.title} title="Stop options"><FiMoreHorizontal aria-hidden="true"/></summary>
    <div>
