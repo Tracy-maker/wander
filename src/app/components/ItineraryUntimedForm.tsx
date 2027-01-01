@@ -6,10 +6,25 @@ import {itineraryDisplayTitle} from '../../utils/itineraryDisplayTitle';
 import {ActionButton} from '../design/ActionButton';
 
 type TimeDraft={from:string;to:string};
+type Suggest=(start:number,manual:Record<string,string>)=>Record<string,string>;
+function buildSuggestions(suggest:Suggest,start:number,times:Record<string,TimeDraft>,manual:Record<string,string>){
+ const next:Record<string,TimeDraft>={};
+ try{
+  for(const [id,time] of Object.entries(suggest(start,manual))){
+   const slot=dayTimeSlot(time);if(slot&&!times[id]?.from&&!times[id]?.to)next[id]={from:localClock(slot.from),to:localClock(slot.until)};
+  }
+  const added=Object.keys(next);
+  return {times:next,estimated:added,notice:added.length?added.length+' suggested visit times. Review and edit them before saving. Routes and opening hours have not been checked.':'No additional visit times could be safely suggested. Check the saved clock gaps or enter times manually.'};
+ }catch(error){return {times:next,estimated:[],notice:error instanceof Error?error.message:'Pip could not suggest times. You can enter them manually.'};}
+}
+
 /** Manual or local Pip suggestions. Nothing is written until Save times. */
-export default function ItineraryUntimedForm({items,editableIds,suggest,onSave,onCancel}:{items:EditableActivity[];editableIds:string[];suggest:(start:number,manual:Record<string,string>)=>Record<string,string>;onSave:(rows:{stop:EditableActivity;time:string}[])=>void;onCancel:()=>void}){
- const [times,setTimes]=useState<Record<string,TimeDraft>>({}),[estimated,setEstimated]=useState<string[]>([]);
- const [start,setStart]=useState('09:00'),[notice,setNotice]=useState(''),[usePip,setUsePip]=useState(false),[reviewed,setReviewed]=useState(false);
+export default function ItineraryUntimedForm({items,editableIds,suggest,onSave,onCancel,initialMode='manual'}:{items:EditableActivity[];editableIds:string[];suggest:Suggest;initialMode?:'manual'|'pip';onSave:(rows:{stop:EditableActivity;time:string}[])=>void;onCancel:()=>void}){
+ // A direct Itinerary Pip action builds the same local-only draft on open.
+ // This initializer is pure: no API request, mutation or automatic save.
+ const [initial]=useState(()=>initialMode==='pip'?buildSuggestions(suggest,540,{},{}):{times:{},estimated:[],notice:''});
+ const [times,setTimes]=useState<Record<string,TimeDraft>>(initial.times),[estimated,setEstimated]=useState<string[]>(initial.estimated);
+ const [start,setStart]=useState('09:00'),[notice,setNotice]=useState(initial.notice),[usePip,setUsePip]=useState(initialMode==='pip'),[reviewed,setReviewed]=useState(false);
  const [attempted,setAttempted]=useState(false);
  const editable=new Set(editableIds);
  const edit=(id:string,key:keyof TimeDraft,value:string)=>{
@@ -26,15 +41,11 @@ export default function ItineraryUntimedForm({items,editableIds,suggest,onSave,o
   {usePip&&<div className="ww-trip-inline"><p className="ww-small">Pip uses typical visit durations and saved clock gaps to prepare a draft. Routes and opening hours are not checked. Review transfer time before saving.</p>
    <div className="ww-time-entry-start"><label>Start drafting from <input aria-label="Draft start time" type="time" value={start} onChange={event=>setStart(event.target.value)}/></label></div>
    <ActionButton disabled={!dayTimeSlot(start)} onClick={()=>{
-    try{
-     const edits=suggest(dayTimeSlot(start)!.from,Object.fromEntries(rows.map(row=>[row.stop.id,row.time]))),next:Record<string,TimeDraft>={};
-     for(const [id,time] of Object.entries(edits)){const slot=dayTimeSlot(time);if(slot)next[id]={from:localClock(slot.from),to:localClock(slot.until)};}
-     // Manual entries remain the user's choices; only fill blank rows.
-     const added=Object.keys(next).filter(id=>!times[id]?.from&&!times[id]?.to);
-     setTimes(current=>({...current,...Object.fromEntries(added.map(id=>[id,next[id]]))}));
-     setEstimated(current=>[...new Set([...current,...added])]);setReviewed(false);
-     setNotice(added.length?added.length+' suggested visit times. Review and edit them before saving. Routes and opening hours have not been checked.':'No additional visit times could be safely suggested. Check the saved clock gaps or enter times manually.');
-    }catch(error){setNotice(error instanceof Error?error.message:'Pip could not suggest times. You can enter them manually.');}
+    const next=buildSuggestions(suggest,dayTimeSlot(start)!.from,times,Object.fromEntries(rows.map(row=>[row.stop.id,row.time])));
+    // Manual entries remain the user's choices; only fill blank rows.
+    setTimes(current=>({...current,...next.times}));
+    setEstimated(current=>[...new Set([...current,...next.estimated])]);setReviewed(false);
+    setNotice(next.notice);
    }}>Suggest visit times</ActionButton>
    {notice&&<p role="status" className="ww-small">{notice}</p>}
   </div>}

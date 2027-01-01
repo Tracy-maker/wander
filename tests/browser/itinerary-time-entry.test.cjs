@@ -47,7 +47,7 @@ test('nine-stop itinerary manual and local Pip draft, cancel, acknowledge, save 
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });
 
-for(const width of [390,1440])test('Paris nine stops with six missing times offers manual and Pip review at '+width,async t=>{
+for(const width of [390,768,1440])test('Paris nine stops with six missing times offers manual and Pip review at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce',isMobile:width===390,hasTouch:width===390});
  page.setDefaultTimeout(12000);const calls=[];
@@ -63,7 +63,20 @@ for(const width of [390,1440])test('Paris nine stops with six missing times offe
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('wander.pip.itineraries.v1'))[0].days[0].items);
  await page.goto(base.origin+'/trip/pip/paris-times-qa');
  const setTimes=page.getByRole('button',{name:'Set times (6)',exact:true});await setTimes.waitFor();
- const before=await read();await setTimes.click();const form=page.getByRole('form',{name:'Set stop times'});await form.waitFor();
+ const before=await read();const pip=page.getByRole('button',{name:'Let Pip suggest times',exact:true});await pip.waitFor();
+ assert.ok(await pip.isVisible());const form=page.getByRole('form',{name:'Set stop times'});
+ // User can discover the direct action without opening the manual editor,
+ // and the first click creates a reviewable draft without a second button.
+ await pip.click();await form.waitFor();
+ assert.equal(await form.getByRole('button',{name:'Pip: suggest times'}).getAttribute('aria-pressed'),'true');
+ assert.match(await form.innerText(),/suggested visit times/);
+ assert.match(await form.innerText(),/Pip estimate/);
+ assert.equal(await form.getByRole('button',{name:'Save times',exact:true}).isDisabled(),true);
+ assert.deepEqual(await read(),before);
+ if(process.env.ITINERARY_TIME_PROOF)await page.screenshot({path:process.env.ITINERARY_TIME_PROOF+'/paris-direct-pip-'+width+'.png',animations:'disabled'});
+ await form.getByRole('button',{name:'Cancel',exact:true}).click();
+ assert.deepEqual(await read(),before);
+ await setTimes.click();await form.waitFor();
  assert.equal(await form.getByRole('button',{name:'Manual',exact:true}).getAttribute('aria-pressed'),'true');
  await form.getByLabel('Time for Louvre',{exact:true}).fill('14:05');
  assert.deepEqual(await read(),before);
@@ -77,6 +90,14 @@ for(const width of [390,1440])test('Paris nine stops with six missing times offe
  await form.getByRole('checkbox',{name:/reviewed the proposed visit times/}).check();await save.click();
  const undo=page.getByRole('button',{name:'Undo time changes'});await undo.waitFor();
  const saved=await read();assert.equal(saved.length,9);assert.deepEqual(saved.map(i=>i.id),before.map(i=>i.id));for(const i of [0,1,5])assert.deepEqual(saved[i],before[i]);assert.equal(saved[2].time,'14:05');
- await undo.click();await setTimes.waitFor();assert.deepEqual(await read(),before);assert.ok(!calls.some(path=>/route-estimate|travel-agent/.test(path)),calls.join(','));
+ await undo.click();await setTimes.waitFor();assert.deepEqual(await read(),before);
+ await pip.click();await form.waitFor();
+ await form.getByRole('checkbox',{name:/reviewed the proposed visit times/}).check();
+ await form.getByRole('button',{name:'Save times',exact:true}).click();await undo.waitFor();
+ const directSaved=await read();assert.equal(directSaved.length,9);assert.deepEqual(directSaved.map(i=>i.id),before.map(i=>i.id));
+ for(const i of [0,1,5])assert.deepEqual(directSaved[i],before[i]);
+ assert.ok(directSaved.some((i,n)=>!before[n].time&&i.time));
+ await undo.click();await setTimes.waitFor();assert.deepEqual(await read(),before);
+ assert.ok(!calls.some(path=>/route-estimate|travel-agent/.test(path)),calls.join(','));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 });

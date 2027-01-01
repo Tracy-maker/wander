@@ -40,7 +40,7 @@ import type {useItineraryAccommodation} from './useItineraryAccommodation';
 
 import './my-plan-studio.css';
 
-export type ItineraryEditor = {kind:'add'|'explore'|'pipCity'} | {kind:'moveDay'} | {kind:'setTimes'; day: EditableDay; startDate:string} | {kind:'edit'|'confirmLocation'|'swapPlace'; stop: EditableActivity} | {kind:'moveStop'; stop: EditableActivity} | {kind:'removeStop'; stop: EditableActivity} | {kind:'removeDay'; day: EditableDay};
+export type ItineraryEditor = {kind:'add'|'explore'|'pipCity'} | {kind:'moveDay'} | {kind:'setTimes'; day: EditableDay; startDate:string; mode?:'manual'|'pip'} | {kind:'edit'|'confirmLocation'|'swapPlace'; stop: EditableActivity} | {kind:'moveStop'; stop: EditableActivity} | {kind:'removeStop'; stop: EditableActivity} | {kind:'removeDay'; day: EditableDay};
 
 type Bookmark='day'|'map'|'places'|'settings';
 type DayOption={id:string;label:string};
@@ -156,7 +156,10 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     {showDay&&<div className="ww-itinerary-pane-title"><h3>Itinerary</h3><span>{active.items.length} {active.items.length===1?'stop':'stops'}</span></div>}
     {showMap&&<div className="ww-route-toggle-host" ref={setRouteToggleHost}/>}
     {showDay&&<div className="ww-studio-actions ww-day-secondary">
-    {!archived&&untimed.length>0&&<ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate},event.currentTarget)}>Set times ({untimed.length})</ActionButton>}
+    {!archived&&untimed.length>0&&<div className="ww-studio-actions ww-day-time-actions">
+     <ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate,mode:'manual'},event.currentTarget)}>Set times ({untimed.length})</ActionButton>
+     <ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate,mode:'pip'},event.currentTarget)}>Let Pip suggest times</ActionButton>
+    </div>}
     {archived&&untimed.length>0&&<span className="ww-small">{untimed.length} untimed</span>}
     {weatherIsWarning&&weatherDialog}
     {<Link className="ww-control ww-day-route-link" data-variant="secondary" aria-label="View day’s route" to={planPageTo('map')} state={location.state} preventScrollReset><FiMap aria-hidden="true"/> View route</Link>}
@@ -245,7 +248,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    </div>
   </section>
    <dialog ref={editorDialog} className="ww-studio-editor" aria-label="Edit itinerary" onCancel={event=>{event.preventDefault();cancelEditor();}}>
-   {editor?.kind==='setTimes'&&<ItineraryUntimedForm key={editor.day.id} items={editor.day.items.filter(stop=>!stop.time.trim())} onCancel={cancelEditor}
+   {editor?.kind==='setTimes'&&<ItineraryUntimedForm key={editor.day.id+':'+(editor.mode??'manual')} initialMode={editor.mode??'manual'} items={editor.day.items.filter(stop=>!stop.time.trim())} onCancel={cancelEditor}
     editableIds={missingTimeEntryIds(plan,timeEntryScope(plan,editor.day.id))}
     suggest={(start,manual)=>proposeItineraryTimes(plan,timeEntryScope(plan,editor.day.id),start,manual)}
     onSave={rows=>{let undo:ItineraryTimeUndo|undefined;
