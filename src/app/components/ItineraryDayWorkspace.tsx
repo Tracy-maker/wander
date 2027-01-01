@@ -18,7 +18,7 @@ import {saveConfirmedStopFavorites,withLegacyEventDates,favoriteTripCity} from '
 import {destinationSavedEvents} from '../../utils/itineraryDestination';
 import {parseStoredTrip,STORAGE} from '../../utils/tripPlan.mjs';
 import {workspaceLocalStorage} from '../../utils/deviceWorkspaceScope';
-import {missingTimeEntryIds,proposeItineraryTimes,applyMissingTimes,undoMissingTimes,type ItineraryTimeUndo} from '../../utils/itineraryTimeEntry';
+import {missingTimeEntryIds,replannableTimeEntryIds,suggestItineraryTimeDraft,timeDraftEvidence,applyMissingTimes,undoMissingTimes,type ItineraryTimeUndo} from '../../utils/itineraryTimeEntry';
 import {readTripLifecycle,readTripLifecycleForWrite} from '../../utils/tripLifecycle.mjs';
 import {applyTripTimeRepair} from '../../utils/tripTimeRepair';
 import {dayReplanSnapshot} from '../../utils/pipDayReplan';
@@ -84,6 +84,8 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
  const editing=showDay&&!archived&&editingDay;
  const untimed=active.items.filter(stop=>!stop.time.trim());
  const [timeUndo,setTimeUndo]=useState<ItineraryTimeUndo|null>(null);
+ const [timeReminder,setTimeReminder]=useState<{tripId:string;dayId:string;stops:ReturnType<typeof suggestItineraryTimeDraft>['unplaced']}|null>(null);
+ const reminders=timeReminder?.tripId===id&&timeReminder.dayId===active.id?timeReminder.stops.filter(row=>active.items.some(item=>item.id===row.id&&!item.time.trim())):[];
  function timeEntryScope(current:SavedItinerary,dayId:string,fresh=false){
   const life=preview?{stage:'planning' as const,visits:[],reviewedDates:[]}:fresh?readTripLifecycleForWrite(current.id):lifecycle.life??{stage:'planning' as const,visits:[],reviewedDates:[]};
   const city=fresh&&!preview?favoriteTripCity(current):mapCity;
@@ -93,6 +95,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
   return {life,context:{dayId,localToday:clock.date,localMinute:clock.minute,movableIds:current.days.find(d=>d.id===dayId)?.items.map(stop=>stop.id)??[],lockedIds:protectedEvents},expenses:ledger?.expenses??expenses??[]};
  }
 
+ const replannableIds=showDay&&!archived?replannableTimeEntryIds(plan,timeEntryScope(plan,active.id)):[];
  const planToolsDialog=useRef<HTMLDialogElement>(null);
  const [routeToggleHost,setRouteToggleHost]=useState<HTMLDivElement|null>(null);
  const [routeControlsHost,setRouteControlsHost]=useState<HTMLDivElement|null>(null);
@@ -156,8 +159,8 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
     {showDay&&<div className="ww-itinerary-pane-title"><h3>Itinerary</h3><span>{active.items.length} {active.items.length===1?'stop':'stops'}</span></div>}
     {showMap&&<div className="ww-route-toggle-host" ref={setRouteToggleHost}/>}
     {showDay&&<div className="ww-studio-actions ww-day-secondary">
-    {!archived&&untimed.length>0&&<div className="ww-studio-actions ww-day-time-actions">
-     <ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate,mode:'manual'},event.currentTarget)}>Set times ({untimed.length})</ActionButton>
+    {!archived&&(untimed.length>0||replannableIds.length>0)&&<div className="ww-studio-actions ww-day-time-actions">
+     {untimed.length>0&&<ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate,mode:'manual'},event.currentTarget)}>Set times ({untimed.length})</ActionButton>}
      <ActionButton variant="secondary" onClick={event=>showEditor({kind:'setTimes',day:active,startDate:plan.startDate,mode:'pip'},event.currentTarget)}>Let Pip suggest times</ActionButton>
     </div>}
     {archived&&untimed.length>0&&<span className="ww-small">{untimed.length} untimed</span>}
@@ -176,6 +179,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
 
     </div>
    </div>
+   {showDay&&!archived&&reminders.length>0&&<details className="ww-trip-inline" aria-label="Needs another time or day"><summary><strong>Needs another time or day · {reminders.length} {reminders.length===1?'stop':'stops'}</strong></summary><p className="ww-small">These visits are still in your itinerary; no stop was removed.</p>{reminders.map(row=>{const stop=active.items.find(item=>item.id===row.id)!;return <div key={row.id} className="ww-trip-actions"><span className="ww-small"><strong>{row.title}</strong>: {row.reason}</span>{selectOptions.length>0&&missingTimeEntryIds(plan,timeEntryScope(plan,active.id)).includes(row.id)&&<ActionButton aria-label={'Move '+row.title+' to another day'} onClick={event=>showEditor({kind:'moveStop',stop},event.currentTarget)}>Move to another day</ActionButton>}</div>})}</details>}
    <div className="ww-trip-manual-focus" role={(showDay||showMap)?'group':undefined} aria-label={showMap?'Map and route details':showDay?editing?'Edit or reorder day stops':'Browse day stops':undefined}>
    <ItineraryDayMap routeToggleHost={routeToggleHost} routeControlsHost={routeControlsHost} onOpenItinerary={()=>{const next=planPageTo('day');navigate({...next,search:next.search+'&edit=1'},{state:location.state,preventScrollReset:true});}} stayAnchors={stayAnchors} routeDate={date} key={active.id} panel={showMap?'map':showDay?'day':'inactive'}
     onOpenMap={()=>navigate(planPageTo('map'),{state:location.state,preventScrollReset:true})} items={active.items} city={mapCity} destinationName={plan.destination} resolvingDestination={resolvingDestination}
@@ -220,7 +224,7 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    {showDay&&!archived&&timeUndo?.tripId===id&&timeUndo.before.id===active.id&&<div className="ww-trip-actions"><ActionButton onClick={()=>{
     const undo=timeUndo;
     const ok=changeDays((_,current)=>undoMissingTimes(current,timeEntryScope(current,undo.before.id,true),undo),'Previous stop times restored.');
-    if(ok)setTimeUndo(null);
+    if(ok){setTimeUndo(null);setTimeReminder(null);}
    }}>Undo time changes</ActionButton></div>}
 
    {showMap&&stayAnchors&&(unconfirmedStayEndpoint||stayAnchors.needsChoice||stayAnchors.options.start.length>0||stayAnchors.options.return.length>0)&&<details className="ww-trip-inline" key={stayChoiceKey} open={stayAnchors.needsChoice||unconfirmedStayEndpoint||undefined}>
@@ -248,16 +252,18 @@ export default function ItineraryDayWorkspace({trip,day,navigation,accommodation
    </div>
   </section>
    <dialog ref={editorDialog} className="ww-studio-editor" aria-label="Edit itinerary" onCancel={event=>{event.preventDefault();cancelEditor();}}>
-   {editor?.kind==='setTimes'&&<ItineraryUntimedForm key={editor.day.id+':'+(editor.mode??'manual')} initialMode={editor.mode??'manual'} items={editor.day.items.filter(stop=>!stop.time.trim())} onCancel={cancelEditor}
+   {editor?.kind==='setTimes'&&<ItineraryUntimedForm key={editor.day.id+':'+(editor.mode??'manual')} initialMode={editor.mode??'manual'} items={editor.day.items.filter(stop=>!stop.time.trim())} allItems={editor.day.items} onCancel={cancelEditor}
+    onMove={selectOptions.length>0?stop=>showEditor({kind:'moveStop',stop}):undefined}
     editableIds={missingTimeEntryIds(plan,timeEntryScope(plan,editor.day.id))}
-    suggest={(start,manual)=>proposeItineraryTimes(plan,timeEntryScope(plan,editor.day.id),start,manual)}
-    onSave={rows=>{let undo:ItineraryTimeUndo|undefined;
+    replannableIds={replannableTimeEntryIds(plan,timeEntryScope(plan,editor.day.id))}
+    suggest={(start,manual,selected)=>{const scope=timeEntryScope(plan,editor.day.id);return suggestItineraryTimeDraft(plan,scope,start,manual,timeDraftEvidence(plan,scope,mapCity),selected);}}
+    onSave={(rows,order,unplaced,selected,clearIds)=>{let undo:ItineraryTimeUndo|undefined;
      const ok=changeDays((_,current)=>{
       if(current.destination!==plan.destination)throw Error('The destination changed. Reopen the time editor before saving.');
-      const result=applyMissingTimes(current,timeEntryScope(current,editor.day.id,true),editor.day,editor.startDate,rows);
+      const result=applyMissingTimes(current,timeEntryScope(current,editor.day.id,true),editor.day,editor.startDate,rows,order,selected,clearIds);
       undo=result.undo;return result.days;
-     },rows.length===1?'Stop time saved.':rows.length+' stop times saved.');
-     if(ok&&undo)setTimeUndo(undo);
+     },clearIds?.length?'Reviewed schedule saved; unscheduled visits are kept.':rows.length===1?'Stop time saved.':rows.length+' stop times saved.');
+     if(ok&&undo){setTimeUndo(undo);setTimeReminder(unplaced?.length?{tripId:id,dayId:editor.day.id,stops:unplaced}:null);}
     }}/>}
    {editor?.kind==='add'&&<StopForm draft={stopDraft} key={editor.kind} {...placePicker} currency={plan.currency} onCancel={cancelEditor}
     onSave={stop=>changeDays(days=>addTripStop(days,active.id,stop),'Stop added.')}/>}
