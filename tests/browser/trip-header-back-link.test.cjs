@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const base=new URL(process.env.TEST_APP_URL||'http://127.0.0.1:8787');
 assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
 const tile=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+AULsAAAAASUVORK5CYII=','base64');
-for(const width of [390,768,1440])test('All trips is aligned above the trip heading across all five tools and Overview at '+width,async t=>{
+for(const width of [390,768,1280,1440])test('All trips has breathing space above the trip heading across all five tools and Overview at '+width,async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
  const p=await browser.newPage({viewport:{width,height:900},isMobile:width===390,hasTouch:width<=768,reducedMotion:'reduce'});
  p.setDefaultTimeout(10000);
@@ -31,8 +31,10 @@ for(const width of [390,768,1440])test('All trips is aligned above the trip head
  const title=p.getByRole('heading',{name:'Osaka adventure',exact:true,level:1});
  const tabs=p.getByRole('navigation',{name:'Trip workspace',exact:true});
  const check=async()=>{
-  await title.waitFor();await link.waitFor();
-  const [a,b,c,d,n]=await Promise.all([link.boundingBox(),title.boundingBox(),overview.boundingBox(),pip.boundingBox(),nav.boundingBox()]);
+  await title.waitFor();await link.waitFor();await p.evaluate(()=>scrollTo(0,0));
+  const [a,b,c,d,n,site]=await Promise.all([link.boundingBox(),title.boundingBox(),overview.boundingBox(),pip.boundingBox(),nav.boundingBox(),p.locator('.ww-nav').boundingBox()]);
+  const gap=n.y-(site.y+site.height),expected=width<=390?16:width===768?24:32;
+  assert.ok(Math.abs(gap-expected)<=1,'actual header gap at '+width+' is '+gap+'px; expected '+expected+'px');
   assert.ok(Math.abs(a.x-b.x)<=2,'back link left edge aligns with trip title');
   assert.ok(a.y+a.height<=b.y+1,'back link is visibly above title');
   assert.ok(c.x>a.x+a.width&&d.x>=c.x+c.width-1,'other actions stay at right');
