@@ -38,7 +38,7 @@ type Message = {role: 'You' | 'Pip'; text: string; planningStart?: boolean; dire
  | {options?: never; followUp?: never; intent?: never}
 );
 type PipOpenDetail = {intent?: 'plan-new-trip'; question?: string; weatherTip?: {title: string; text: string}; location?: Destination | null; trigger?: HTMLElement};
-type PipStyle = CSSProperties & {'--pip-size'?: string; '--pip-launch-size'?: string};
+type PipStyle = CSSProperties & {'--pip-size'?: string; '--pip-launch-size'?: string; '--pip-tooltip-offset'?: string};
 type DragTarget = 'launcher' | 'panel';
 type DragGesture = {kind: DragTarget; id: number; x: number; y: number; left: number; top: number; width: number; height: number; moved: boolean};
 const topics: Record<string,string>={'/':'Plan a trip','/maps':'Find local food','/attractions':'Discover things to do','/weather':'What should I pack?','/events':'Find events','/time':'Understand local time','/trip':'Plan my trip'};
@@ -386,7 +386,8 @@ export default function Pip({children}: {children: ReactNode}){
  const anchor={x:freeLaunch.x+panelBox.width<=view.width-8?freeLaunch.x:freeLaunch.x+launchBox.width-panelBox.width,y:freeLaunch.y+launchBox.height+8+panelBox.height<=view.height-8?freeLaunch.y+launchBox.height+8:freeLaunch.y-panelBox.height-8};
  const freePanel=clampPosition(prefs.panel||anchor,view,panelBox);
  const panelStyle: PipStyle={'--pip-size':prefs.size+'%',...(prefs.dock==='float'?{left:freePanel.x,top:freePanel.y,width:panelBox.width,height:panelBox.height}:{})};
- const launcherStyle: PipStyle={'--pip-launch-size':launchSize+'px',...(prefs.dock==='float'?{left:freeLaunch.x,top:freeLaunch.y}:{})};
+ const tooltipCenter=Math.max(44,Math.min(view.width-44,freeLaunch.x+launchSize/2));
+ const launcherStyle: PipStyle={'--pip-launch-size':launchSize+'px','--pip-tooltip-offset':(tooltipCenter-freeLaunch.x)+'px',...(prefs.dock==='float'?{left:freeLaunch.x,top:freeLaunch.y}:{})};
  function startDrag(e: ReactPointerEvent<HTMLElement>,kind: DragTarget){
   if(e.button!==0||!e.isPrimary)return;
   window.clearTimeout(touchOpenTimer.current);
@@ -415,7 +416,7 @@ export default function Pip({children}: {children: ReactNode}){
  }
  function moveKey(e: ReactKeyboardEvent<HTMLElement>,kind: DragTarget){if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const el=kind==='launcher'?launcher.current:panel.current;if(!el)return;const rect=el.getBoundingClientRect();const step=e.shiftKey?48:16;const point=clampPosition({x:rect.left+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0),y:rect.top+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)},viewport(),{width:rect.width,height:rect.height});update({dock:'float',[kind]:point});}
  const handlers=(kind: DragTarget)=>({onPointerDown:(e: ReactPointerEvent<HTMLElement>)=>startDrag(e,kind),onPointerMove:moveDrag,onPointerUp:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e,true),onPointerCancel:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e),onLostPointerCapture:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e),onKeyDown:(e: ReactKeyboardEvent<HTMLElement>)=>moveKey(e,kind)});
- const launch=<button ref={launcher} className={'pip-launch pip-launch-'+prefs.dock} style={launcherStyle} aria-label="Ask Pip" title="Chat with Pip · drag anywhere" {...handlers('launcher')} onClick={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}openLauncher();}}><span className="pip-bob"><PipMascot/></span><span>Ask Pip</span></button>;
+ const launch=<button ref={launcher} className={'pip-launch pip-launch-'+prefs.dock} style={launcherStyle} aria-label="Ask Pip" data-tooltip-below={freeLaunch.y<36||undefined} data-dragging={dragging||undefined} {...handlers('launcher')} onClick={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}openLauncher();}}><span className="pip-bob"><PipMascot/></span></button>;
  return <div className={onAgenda?'pip-layout pip-layout-agenda':'pip-layout'}><div className="pip-content">{children}</div>{(open||guided)?<aside ref={panel} className={'pip-panel pip-'+prefs.dock} style={open?panelStyle:{...panelStyle,display:'none'}} hidden={!open} aria-label="Pip travel assistant">
  <header><div className="pip-panel-name"><PipMascot/><strong>Pip · Your travel buddy</strong></div><button className="pip-move" aria-label="Move Pip panel" title="Drag anywhere or use arrow keys" {...handlers('panel')}>⠿</button><button aria-label="Pip settings" aria-expanded={settings} onClick={()=>setSettings(s=>!s)}>⚙</button><button aria-label="Minimise Pip" onClick={close}>−</button></header>
  {settings&&<div className="pip-settings"><label className="pip-greeting-toggle"><input type="checkbox" checked={greetings} onChange={e=>setGreetings(e.target.checked)}/> Friendly greetings</label><small>Drag Pip or its chat window anywhere. Use arrow keys to move it. Your position is saved on this device.</small></div>}

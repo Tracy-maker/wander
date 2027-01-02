@@ -57,3 +57,30 @@ test('mobile currency shows full codes and My Trip leads with creation',async()=
   await page.getByRole('combobox',{name:/destination/i}).waitFor();
  }finally{await browser.close();}
 });
+
+
+for(const width of [390,1024,1440])test('Pip floating character stays transparent and labelled at '+width,async()=>{
+ const browser=await chromium.launch();
+ try{
+  const touch=width===390, page=await browser.newPage({viewport:{width,height:844},hasTouch:touch,isMobile:touch,reducedMotion:'reduce'});
+  await installArtworkFixture(page);
+  await page.addInitScript(()=>localStorage.setItem('wanderwhiz.pip.greetings','off'));
+  await page.goto(base);
+  const launcher=page.getByRole('button',{name:'Ask Pip',exact:true});
+  await launcher.waitFor();
+  const visual=await launcher.evaluate(el=>{
+   const style=getComputedStyle(el),tip=getComputedStyle(el,'::after');
+   return {background:style.backgroundColor,border:style.borderTopWidth,shadow:style.boxShadow,caption:el.textContent,tooltip:tip.visibility,svgWidth:el.querySelector('svg').getBoundingClientRect().width};
+  });
+  assert.deepEqual(visual,{background:'rgba(0, 0, 0, 0)',border:'0px',shadow:'none',caption:'',tooltip:'hidden',svgWidth:touch?49:70});
+  assert.equal(await launcher.locator('svg image').getAttribute('href'),'/guide/pip-storybook-blue.webp');
+  const rect=await launcher.boundingBox();assert.equal(rect.width,touch?54:76);
+  if(!touch){await launcher.hover();assert.equal(await launcher.evaluate(el=>getComputedStyle(el,'::after').visibility),'visible');}
+  await launcher.focus();await launcher.press('ArrowLeft');
+  assert.equal(await launcher.evaluate(el=>getComputedStyle(el,'::after').visibility),'visible');
+  await launcher.press('Enter');
+  const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.waitFor();
+  await page.keyboard.press('Escape');await launcher.waitFor();
+  assert.equal(await launcher.evaluate(el=>el===document.activeElement),true);
+ }finally{await browser.close();}
+});
