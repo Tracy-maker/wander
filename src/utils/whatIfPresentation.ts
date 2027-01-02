@@ -11,7 +11,14 @@ export const lastEnd=(items:EditableActivity[])=>{const slot=dayTimeSlot(items.f
 export const clockLabel=(value:number)=>[Math.floor(value/60),value%60].map(part=>String(part).padStart(2,'0')).join(':');
 export const amountLabel=(value:number,currency:string)=>new Intl.NumberFormat('en-AU',{style:'currency',currency,currencyDisplay:'code'}).format(value);
 export const km=(metres:number)=>(metres/1000).toFixed(2)+' km';
-export const min=(seconds:number)=>Math.ceil(seconds/60)+' min';
+/** Readable durations without implying measurement precision beyond whole minutes. */
+export function durationLabel(minutes:number){
+ const rounded=Math.max(0,Math.round(minutes));
+ if(rounded<60)return rounded+' min';
+ const hours=Math.floor(rounded/60),rest=rounded%60;
+ return hours+'h'+(rest?' '+rest+'m':'');
+}
+export const min=(seconds:number)=>durationLabel(Math.ceil(seconds/60));
 
 /** Do not relabel a saved estimate in another currency as this trip's
  * currency. Legacy/imported records can carry an explicit different

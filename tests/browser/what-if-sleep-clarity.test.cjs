@@ -65,7 +65,7 @@ for(const [width,mode,scenario,count=9] of [[390,'checked','sleep'],[1440,'check
   if(count===9&&process.env.WANDER_SLEEP_PROOF){await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});await page.screenshot({path:process.env.WANDER_SLEEP_PROOF+'/walk-'+width+'-'+mode+'.png',fullPage:true});}
   if(mode==='checked'&&count===9){
    const apply=result.getByRole('button',{name:'Use this plan',exact:true});assert.equal(await apply.count(),1);assert.ok(await apply.isDisabled());
-   const saved=await values('Walking time (estimated)');assert.match(saved[0],/888 min/);assert.match(saved[1],/56 min/);
+   const saved=await values('Walking time (estimated)');assert.match(saved[0],/14h 48m/);assert.match(saved[1],/56 min/);
    assert.match(await result.getByRole('region',{name:'Suggested schedule list'}).innerText(),/Proposed estimated visit time/);
    await result.getByRole('checkbox',{name:/reviewed the draft times/}).check();await apply.click();
    await panel.getByRole('button',{name:'Undo last change'}).waitFor();const updated=JSON.parse(await snapshot())[0];
@@ -86,7 +86,7 @@ for(const [width,mode,scenario,count=9] of [[390,'checked','sleep'],[1440,'check
  assert.equal(stops[0],'9');assert.ok(Number(stops[1])>=5,'the preview must not collapse a missing-time city day into a meal alone');
  assert.equal((await values('Start'))[0],'10:30');
  assert.ok((await values('Finish'))[0].includes('Not set'));
- assert.match((await values('Scheduled meals & rest'))[0],/60 min/);
+ assert.match((await values('Scheduled meals & rest'))[0],/1h/);
  assert.match((await values('Scheduled visits'))[0],/without duration/);
  const apply=result.getByRole('button',{name:'Use this plan',exact:true});
  if(mode==='outage'){

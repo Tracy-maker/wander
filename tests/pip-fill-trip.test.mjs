@@ -152,3 +152,13 @@ test('omitting an intermediate draft stop cannot create an unchecked long connec
  assert.throws(()=>applyTripFill(trip,fillSnapshot(trip),[first,east]),/more than 5 km/);
  assert.equal(trip.days[0].items.length,0);
 });
+
+test('explicit must-visit wins over ordinary favorites and absent requested places remain visible',()=>{
+ const trip={...plan,days:[plan.days[0]],budgetScope:{mustDo:['Requested museum','Unlisted exact venue']}};
+ const rows=tripCandidates(city,[sight('Favorite garden',{kind:'attraction'})],[sight('Requested museum',{kind:'museum',hours:'Mo-Su 09:00-17:00'})],[]);
+ const [day]=fillTripDraft(trip,city,rows,'relaxed',false);
+ assert.equal(day.slots.find(slot=>slot.activity.place)?.activity.title,'Requested museum');
+ assert.ok(day.unplaced.some(item=>item.title==='Unlisted exact venue'&&item.reason.includes('No matching place')));
+ assert.ok(!day.slots.some(slot=>slot.activity.title==='Unlisted exact venue'));
+ assert.deepEqual(trip.days[0].items,[]);
+});

@@ -6,7 +6,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from '
 import ScrollablePanel from './ScrollablePanel';
 import {ActionButton} from '../design/ActionButton';
 import {WhatHappensNext} from './WhatIfGuidance';
-import {ScenarioComparison,ScenarioMetrics,ScenarioGoal,ScenarioChanges} from './WhatIfComparison';
+import {ScenarioComparison,ScenarioMetrics,ScenarioGoal,ScenarioChanges,ScenarioBenefit} from './WhatIfComparison';
 import {whatIfWeather,weatherScenarios,type WeatherConditionId,type WhatIfWeather} from '../../utils/whatIfWeather';
 import {isUnpinnedMealSlot,mealDetourNote} from '../../utils/whatIfMealWindows';
 import {itineraryDisplayTitle} from '../../utils/itineraryDisplayTitle';
@@ -264,7 +264,9 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
  const deferred=result?.status==='ready'?result.original.filter(stop=>!result.suggested.some(item=>item.id===stop.id)).map(stop=>({stop,kind})):[];
  const changes=result?.status==='ready'?journeyChanges(day.items,result.suggested):null;
  const massRemoval=deferred.length>=3&&deferred.length*2>=day.items.length;
- const priorities=base?Object.fromEntries(day.items.flatMap(item=>{const kind=stopPriority(item,base.life,base.context,plan,date,base.expenses).kind;return kind==='flexible'?[]:[[item.id,kind==='must-visit'?'Must visit':'Fixed']];})):undefined;
+ const priorityEvidence=base?day.items.map(item=>[item.id,stopPriority(item,base.life,base.context,plan,date,base.expenses)] as const):[];
+ const priorities=Object.fromEntries(priorityEvidence.flatMap(([id,priority])=>priority.kind==='flexible'?[]:[[id,priority.kind==='must-visit'?'Must visit':'Fixed']]));
+ const protectionReasons=Object.fromEntries(priorityEvidence.flatMap(([id,priority])=>priority.reason?[[id,priority.reason]]:[]));
  const chooseOutdoor=kind==='rain'&&!severe&&!loading&&result?.status==='unavailable'&&rainCandidates.length>0;
  const autoComparison=autoPreview&&(kind==='rain'||kind==='spend'&&hasSavedPrices);
  const initialPreviewPending=autoComparison&&!initialPreviewStarted.current;
@@ -394,7 +396,8 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     </details>}
     <div className="ww-what-if-actions">{!severe&&stateLabel==='Needs review'&&<ActionButton variant="primary" onClick={openHelp}>Review missing details</ActionButton>}<ActionButton onClick={onKeep}>Keep original</ActionButton>{!severe&&<ActionButton onClick={clear}>Change settings</ActionButton>}</div>
    </>:result.proposal.preparationOnly?<><p>{result.proposal.summary}. This only prepares missing information; the selected scenario has not been achieved.</p><ScenarioMetrics review={result} kind={kind} currency={plan.currency} savedOriginal={day.items} draftTiming={draftTiming}/><ScenarioComparison review={result} city={plan.destination} kind={kind} currency={plan.currency} savedOriginal={day.items} draftTiming={draftTiming}/><ActionButton variant="primary" onClick={openHelp}>Review or enter visit times</ActionButton><ActionButton onClick={clear}>Change settings</ActionButton><ActionButton onClick={onKeep}>Keep original</ActionButton></>:<>
-    <h4 className="ww-walk-gain">{result.proposal.summary}</h4>
+    <ScenarioBenefit review={result} kind={kind} currency={plan.currency} savedOriginal={day.items} goal={request} draftTimes={hasDraft}/>
+    <h4>{result.proposal.summary}</h4>
     <div className="ww-walk-metrics ww-what-if-decision"><div className="ww-what-if-stage">
     <ScenarioGoal review={result} goal={request} savedOriginal={day.items} draftTimes={hasDraft} requestedStart={requestedStart}/>
     <ScenarioMetrics review={result} kind={kind} currency={plan.currency} savedOriginal={day.items} draftTiming={draftTiming}/>
@@ -412,7 +415,7 @@ export function ScenarioStage({plan,day,date,kind,onApplied,onKeep,userLocks,dra
     {draftOnly&&<p>Check and save the reviewed times before applying a replacement venue.</p>}
     {!result.block&&!draftOnly&&result.hoursNeeded&&<div className="ww-what-if-stops"><label><input type="checkbox" checked={hours} onChange={e=>setHours(e.target.checked)}/>
      <span>{hasDraft?'I’ve reviewed the draft times and checked that the places are open.':'I’ve checked that the rescheduled places are open at the new times.'}</span></label></div>}
-    <ScenarioChanges review={result} kind={kind} savedOriginal={day.items} priorities={priorities}/>
+    <ScenarioChanges review={result} kind={kind} savedOriginal={day.items} priorities={priorities} protectionReasons={protectionReasons} goal={request} currency={plan.currency} draftTiming={draftTiming}/>
     {massRemoval&&!result.block&&!draftOnly&&<div className="ww-what-if-note"><strong>{deferred.length} of {day.items.length} stops would move to later.</strong><label><input type="checkbox" checked={omissionsReviewed} onChange={e=>setOmissionsReviewed(e.target.checked)}/> I have reviewed every set-aside stop and want to keep these places for another day.</label></div>}
     <div className="ww-what-if-actions">
      {!result.block&&!draftOnly&&<ActionButton variant="primary" disabled={result.hoursNeeded&&!hours||massRemoval&&!omissionsReviewed} onClick={()=>apply(result)}>Use this plan</ActionButton>}

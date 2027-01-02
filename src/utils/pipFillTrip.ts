@@ -181,7 +181,8 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
  const prominence=(p:Candidate)=>preferences?.visitExperience==='returning'?0:(p.highlight??0)*(preferences?.visitExperience==='first'?1.8:.65);
  const normalSlots=[breakfast,...(pace==='full'?[morningFull,morningExtra]:[morning]),lunch,...(pace==='full'?[afternoon,extra]:pace==='balanced'?[afternoon]:[]),dinner,...(nightOut?[night]:[])];
  const priorSightTags=new Set<string>();
- const requested=(p:Candidate)=>p.favorite||(plan.budgetScope?.mustDo??[]).some(name=>placeKey(name)===placeKey(p.name));
+ const mustDo=(p:Candidate)=>(plan.budgetScope?.mustDo??[]).some(name=>placeKey(name)===placeKey(p.name));
+ const requested=(p:Candidate)=>p.favorite||mustDo(p);
  const verifiedCity=plan.destinationCity??('zone' in city&&'name' in city?city as EventCity:null);
  const unplacedReasons=new Map<string,string>();
  let room=MAX_TRIP_STOPS-plan.days.reduce((n,d)=>n+d.items.length,0);
@@ -195,7 +196,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
   const confirmed=lodging&&!('unresolved' in lodging)?lodging:null;
   const start=coordinate(confirmed?.lat,confirmed?.lng),end=coordinate(confirmed?.returnPoint?.lat,confirmed?.returnPoint?.lng);
   const anchor=pins[0]??start??end??candidates.filter(eligibleSights).sort((a,b)=>
-   Number(b.favorite)-Number(a.favorite)||Number(preferred(b))-Number(preferred(a))||
+   Number(mustDo(b))-Number(mustDo(a))||Number(b.favorite)-Number(a.favorite)||Number(preferred(b))-Number(preferred(a))||
    (distanceKm(city,a.point)-prominence(a))-(distanceKm(city,b.point)-prominence(b)))[0]?.point??city;
   // Spatial ranking is only a shortlist heuristic, not a road distance or
   // travel-time estimate. Keep confirmed existing activities as the strongest
@@ -288,7 +289,7 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
     const score=(p:Candidate)=>proximity(p.point,at)+(previousPoint ? (start||end ? .45 : .8)*distanceKm(previousPoint,p.point):0)+(p.kind==='sight'&&priorSightTags.has(p.tag) ? .25 : 0)-(p.favorite?1.25:0)-(p.kind==='sight'?prominence(p):0)-
      (p.kind==='food'&&(p.rating??0)>=4?1.5+(p.rating??0)-4:0)-
      (slot.label===breakfast.label&&/cafe|café|coffee|bakery/i.test(p.tag+' '+p.name)?1:0);
-    return Number(requested(b))-Number(requested(a))||Number(preferred(b))-Number(preferred(a))||((preferFree&&a.kind==='sight'&&b.kind==='sight')?Number(b.admission==='free')-Number(a.admission==='free'):0)||score(a)-score(b);
+    return Number(mustDo(b))-Number(mustDo(a))||Number(requested(b))-Number(requested(a))||Number(preferred(b))-Number(preferred(a))||((preferFree&&a.kind==='sight'&&b.kind==='sight')?Number(b.admission==='free')-Number(a.admission==='free'):0)||score(a)-score(b);
    })[0];
    if(!best&&slot.kind==='sight'&&!showOpenSightSlots)continue;
    if(best){keys.add(best.id);keys.add(placeKey(best.name));if(best.wikidata)keys.add(best.wikidata);previousPoint=best.point;if(best.kind==='sight'){namedSights++;sightTags.add(best.tag);}}
@@ -314,6 +315,15 @@ export function fillTripDraft(plan:SavedItinerary,city:MapPoint&{country?:string
  // Never silently lose a saved/explicitly requested place, especially a
  // theme park outside a small daytime slot. This is a review note, not a stop.
  const pending=candidates.filter(c=>preferences?.sight!=='skip'&&c.kind==='sight'&&requested(c)&&distinct(c)).map(c=>({title:c.name,reason:unplacedReasons.get(c.id)??(isThemeParkVisit(sourceActivity(c))?'Plan this theme park on a dedicated day; confirm the long visit and travel first.':'No compatible open slot was found. Review the location, hours, budget or another day.')}));
+ // Explicit must-do requests can lack an identity in the current provider
+ // results. Keep the request visible rather than guessing a matching pin.
+ for(const title of plan.budgetScope?.mustDo??[]){
+  const key=placeKey(title);
+  if(key&&!keys.has(key)&&!pending.some(item=>placeKey(item.title)===key))
+   pending.push({title,reason:candidates.some(candidate=>placeKey(candidate.name)===key)?
+    'This requested visit could not be placed under the current preferences, budget or schedule. Choose a compatible day or add it yourself.':
+    'No matching place was found in the current catalogue. Search for the exact place and add it manually; opening hours and location are not verified.'});
+ }
  if(pending.length&&draftDays.length)draftDays[0].unplaced=pending;
  return draftDays;
 }

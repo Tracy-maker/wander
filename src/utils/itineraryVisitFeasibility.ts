@@ -13,7 +13,16 @@ export type VisitActivity=Pick<ItineraryActivity,'title'|'category'|'place'>;
 export type VisitHours={opens:string;closes:string;url:string};
 export const visitPoint=(item:VisitActivity|undefined)=>coordinate(item?.place?.latitude,item?.place?.longitude);
 export const isThemeParkVisit=(item:VisitActivity)=>/\b(?:theme park|amusement park|disneyland|disneysea|disney adventure world|universal studios)\b/i.test(item.category+' '+item.title);
-export const visitDurationMinutes=(item:VisitActivity)=>isThemeParkVisit(item)?360:visitMinutes(item.category);
+/** Conservative *visit length* guidance, not venue opening hours. A named
+ * zoo/aquarium or major museum may appear under a generic sightseeing tag. */
+export const visitDurationMinutes=(item:VisitActivity)=>{
+ if(isThemeParkVisit(item))return 360;
+ const descriptor=item.category+' '+item.title;
+ if(/\b(?:zoo|zoological|wildlife park|safari park)\b/i.test(descriptor))return 180;
+ if(/\b(?:aquarium|national museum|natural history museum|science museum)\b/i.test(descriptor))return 120;
+ if(/\b(?:museum|gallery|exhibition)\b/i.test(descriptor))return 90;
+ return visitMinutes(item.category);
+};
 const clockMinute=(value:string)=>value==='24:00'?1440:dayTimeSlot(value)?.from;
 
 /** Conservative suggestion windows, not claimed opening hours. */

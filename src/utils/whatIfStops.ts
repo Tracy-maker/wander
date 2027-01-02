@@ -28,8 +28,10 @@ export function stopPriority(item:EditableActivity,life:Scope,c:SimulationContex
  const fixed=(reason:string):StopPriority=>({kind:'fixed',reason});
  if(isUnpinnedMealSlot(item))return fixed('This meal break stays in the plan.');
  if(date&&!options.ignoreElapsed&&whatIfStopStarted(item,date,c))return fixed('This stop has started or has no confirmed local start time.');
- if(item.eventListing||fixedCategory.test(item.category.trim())||
-  protectedLabel.test(item.category)||protectedLabel.test(item.title)||life.visits.some(visit=>visit.id===item.id))return fixed('This stop is fixed.');
+ if(item.eventListing)return fixed('The dated event stays at its saved time.');
+ if(life.visits.some(visit=>visit.id===item.id))return fixed('A recorded visit stays unchanged.');
+ if(fixedCategory.test(item.category.trim()))return fixed('This scheduled event, accommodation or transport arrangement stays unchanged.');
+ if(protectedLabel.test(item.category)||protectedLabel.test(item.title))return fixed('This fixed or booking-related stop stays unchanged.');
  if(plan&&date&&expenses.some(e=>{
   if(e.itineraryId!==plan.id&&e.itineraryId!==undefined)return false;
   if(isPlannedExpense(e)||!(e.amount>0))return false;

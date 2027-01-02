@@ -16,13 +16,13 @@
 | Planned budget | The itinerary's saved currency and known estimates | Actual spending records |
 | Actual spending | Currency recorded on each receipt; itinerary link only by choice | Other currencies, the itinerary's budget |
 | Trips and visit records | Local browser data | No implicit GPS, automatic completion, or account requirement |
-| Optional cross-device sync | Explicitly selected itinerary snapshots | Chat transcripts, favorites, expenses, local status, visits and notes |
+| Optional cross-device sync | Legacy explicit trip copy; reviewed device backup; separately opted-in private account workspace (where enabled) | No automatic upload at sign-in, no chat transcripts, no silent conflict winner, no automatic deletion. Record coverage differs between these modes; see the [data privacy guide](DATA_PRIVACY.md). |
 
 Routes such as `/api/discover`, `/api/city-guide` and `/api/events` read bounded public travel data; `/api/trip-location` provides location metadata, not trip identity. `/api/travel-agent` is a bounded, read-only planning and information service; the browser only changes itinerary data after an explicit user action. See [data privacy](DATA_PRIVACY.md) and [design and user validation](design-and-user-validation.md).
 
 ## Release limits
 
-- Presence in a provider response does not guarantee opening hours, price, organizer inventory, or worldwide coverage. The map uses straight-line context, not travel time.
+- Presence in a provider response does not guarantee opening hours, price, organizer inventory, or worldwide coverage. Straight-line location context is not travel time. Routes uses verified Walk/Drive street-network results; if a path or time is missing, it remains unknown. Public Transit routing is retired.
 - Weather forecasts are date-range limited; reference exchange rates are not settlement quotes, and different currencies are never summed without conversion.
 - Free-model availability and response time depend on the upstream service. Local fixture tests verify fallback behavior, not global coverage.
 - Owner isolation can be tested in a synthetic emulator. Account-level production checks, optional wider sync, and external feedback need specific authorization and verification.
