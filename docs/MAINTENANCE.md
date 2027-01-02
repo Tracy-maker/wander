@@ -19,7 +19,7 @@ requests on builds. Browser emulation is not equivalent to a physical phone.
 See [API lifecycle inventory](API_LIFECYCLE_INVENTORY.md) and [privacy](DATA_PRIVACY.md).
 Maintain the exact approved branch/SHA-scoped routing configuration; preserve the shared Redis
 reservation/settlement ledger, deduplication and 95% stop (2,850 of 3,000 daily credits).
-Keep road and transit validation separate. Never substitute a straight line for a real route.
+Validate Walk and Drive only. Public Transit routing was retired by owner decision on 30 December 2026; preserve historical transport notes and expenses and reject stale transit routing requests before any provider call. Never substitute a straight line for a real route.
 Do not enable a paid AI/API fallback or a new account/card/subscription. Model availability
 can change; retain the deterministic manual path. Confirm current plan and provider terms before
 a genuine commercial launch; several current services are noncommercial or fair-use only.
@@ -27,16 +27,14 @@ Use bounded, cached witnesses, not repeated mass live requests.
 
 Maintain early warnings for provider deprecation, quota failures and dependency advisories.
 A healthy HTTP response is not a guarantee of valid, current data. Existing scheduled data
-pipelines and rollback artifacts are retained. Current unresolved external limitations include
-three unsuccessful current regional transit witnesses (Tokyo cold start; Melbourne/Perth clipped graph windows), source expiry, live provider coverage, account-level billing proof and cross-device hardware
-verification. Wide Wikimedia searches must remain low volume; current per-process fanout
+pipelines and rollback artifacts are retained. Current unresolved external limitations include source expiry, live road and event provider coverage, account-level billing proof and cross-device hardware verification. The three former transit witnesses are historical only; do not restart transit tests under Feature Freeze. Wide Wikimedia searches must remain low volume; current per-process fanout
 may exceed the recommendation during a wide search.
 
 ## Release and rollback
 
-Latest confirmed public alias (29 Dec, guide-only release): `041735bb61b531a54ed8260d3cf298c2fece7d4b`,
+Historical public alias checkpoint (29 Dec, guide-only release): `041735bb61b531a54ed8260d3cf298c2fece7d4b`,
 Vercel deployment `dpl_9AveUKjZdHshYk1hmbfTgDYiJXjv`, canonical domain
-https://wander-liard.vercel.app. Preserve previous rollback `dpl_9Brs8mjyQYNTz7UkXZeWcdMbRZfJ` (`4dc36e4`); verify both plus exact authorization before release. Guide approval was limited to that release and is not proof of a full live-service acceptance.
+https://wander-liard.vercel.app. Preserve previous rollback `dpl_9Brs8mjyQYNTz7UkXZeWcdMbRZfJ` (`4dc36e4`); verify both plus exact authorization before release. Guide approval was limited to that release and is not proof of a full live-service acceptance. Current exact Main reference is b7ea7ddd (2 January 2027 AEDT); recheck the actual live deployment and rollback, rather than assuming either historical ID still owns the alias.
 Use one integrated Preview, complete the formal checks and review, then only after approval
 merge into Main and promote a verified deployment. Preserve the existing release's routing
 authorization for rollback. If a production regression occurs, restore the previously verified
@@ -45,7 +43,7 @@ the relevant Git commit through a normal reviewed change. Do not force push or r
 
 ## Feature Freeze — 25 December 2026 AEDT
 
-Retain 912c281 / dpl_D6mQMK1fBGZqxrTN9t6H8xbR5z4C as a known-good app rollback in addition to current Main and exact authorization. No router graph rebuild under the Stage A metadata-only approval. Actual Hobby Deployment Storage was 8.73/10 GB, including all team projects. Eight explicitly approved stale duplicate app deployments were removed; usage can lag/during restore retention. Do not infer capacity released or delete other deployments. Review source and graph vigency per GTFS_CATALOG.md. Keep lightweight workflow summaries, no bulk input uploads. Home first-screen CTA Pending User Validation (no redesign), physical devices and complete accessibility certification Not Verified. Triage confirmed high-impact defects, separate external limits from failures, use targeted fixtures then a single unified CI/Preview and controlled Production smoke. No paid API, new tokens or production-user data tests.
+Retain 912c281 / dpl_D6mQMK1fBGZqxrTN9t6H8xbR5z4C as a known-good app rollback in addition to current Main and exact authorization. No router graph rebuild under the Stage A metadata-only approval. Actual Hobby Deployment Storage was 8.73/10 GB, including all team projects. Eight explicitly approved stale duplicate app deployments were removed; usage can lag/during restore retention. Do not infer capacity released or delete other deployments. Historical GTFS catalogue evidence remains read-only; do not rebuild or refresh retired public transit graphs. Keep lightweight workflow summaries, no bulk input uploads. Home first-screen CTA Pending User Validation (no redesign), physical devices and complete accessibility certification Not Verified. Triage confirmed high-impact defects, separate external limits from failures, use targeted fixtures then a single unified CI/Preview and controlled Production smoke. No paid API, new tokens or production-user data tests.
 
 ## Final design review exception (26 December 2026 AEDT)
 
@@ -66,4 +64,4 @@ Owner requested full business-data integrity before any release. The confirmed, 
 
 ## Final Feature Freeze — 29 December 2026 AEDT
 
-Follow [the unified P0/P1 maintenance checklist](FINAL-FEATURE-FREEZE.md). Reuse existing verified fixes and the single unified branch; address concrete failure paths, not feature expansion. Transit may fall back to official transport planners, explicitly separate from in-app route calculation. Keep event facts date/source-labelled, expire reviewed snapshots, and prefer sustainable authorized sources or official calendar links over continued manual snapshot maintenance. All previous quota, user-data and staged-release gates still apply.
+Follow [the unified P0/P1 maintenance checklist](FINAL-FEATURE-FREEZE.md). Reuse existing verified fixes and the single unified branch; address concrete failure paths, not feature expansion. Public Transit routing is retired: do not restore route controls, fallback provider queries or GTFS automation. External directions links are separate from verified in-app Walk/Drive routing. Keep event facts date/source-labelled, expire reviewed snapshots, and prefer sustainable authorized sources or official calendar links over continued manual snapshot maintenance. All previous quota, user-data and staged-release gates still apply.

@@ -7,6 +7,9 @@ test('shared feasibility labels visit duration and planning daylight separately 
  const disney=place('Disney Adventure World','Sightseeing',48.87,2.78);
  const food=place('Dinner','Food',48.85,2.34);
  assert.equal(visitDurationMinutes(museum),90);
+ assert.equal(visitDurationMinutes(place('National Museum','Sightseeing',48.85,2.35)),120);
+ assert.equal(visitDurationMinutes(place('City Zoo','Sightseeing',48.85,2.35)),180);
+ assert.equal(visitDurationMinutes(place('Ocean Aquarium','Sightseeing',48.85,2.35)),120);
  assert.equal(isThemeParkVisit(disney),true);
  assert.equal(visitDurationMinutes(disney),360);
  assert.equal(visitDurationMinutes(food),60);
