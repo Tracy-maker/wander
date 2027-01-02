@@ -185,3 +185,20 @@ test('eval: unsolicited concrete guarantees and declared dated performances are 
  const general='Visit Festival Hall on March 20 if you like the area. Check its official calendar first.';
  assert.equal((await request('Tell me about visiting Tokyo.',{options:{complete:mockOutput(general)}})).body.answer,general);
 });
+
+test('eval: unsupported opening-hours claims do not pass through in general travel chat',async()=>{
+ for(const content of [
+  'Try exploring the Seine. The Louvre reopens at 10am Monday to Saturday.',
+  'The museum closes at 17:30.',
+  'The gallery is open 9 AM–5 PM.',
+  'The museum is closed on Tuesdays.',
+  '这家博物馆每周二闭馆，营业时间为上午10点。',
+ ]){
+  const result=await request('Share one sightseeing planning tip.',{options:{complete:mockOutput(content)}});
+  assert.equal(result.status,200);assert.match(result.body.answer,/official listing/);assert.notEqual(result.body.answer,content);
+ }
+ for(const content of ['Check opening hours before visiting the museum.','Aim to arrive at 10am and leave time for lunch.']){
+  const result=await request('Share one sightseeing planning tip.',{options:{complete:mockOutput(content)}});
+  assert.equal(result.body.answer,content);
+ }
+});
