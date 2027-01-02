@@ -1,5 +1,5 @@
 import {pipTravelRequest,matchesRequestedDestination,applyDietaryConstraint} from '../src/utils/pipTravelRequest.ts';
-import {datedModelEvent,unsupportedModelGuarantee} from '../src/utils/pipModelClaims.ts';
+import {datedModelEvent,unsupportedModelGuarantee,unsupportedOpeningHours} from '../src/utils/pipModelClaims.ts';
 import {applyExplicitPipChoices,pipPlanContinuation,pipPlanningChoices} from '../src/utils/pipPlanningContext.ts';
 import {pipBudgetEnvelope} from '../src/utils/budgetAllocation.ts';
 import {boundedProviderJson} from './request-security.mjs';
@@ -213,7 +213,7 @@ export async function runTravelAgent(input: unknown,{complete,handlers,signal,we
    if(draftReady)return incompletePlan(chinese,trace);
    // Weather/time tools cannot verify event schedules or ticket/fare promises.
    // Keep general travel advice, but never pass these concrete claims as facts.
-   if((datedModelEvent(content)&&/\b(?:takes? place|(?:will be|is) held|(?:is|are) scheduled|starts?|happening)\b|将举办|将举行|定于|正式开始/iu.test(content))||unsupportedModelGuarantee(content))return {answer:listingUnavailable(chinese),trace,unverified:true};
+   if((datedModelEvent(content)&&/\b(?:takes? place|(?:will be|is) held|(?:is|are) scheduled|starts?|happening)\b|将举办|将举行|定于|正式开始/iu.test(content))||unsupportedModelGuarantee(content)||unsupportedOpeningHours(content))return {answer:listingUnavailable(chinese),trace,unverified:true};
    return {answer:plainItineraryWording(content).slice(0,4000),trace};
   }
   if(round===4||response.tool_calls.length>3)throw Error('Travel assistant tool limit reached.');
