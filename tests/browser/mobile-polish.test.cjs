@@ -70,14 +70,14 @@ for(const width of [390,1024,1440])test('Pip floating character stays transparen
   await launcher.waitFor();
   const visual=await launcher.evaluate(el=>{
    const style=getComputedStyle(el),tip=getComputedStyle(el,'::after');
-   return {background:style.backgroundColor,border:style.borderTopWidth,shadow:style.boxShadow,caption:el.textContent,tooltip:tip.visibility,svgWidth:el.querySelector('svg').getBoundingClientRect().width};
+   return {background:style.backgroundColor,border:style.borderTopWidth,shadow:style.boxShadow,caption:el.textContent,tooltip:tip.content,svgWidth:el.querySelector('svg').getBoundingClientRect().width};
   });
-  assert.deepEqual(visual,{background:'rgba(0, 0, 0, 0)',border:'0px',shadow:'none',caption:'',tooltip:'hidden',svgWidth:touch?49:70});
+  assert.deepEqual(visual,{background:'rgba(0, 0, 0, 0)',border:'0px',shadow:'none',caption:'',tooltip:'none',svgWidth:touch?49:70});
   assert.equal(await launcher.locator('svg image').getAttribute('href'),'/guide/pip-storybook-blue.webp');
   const rect=await launcher.boundingBox();assert.equal(rect.width,touch?54:76);
-  if(!touch){await launcher.hover();assert.equal(await launcher.evaluate(el=>getComputedStyle(el,'::after').visibility),'visible');}
+  assert.equal(await launcher.getAttribute('title'),'Ask Pip');
   await launcher.focus();await launcher.press('ArrowLeft');
-  assert.equal(await launcher.evaluate(el=>getComputedStyle(el,'::after').visibility),'visible');
+  assert.equal(await launcher.evaluate(el=>getComputedStyle(el,'::after').content),JSON.stringify('Ask Pip'));
   await launcher.press('Enter');
   const panel=page.getByRole('complementary',{name:'Pip travel assistant'});await panel.waitFor();
   await page.keyboard.press('Escape');await launcher.waitFor();
