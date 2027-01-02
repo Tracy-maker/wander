@@ -9,6 +9,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {fullDeviceTripStorage,isPipTripCreationRequest,pipTripLimitMessage,validateItinerary} from '../../../utils/pipItinerary.mjs';
 import PipMascot from './PipMascot';
+import PipSpatial from './PipSpatial';
 import PipTripQuestions from './PipTripQuestions';
 import {confirmedChatCity,exactDestinationCity,isSavedTripCity,tripCityLabel} from '../../../utils/itineraryDestination';
 import PipGreetings,{useGreetingPreference} from './PipGreetings';
@@ -382,7 +383,11 @@ export default function Pip({children}: {children: ReactNode}){
  // calendar and form controls. A deliberate drag (including legacy saved
  // positions) still takes priority and is not rewritten.
  const mobileHome=view.width>=320&&view.width<=760?{x:view.width-112,y:10}:null;
- const freeLaunch=clampPosition(prefs.launcher??mobileHome,view,launchBox);
+ // Avoid the decorative home hero caption on an untouched desktop placement.
+ const [homeAtTop,setHomeAtTop]=useState(()=>window.scrollY<40);
+ useEffect(()=>{if(pathname!=='/'||prefs.launcher||view.width<=760)return;const read=()=>setHomeAtTop(window.scrollY<40);read();window.addEventListener('scroll',read,{passive:true});return()=>window.removeEventListener('scroll',read);},[pathname,prefs.launcher,view.width]);
+ const desktopHome=pathname==='/'&&homeAtTop&&view.width>760?{x:view.width-launchSize-8,y:view.height-launchSize-72}:null;
+ const freeLaunch=clampPosition(prefs.launcher??mobileHome??desktopHome,view,launchBox);
  const anchor={x:freeLaunch.x+panelBox.width<=view.width-8?freeLaunch.x:freeLaunch.x+launchBox.width-panelBox.width,y:freeLaunch.y+launchBox.height+8+panelBox.height<=view.height-8?freeLaunch.y+launchBox.height+8:freeLaunch.y-panelBox.height-8};
  const freePanel=clampPosition(prefs.panel||anchor,view,panelBox);
  const panelStyle: PipStyle={'--pip-size':prefs.size+'%',...(prefs.dock==='float'?{left:freePanel.x,top:freePanel.y,width:panelBox.width,height:panelBox.height}:{})};
@@ -415,7 +420,7 @@ export default function Pip({children}: {children: ReactNode}){
  }
  function moveKey(e: ReactKeyboardEvent<HTMLElement>,kind: DragTarget){if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const el=kind==='launcher'?launcher.current:panel.current;if(!el)return;const rect=el.getBoundingClientRect();const step=e.shiftKey?48:16;const point=clampPosition({x:rect.left+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0),y:rect.top+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)},viewport(),{width:rect.width,height:rect.height});update({dock:'float',[kind]:point});}
  const handlers=(kind: DragTarget)=>({onPointerDown:(e: ReactPointerEvent<HTMLElement>)=>startDrag(e,kind),onPointerMove:moveDrag,onPointerUp:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e,true),onPointerCancel:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e),onLostPointerCapture:(e:ReactPointerEvent<HTMLElement>)=>endDrag(e),onKeyDown:(e: ReactKeyboardEvent<HTMLElement>)=>moveKey(e,kind)});
- const launch=<button ref={launcher} className={'pip-launch pip-launch-'+prefs.dock} style={launcherStyle} aria-label="Ask Pip" title="Ask Pip" {...handlers('launcher')} onClick={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}openLauncher();}}><span className="pip-bob"><PipMascot/></span></button>;
+ const launch=<button ref={launcher} className={'pip-launch pip-launch-'+prefs.dock} style={launcherStyle} aria-label="Ask Pip" title="Ask Pip" {...handlers('launcher')} onClick={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;return;}openLauncher();}}><span className="pip-bob" style={{animation:'none'}}><PipSpatial size={view.width<=760?49:70}/></span></button>;
  return <div className={onAgenda?'pip-layout pip-layout-agenda':'pip-layout'}><div className="pip-content">{children}</div>{(open||guided)?<aside ref={panel} className={'pip-panel pip-'+prefs.dock} style={open?panelStyle:{...panelStyle,display:'none'}} hidden={!open} aria-label="Pip travel assistant">
  <header><div className="pip-panel-name"><PipMascot/><strong>Pip · Your travel buddy</strong></div><button className="pip-move" aria-label="Move Pip panel" title="Drag anywhere or use arrow keys" {...handlers('panel')}>⠿</button><button aria-label="Pip settings" aria-expanded={settings} onClick={()=>setSettings(s=>!s)}>⚙</button><button aria-label="Minimise Pip" onClick={close}>−</button></header>
  {settings&&<div className="pip-settings"><label className="pip-greeting-toggle"><input type="checkbox" checked={greetings} onChange={e=>setGreetings(e.target.checked)}/> Friendly greetings</label><small>Drag Pip or its chat window anywhere. Use arrow keys to move it. Your position is saved on this device.</small></div>}
